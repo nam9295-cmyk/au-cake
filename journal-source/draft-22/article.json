@@ -1,0 +1,41 @@
+{
+  "id": "draft-22",
+  "slug": "almond-chocolate-four-box-gift-set-guide-sydney",
+  "title": "Four 60g triangle boxes, one effortless gift: inside our Almond Chocolate Gift Set",
+  "seoTitle": "Almond Chocolate Four-Box Gift Set in Sydney | verygood chocolate",
+  "excerpt": "Four individually sealed 60g triangle boxes of dark chocolate almonds make a 240g gift set. Compare six pack options and plan pickup in Melrose Park, Sydney.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/e252877b0865580a5ec5f53d3eb32bca8a553e2be387887e482d0384fe8cfc9e.webp",
+    "alt": "Four brown triangle boxes of almond chocolates nested in an open cream presentation box."
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 182,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 92,
+          "maxWidth": 600
+        },
+        {
+          "frame": 272,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-11-29T09:48:36+11:00",
+  "updatedAt": "2026-11-29T09:48:36+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-11-28T20:56:23+11:00"
+  }
+}
