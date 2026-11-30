@@ -52,6 +52,7 @@ import {
   priceRenewalOrder,
   type RenewalSelection,
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { almondPacks } from "../lib/almond-packs";
 import { addRenewalLines } from "../lib/renewal-cart";
@@ -424,6 +425,7 @@ function Product({ card }: { card: RenewalCard }) {
                   </OptionButton>
                 ))}
               </div>
+              {offerId === ALMOND_GIFT_BOX_ID && almondSale && <AlmondGiftCouponNotice />}
             </fieldset>
           )}
           {p.sizes && (

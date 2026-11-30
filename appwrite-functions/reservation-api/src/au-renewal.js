@@ -375,9 +375,12 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
     return line;
   });
 }
+function isSaleGift(line) {
+  return line.productId === ALMOND_GIFT_BOX_ID && line.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
+}
 export function priceRenewalOrder(
   value,
-  { localPreview = false, reviewCoupon, familyDiscount, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents } = {},
+  { localPreview = false, reviewCoupon, familyDiscount, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents, legacyStoredFamilyGift = false } = {},
 ) {
   if (!isRenewalContract(contractVersion)) fail("UNSUPPORTED_CONTRACT");
   const normalized = normalizeRenewalLines(value, { storedOnly, contractVersion });
@@ -458,15 +461,19 @@ export function priceRenewalOrder(
     const p = offerForLine(l);
     return (
       !p.addon && !p.bundle && !["mochi", "smore", "cookie"].includes(p.family) &&
-      !(l.productId === ALMOND_GIFT_BOX_ID && l.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS)
+      !isSaleGift(l)
     );
   });
   let discountBasisCents = 0;
+  let excludesSaleGift = false;
   if (familyDiscount) {
     if (reviewCoupon || contractVersion !== RENEWAL_CONTRACT) fail("PROMO_CODE_INVALID");
     // Each line is food. Start at its actual net price (including any add-on
     // savings); packaging is calculated separately. Round once per order.
-    const ranked = base.map(line => {
+    const eligibleFood = storedOnly && legacyStoredFamilyGift ? base : base.filter(line => !isSaleGift(line));
+    if (!eligibleFood.length) fail("PROMO_CODE_INVALID");
+    excludesSaleGift = eligibleFood.length !== base.length;
+    const ranked = eligibleFood.map(line => {
       const net = safeAmount(line.subtotalCents - line.discountCents);
       return { line, net, floor: Number(BigInt(net) / 10n), remainder: net % 10 };
     }).sort((a, b) => b.remainder - a.remainder || (a.line.selection.lineId < b.line.selection.lineId ? -1 : 1));
@@ -521,6 +528,7 @@ export function priceRenewalOrder(
   );
   return {
     version: 2,
+    ...(excludesSaleGift ? { almondGiftCouponVersion: 1 } : {}),
     policyVersion: contractVersion,
     lines,
     subtotalCents,

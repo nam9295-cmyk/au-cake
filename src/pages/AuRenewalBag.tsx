@@ -14,10 +14,11 @@ import { isAppwriteConfigured } from "../lib/appwrite";
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
 import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, halloweenMeringueAvailable, isHalloweenMeringue } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
-import { ALMOND_GIFT_BOX_ID, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { almondPacks } from "../lib/almond-packs";
+import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { renewalSelectionHref } from "../lib/renewal-cart";
 
@@ -154,6 +155,9 @@ function Bag({ settings }: { settings: StoreSettings }) {
     /* keep invalid cart visible for correction */
   }
   const giftLine = quote?.lines.find(line => line.productId === ALMOND_GIFT_BOX_ID);
+  const hasSaleGift = giftLine?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
+  const onlySaleGifts = hasSaleGift && lines.every(line => line.offerId === ALMOND_GIFT_BOX_ID);
+  const mustRemoveCode = onlySaleGifts && extras.promo !== '';
   const giftPriceChanged = t("The gift box price has changed. Review your updated total before sending your request.", "선물 박스 가격이 변경되었습니다. 새 주문 합계를 확인한 뒤 예약 요청을 보내주세요.");
   // A disconnected loopback preview can demonstrate the existing pickup rules,
   // but never grants reservation capability or reaches the submission transport.
@@ -436,16 +440,20 @@ function Bag({ settings }: { settings: StoreSettings }) {
                     )}
                   </p>
                 )}
-              <p>
+              {!onlySaleGifts && <p>
                 {t(
                   "Shown total is before any coupon. Valid discounts are checked by the server.",
                   "표시 합계는 쿠폰 적용 전입니다. 유효 할인은 서버에서 확인합니다.",
                 )}
-              </p>
-              <label>
+              </p>}
+              {hasSaleGift && <AlmondGiftCouponNotice id="almond-gift-coupon-note" removeCode={mustRemoveCode} />}
+              {(!onlySaleGifts || mustRemoveCode) && <label>
                 {t("Promo code", "쿠폰 코드")}
-                <input name="promo" maxLength={80} value={extras.promo} onChange={event=>setExtras(current=>({...current,promo:event.target.value}))} />
-              </label>
+                <input name="promo" maxLength={80} value={extras.promo}
+                  aria-describedby={hasSaleGift ? "almond-gift-coupon-note" : undefined}
+                  aria-invalid={mustRemoveCode || undefined} pattern={mustRemoveCode ? "" : undefined}
+                  onChange={event=>setExtras(current=>({...current,promo:event.target.value}))} />
+              </label>}
               <label>
                 {t("Note", "요청사항")}
                 <textarea name="note" maxLength={1000} value={extras.note} onChange={event=>setExtras(current=>({...current,note:event.target.value}))} />

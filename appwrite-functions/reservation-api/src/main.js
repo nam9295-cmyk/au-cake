@@ -2,7 +2,7 @@ import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
 import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
 import { familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
-import { canonicalRenewalRequest, buildRenewalOrderData } from './au-renewal-storage.js'
+import { canonicalRenewalRequest, buildRenewalOrderData, requireGiftCouponReader } from './au-renewal-storage.js'
 import { AppwriteException, Client, Databases, ID, Query, Storage, Users } from 'node-appwrite'
 import {
   ReservationApiError,
@@ -361,7 +361,7 @@ export async function createCake(databases, input, {
       assertMatchingRequestFingerprint(existing, requestFingerprint)
     }
     if (!Object.hasOwn(existing, 'requestFingerprint') && legacyGate?.mode === 'required') throw new ReservationApiError('CAKE_ORDER_UPGRADE_REQUIRED', 409)
-    return cakeReservationResponse(existing)
+    return requireGiftCouponReader(input, cakeReservationResponse(existing))
   }
   if (family) assertFamilyOrderEligible(input.promoCode, now, runtimeConfig.market)
   if (input?.contractVersion !== undefined && input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
@@ -421,7 +421,7 @@ export async function createCake(databases, input, {
         const final = await databases.getDocument({ databaseId: runtimeConfig.cakeDatabaseId, collectionId: runtimeConfig.cakeReservationsId, documentId })
         assertCustomerOrderReplayOwner(final, verifiedCustomerUserId)
       }
-      return response
+      return requireGiftCouponReader(input, response)
     }
     let document
     try {
@@ -446,7 +446,7 @@ export async function createCake(databases, input, {
       document = retryDocument
     }
     assertCustomerOrderReplayOwner(document, verifiedCustomerUserId)
-    return cakeReservationResponse(document)
+    return requireGiftCouponReader(input, cakeReservationResponse(document))
   }
 
   const transaction = await databases.createTransaction()

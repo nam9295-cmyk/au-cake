@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs'
 import { harness } from './custom-cake-actions.test.mjs'
 import { AppwriteException } from './reservation-sdk.mjs'
 import { createReservationHandler } from '../appwrite-functions/reservation-api/src/main.js'
-import { publicCakeReservation } from '../appwrite-functions/reservation-api/src/business.js'
+import { priceRenewalOrder } from '../appwrite-functions/reservation-api/src/au-renewal.js'
+import { familyDiscountCents } from '../appwrite-functions/reservation-api/src/family-campaign.js'
+import { buildBookingConfirmationPayload, buildBookingDeliveryPayload } from '../appwrite-functions/reservation-notification/src/main.js'
+import { buildCakeReminderPayload } from '../appwrite-functions/booking-reminder/src/reminder-templates.js'
+import { hashReviewCouponCode, publicCakeReservation } from '../appwrite-functions/reservation-api/src/business.js'
 import { parseCustomCakeCreateResponse, parseCustomCakeLookupResponse } from '../src/lib/custom-cake-client.ts'
 import { parseRenewalProjection } from '../appwrite-functions/reservation-api/src/au-renewal-reader.js'
 
@@ -13,7 +17,7 @@ const customAction = 'create-custom-cake-request'
 const admin = { 'x-appwrite-user-id': 'admin-1', 'x-appwrite-user-jwt': 'valid-admin-jwt' }
 const orders = 'reservations', uses = 'family_promo_claims'
 const family = { promoCode: ' 1sFaMiLy ', familyPromoVersion: 1 }
-const ordinary = () => ({ ...family, contractVersion: 'au-renewal.2026-11.v3', requestId: '22222222-2222-4222-8222-222222222222', customerName: 'Family Test', customerEmail: 'Contract@Example.Invalid', customerPhone: '0412345678', requestNote: '', privacyConsent: true, pickupDate: '2027-02-03', pickupTime: '12:00', expectedAlmondGiftBoxPriceCents: 4000,
+const ordinary = () => ({ ...family, almondGiftCouponVersion: 1, contractVersion: 'au-renewal.2026-11.v3', requestId: '22222222-2222-4222-8222-222222222222', customerName: 'Family Test', customerEmail: 'Contract@Example.Invalid', customerPhone: '0412345678', requestNote: '', privacyConsent: true, pickupDate: '2027-02-03', pickupTime: '12:00', expectedAlmondGiftBoxPriceCents: 4000,
   orderLines: [{ lineId: 'cake', offerId: 'pave-cake', size: '4in', quantity: 1 }, { lineId: 'addon', offerId: 'addon-cream', quantity: 1, parentLineId: 'cake' }, { lineId: 'gift', offerId: 'almond-triangle-gift-4x60g', quantity: 1 }, { lineId: 'pack', offerId: 'cupcake-half-dozen', quantity: 1, individualPackaging: true }] })
 function custom() {
   const r = JSON.parse(readFileSync(new URL('./fixtures/custom-cake-contract/custom-v1.json', import.meta.url))).request
@@ -34,12 +38,12 @@ process.env.MARKET = 'AU'
 
 test('family order: renewal checkout, lookup projection and replay agree after automatic prices and packaging', async () => {
   const h = await shop(), r = ordinary(); const receipt = ok(await h.call('create-cake', r))
-  assert.deepEqual([receipt.subtotalCents, receipt.discountBasisCents, receipt.discountPercent, receipt.discountCents, receipt.individualPackagingFeeCents, receipt.totalPriceCents], [12300, 12265, 10, 1262, 300, 11338]); assert.equal(receipt.reviewCouponId, undefined); assert.equal(receipt.appliedPromoCodeLast4, 'MILY')
+  assert.deepEqual([receipt.subtotalCents, receipt.discountBasisCents, receipt.discountPercent, receipt.discountCents, receipt.individualPackagingFeeCents, receipt.totalPriceCents], [12300, 8265, 10, 862, 300, 11738]); assert.equal(receipt.reviewCouponId, undefined); assert.equal(receipt.appliedPromoCodeLast4, 'MILY')
   assert.deepEqual(parseRenewalProjection(receipt), receipt)
   const row = h.sdk.docs.get(`${orders}/${r.requestId}`).data
   const publicReceipt = parseRenewalProjection(publicCakeReservation(row))
   assert.equal(publicReceipt.totalPriceCents, receipt.totalPriceCents); assert.equal(publicReceipt.customerEmail, undefined)
-  assert.throws(() => parseRenewalProjection({ ...receipt, totalPriceCents: 11339 }))
+  assert.throws(() => parseRenewalProjection({ ...receipt, totalPriceCents: 11739 }))
   h.clock(ended); assert.deepEqual(ok(await h.call('create-cake', { ...r, promoCode: '1SFAMILY' })), receipt)
   assert.equal((await h.call('create-cake', { ...r, customerEmail: 'other@example.invalid' })).body.code, 'REQUEST_ID_CONFLICT')
   assert.equal(count(h, orders), 1); assert.equal(count(h, uses), 0)
@@ -75,7 +79,7 @@ test('family order: distinct ordinary and custom requests from the same or a dif
     r.requestId = r.requestId.slice(0, -1) + index; c.requestId = c.requestId.slice(0, -1) + index
     r.customerEmail = email; c.customer.customerEmail = email
     const [a,b] = await Promise.all([h.call('create-cake', r), h.call(customAction, c)])
-    assert.equal(ok(a).totalPriceCents, 11338); assert.equal(ok(b).quote.knownTotalCents, 14877)
+    assert.equal(ok(a).totalPriceCents, 11738); assert.equal(ok(b).quote.knownTotalCents, 14877)
   }
   assert.equal(count(h, orders), 3); assert.equal((await h.repository.list('snapshots')).length, 3)
   assert.equal(h.sdk.calls.some(([, p]) => [uses, 'review_coupons', 'manual_coupons'].includes(p.collectionId)), false)
@@ -135,10 +139,143 @@ test('family order: standalone custom pricing helpers never turn a wrong or unma
 })
 
 test('family order: one packaged mochi qualifies without a minimum; bundle and S’more prices qualify too', async () => {
-  const h = await shop(); const r = ordinary(); delete r.expectedAlmondGiftBoxPriceCents
+  const h = await shop(); const r = ordinary(); delete r.expectedAlmondGiftBoxPriceCents; delete r.almondGiftCouponVersion
   const mochi = { lineId: 'mochi', offerId: 'mochi', quantity: 1, mode: 'singles', individualPackaging: true,
     flavourCounts: { strawberry: 0, green_grape: 0, mandarin: 0, banana: 0, butter_redbean: 0, nama_chocolate: 1 } }
   r.orderLines = [mochi]; const first = ok(await h.call('create-cake', r)); assert.equal(first.totalPriceCents, 770)
   r.requestId = '33333333-3333-4333-8333-333333333333'; r.orderLines.push({ lineId: 'bundle', offerId: 'pave-six-plus-one', quantity: 1 }, { lineId: 'smore', offerId: 'smore-6', quantity: 1 })
   const second = ok(await h.call('create-cake', r)); assert.equal(second.discountBasisCents, 9300); assert.equal(second.totalPriceCents, 8420)
+})
+const gift = { lineId: 'gift', offerId: 'almond-triangle-gift-4x60g', quantity: 1 }
+const single = { lineId: 'single', offerId: 'almond-triangle-60g', quantity: 1 }
+const saleRequest = (orderLines = [gift, single]) => ({ ...ordinary(), orderLines })
+const lookup = (h, r, receipt) => h.call('lookup-cake', { reservationNumber: receipt.reservationNumber, phone: r.customerPhone })
+// Synthetic rows captured from the base createCake writer (including its actual request fingerprints).
+const historical = JSON.parse(readFileSync(new URL('./fixtures/family-almond-gift-before-exclusion.json', import.meta.url)))
+const amounts = r => [r.subtotalCents, r.discountBasisCents, r.discountCents, r.totalPriceCents]
+
+test('sale gift: exclude every gift unit, then round the aggregate once and allocate eligible cents only', () => {
+  const cake = { lineId: 'cake', offerId: 'pave-cake', size: '4in', quantity: 1 }
+  const cream = { lineId: 'a', offerId: 'addon-cream', parentLineId: 'cake', quantity: 1 }
+  const quote = priceRenewalOrder([{ ...gift, quantity: 2 }, cake, cream, { ...cream, lineId: 'b' }], { now: new Date(during), familyDiscount: familyDiscountCents })
+  assert.deepEqual(amounts(quote), [13900, 5830, 653, 13247])
+  assert.deepEqual(quote.lines.map(l => l.discountCents), [0, 450, 102, 101])
+})
+
+test('sale gift: the other five almond SKUs retain their family discount, including bundles', () => {
+  const offers = ['almond-chocoball-80g', 'almond-triangle-60g', 'almond-chocoball-6pack', 'almond-triangle-6pack', 'almond-chocoball-black-tub-2x80g']
+  const quote = priceRenewalOrder([gift, ...offers.map(offerId => ({ lineId: offerId, offerId, quantity: 1 }))], { now: new Date(during), familyDiscount: familyDiscountCents })
+  assert.deepEqual(quote.lines.map(l => l.discountCents), [0, 120, 120, 600, 600, 250])
+})
+
+for (const [collection, code, percent] of [['manual_coupons', 'JENNIETEST7', 5], ['review_coupons', 'FOXKIWITEST7', 10]]) {
+  test(`sale gift: ${collection} stays active on gift-only refusal, and redeems against only the $12 triangle`, async () => {
+    const h = await shop(), r = saleRequest([gift]); delete r.familyPromoVersion; delete r.almondGiftCouponVersion; r.promoCode = code
+    const row = { $id: 'test', codeLast4: code.slice(-4), codeHash: hashReviewCouponCode(code, h.env.REVIEW_COUPON_HMAC_SECRET), status: 'active', scope: 'cake', rewardPercent: percent, expiresAt: ended }
+    const key = `${collection}/test`; h.sdk.docs.set(key, { revision: 1, data: row })
+    assert.equal((await h.call('create-cake', r)).body.code, 'PROMO_CODE_INVALID'); assert.equal(h.sdk.docs.size, 1)
+    assert.deepEqual(h.sdk.docs.get(key), { revision: 1, data: row })
+    r.orderLines.push(single); const receipt = parseRenewalProjection(ok(await h.call('create-cake', r)))
+    const discount = percent === 5 ? 60 : 120
+    assert.deepEqual(amounts(receipt), [5200, 1200, discount, 5200 - discount]); assert.equal(Object.hasOwn(receipt, 'almondGiftCouponVersion'), false)
+    assert.equal(h.sdk.docs.get(key).data.redeemedReservationId, r.requestId)
+    const regular = await shop(); regular.clock('2026-12-06T13:00:00.000Z')
+    regular.sdk.docs.set(key, { revision: 1, data: row })
+    const giftReceipt = parseRenewalProjection(ok(await regular.call('create-cake', { ...r, orderLines: [gift], expectedAlmondGiftBoxPriceCents: 5000 })))
+    assert.deepEqual(amounts(giftReceipt), percent === 5 ? [5000, 5000, 250, 4750] : [5000, 5000, 500, 4500])
+  })
+}
+
+const invalidStored = { code: 'INVALID_STORED_ORDER' }
+
+test('sale gift: customer receipt, paid confirmation and reminder keep the excluded gift at $40; it is not add-on savings', async () => {
+  const h = await shop(), r = saleRequest(); ok(await h.call('create-cake', r))
+  const saved = h.sdk.docs.get(`${orders}/${r.requestId}`).data
+  const options = { from: 'shop@example.invalid', env: { MARKET: 'AU' } }
+  for (const [row, giftNet, familySaving, total] of [[saved, '40.00', '1.20', '50.80'], [historical[1], '36.00', '5.20', '46.80']]) {
+    const receipt = buildBookingDeliveryPayload({ ...options, role: 'customer', reservation: row })
+    const confirmation = buildBookingConfirmationPayload({ ...options, sourceType: 'cake', reservation: { ...row, status: '예약확정', paymentStatus: '입금확인' } })
+    const reminder = buildCakeReminderPayload({ ...options, reservation: row })
+    for (const text of [reminder.text, reminder.html]) assert.ok(text.includes(`AUD ${giftNet}`))
+    for (const mail of [receipt, confirmation]) {
+      assert.ok(mail.text.includes(`Family discount: 10% (-AUD ${familySaving})`)); assert.ok(mail.text.includes(`패밀리 할인: 10% (-AUD ${familySaving})`))
+      for (const text of [mail.text, mail.html]) {
+        assert.ok(text.includes(`AUD ${total}`)); assert.ok(text.includes(`10% (-AUD ${familySaving})`)); assert.doesNotMatch(text, /Add-on savings|추가 상품 할인/)
+      }
+    }
+  }
+})
+
+test('sale gift: sale ends at Sydney midnight, not after it; server price and acknowledgement must agree', async () => {
+  const last = '2026-12-06T12:59:59.999Z', end = '2026-12-06T13:00:00.000Z'
+  const h = await shop(), r = saleRequest([gift]); h.clock(last)
+  for (const marker of [true, false]) {
+    if (!marker) delete r.almondGiftCouponVersion
+    const denied = await h.call('create-cake', r)
+    assert.equal(denied.body.code, 'PROMO_CODE_INVALID'); assert.equal(h.sdk.docs.size, 0)
+  }
+  const plain = { ...r }; delete plain.promoCode; delete plain.familyPromoVersion
+  assert.deepEqual(amounts(ok(await h.call('create-cake', plain))), [4000, 0, 0, 4000])
+  const next = await shop(); next.clock(end)
+  assert.equal((await next.call('create-cake', r)).body.code, 'ALMOND_PRICE_CHANGED'); assert.equal(next.sdk.docs.size, 0)
+  const regular = ok(await next.call('create-cake', { ...r, expectedAlmondGiftBoxPriceCents: 5000 }))
+  assert.deepEqual(amounts(parseRenewalProjection(regular)), [5000, 5000, 500, 4500]); assert.equal(Object.hasOwn(regular, 'almondGiftCouponVersion'), false)
+})
+
+test('sale gift: a client cannot select historical pricing or pass a malformed line list to the reader-version guard', async () => {
+  const h = await shop(), r = saleRequest()
+  for (const patch of [{ legacyStoredFamilyGift: true }, { storedOnly: true }, { storedGiftBoxPriceCents: 5000 }, { now: ended }]) {
+    assert.equal((await h.call('create-cake', { ...r, ...patch })).body.code, 'INVALID_REQUEST')
+  }
+  assert.equal((await h.call('create-cake', { ...r, orderLines: { some: 1 } })).body.code, 'INVALID_ORDER_LINE')
+  assert.equal(h.sdk.docs.size, 0)
+})
+
+test('sale gift: stale mixed checkout cannot save a receipt its old reader would reject', async () => {
+  const h = await shop(), r = saleRequest(); delete r.almondGiftCouponVersion
+  for (const marker of [{}, { almondGiftCouponVersion: 0 }, { almondGiftCouponVersion: '1' }]) {
+    const result = await h.call('create-cake', { ...r, ...marker })
+    assert.equal(result.status, 409); assert.equal(result.body.code, 'UNSUPPORTED_CONTRACT')
+    assert.equal(h.sdk.docs.size, 0); assert.equal(h.sdk.calls.filter(([op]) => ['create','update'].includes(op)).length, 0)
+  }
+})
+
+test('sale gift: marked mixed receipt, guest lookup and replay validate the same saved $50.80', async () => {
+  const h = await shop(), r = saleRequest(); const receipt = ok(await h.call('create-cake', r))
+  assert.deepEqual(amounts(parseRenewalProjection(receipt)), [5200, 1200, 120, 5080])
+  assert.deepEqual(receipt.orderLines.map(l => [l.discountPercent, l.discountCents, l.totalPriceCents]), [[0, 0, 4000], [10, 120, 1080]])
+  assert.equal(receipt.almondGiftCouponVersion, 1)
+  h.clock(ended)
+  const found = ok(await lookup(h, r, receipt)); assert.deepEqual(amounts(parseRenewalProjection(found)), amounts(receipt)); assert.equal(found.customerEmail, undefined)
+  assert.deepEqual(ok(await h.call('create-cake', r)), receipt); assert.equal(count(h, orders), 1)
+  const stale = { ...r }; delete stale.almondGiftCouponVersion
+  assert.equal((await h.call('create-cake', stale)).body.code, 'UNSUPPORTED_CONTRACT'); assert.equal(count(h, orders), 1)
+  for (const marker of [null, '1', 0, 2]) assert.throws(() => parseRenewalProjection({ ...found, almondGiftCouponVersion: marker }), invalidStored)
+  const unmarked = { ...found }; delete unmarked.almondGiftCouponVersion
+  assert.throws(() => parseRenewalProjection(unmarked), invalidStored)
+  assert.throws(() => parseRenewalProjection({ ...found, reviewCouponId: 'manual:test' }), invalidStored)
+  assert.throws(() => parseRenewalProjection({ ...found, totalPrice: 46.80 }), invalidStored)
+  // Even a fully balanced legacy price must fail under the new stored policy.
+  const doc = structuredClone(historical[1]); const payload = JSON.parse(doc.orderLinesJson)
+  doc.orderLinesJson = JSON.stringify({ ...payload, almondGiftCouponVersion: 1 }); assert.throws(() => publicCakeReservation(doc), invalidStored)
+})
+
+test('sale gift: historical $36 and $46.80 receipts stay exact on lookup and idempotent retry, even by a refreshed client', async () => {
+  for (const [i, original] of historical.entries()) {
+    const h = await shop(), r = saleRequest(i ? [gift, single] : [gift]); h.clock(ended)
+    const key = `${orders}/${r.requestId}`; h.sdk.docs.set(key, { data: structuredClone(original), revision: 1 })
+    const found = parseRenewalProjection(ok(await lookup(h, r, original)))
+    assert.deepEqual(amounts(found), i ? [5200, 5200, 520, 4680] : [4000, 4000, 400, 3600])
+    for (const marker of [true, false]) {
+      if (!marker) delete r.almondGiftCouponVersion
+      const replay = parseRenewalProjection(ok(await h.call('create-cake', r)))
+      assert.deepEqual(replay.orderLines, found.orderLines); assert.deepEqual(amounts(replay), amounts(found))
+    }
+    assert.equal((await h.call('create-cake', { ...r, orderLines: [{ ...gift, quantity: 2 }] })).body.code, 'REQUEST_ID_CONFLICT')
+    assert.deepEqual(h.sdk.docs.get(key), { data: original, revision: 1 })
+    assert.equal(h.sdk.calls.some(([op]) => ['create', 'update'].includes(op)), false)
+    assert.throws(() => parseRenewalProjection({ ...found, almondGiftCouponVersion: 1 }), invalidStored)
+    assert.throws(() => parseRenewalProjection({ ...found, appliedPromoCodeLast4: 'XXXX' }), invalidStored)
+    assert.throws(() => parseRenewalProjection({ ...found, almondGiftCouponVersion: undefined }), invalidStored)
+  }
 })

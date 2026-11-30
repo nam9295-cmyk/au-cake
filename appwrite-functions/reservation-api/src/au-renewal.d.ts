@@ -54,6 +54,7 @@ export interface RenewalLine {
 }
 export interface RenewalQuote {
   version: 2;
+  almondGiftCouponVersion?: 1;
   policyVersion: string;
   lines: RenewalLine[];
   subtotalCents: number;
@@ -79,6 +80,8 @@ export function priceRenewalOrder(
     storedOnly?: boolean;
     now?: Date;
     storedGiftBoxPriceCents?: number;
+    /** Historical reader only; ignored unless storedOnly is true. */
+    legacyStoredFamilyGift?: boolean;
     reviewCoupon?: { rewardPercent: number };
     familyDiscount?: (eligibleCents: number) => number;
     contractVersion?: string;

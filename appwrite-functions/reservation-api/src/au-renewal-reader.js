@@ -4,6 +4,7 @@ import {
   RENEWAL_MAX_BYTES,
   priceRenewalOrder,
   ALMOND_GIFT_BOX_ID,
+  ALMOND_GIFT_BOX_SALE_CENTS,
 } from "./au-renewal.js";
 import { ReservationApiError } from "./reservation-error.js";
 function invalid() {
@@ -26,12 +27,14 @@ export function readRenewalDocument(document) {
     )
       invalid();
     const payload = JSON.parse(document.orderLinesJson);
+    const marked = Object.hasOwn(payload, "almondGiftCouponVersion");
+    if (marked && payload.almondGiftCouponVersion !== 1) invalid();
     if (
       payload.version !== 2 ||
       !isRenewalContract(payload.policyVersion) ||
       !Array.isArray(payload.lines) ||
       Object.keys(payload).sort().join(",") !==
-        "discountPercent,lines,policyVersion,version"
+        (marked ? "almondGiftCouponVersion,discountPercent,lines,policyVersion,version" : "discountPercent,lines,policyVersion,version")
     )
       invalid();
     if (![0, 5, 10].includes(payload.discountPercent)) invalid();
@@ -46,11 +49,15 @@ export function readRenewalDocument(document) {
     // Replay the accepted gift price even if the promotion later closes early.
     // The contract validates its two allowed amounts, all lines and totals.
     const giftBox = payload.lines.find(line => line.productId === ALMOND_GIFT_BOX_ID);
+    // Only an unversioned family receipt at the accepted $40 unit price used the
+    // original all-food allocation. Never try alternative policies to make totals fit.
+    const legacyStoredFamilyGift = !marked && family && giftBox?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
     const expected = priceRenewalOrder(
       payload.lines.map((l) => l.selection),
       {
         localPreview: true,
         storedOnly: true,
+        legacyStoredFamilyGift,
         storedGiftBoxPriceCents: giftBox?.unitPriceCents,
         contractVersion: payload.policyVersion,
         // Historical verification is browser-safe and independent of campaign activation.
@@ -61,6 +68,7 @@ export function readRenewalDocument(document) {
       },
     );
     // Price facts and physical contents are checked against this frozen version only.
+    if (expected.almondGiftCouponVersion !== payload.almondGiftCouponVersion) invalid();
     if (JSON.stringify(payload.lines) !== JSON.stringify(expected.lines))
       invalid();
     for (const key of [
@@ -92,6 +100,7 @@ export function renewalReservationProjection(
   const q = readRenewalDocument(document);
   return {
     contractVersion: q.policyVersion,
+    ...(q.almondGiftCouponVersion === 1 ? { almondGiftCouponVersion: 1 } : {}),
     reservationNumber: document.reservationNumber,
     productId: document.productId,
     cakeSize: document.cakeSize,
@@ -139,7 +148,8 @@ export function parseRenewalProjection(value) {
   if (
     !value ||
     !isRenewalContract(value.contractVersion) ||
-    !Array.isArray(value.orderLines)
+    !Array.isArray(value.orderLines) ||
+    (Object.hasOwn(value, "almondGiftCouponVersion") && value.almondGiftCouponVersion !== 1)
   )
     invalid();
   const document = {
@@ -147,10 +157,14 @@ export function parseRenewalProjection(value) {
     orderLinesJson: JSON.stringify({
       version: 2,
       policyVersion: value.contractVersion,
+      ...(Object.hasOwn(value, "almondGiftCouponVersion") ? { almondGiftCouponVersion: value.almondGiftCouponVersion } : {}),
       lines: value.orderLines,
       discountPercent: value.discountPercent,
     }),
   };
-  readRenewalDocument(document);
+  const quote = readRenewalDocument(document);
+  // The storage dollar column may be rounded, but these two DTOs emit exact dollars.
+  if (value.appliedPromoCodeLast4 === "MILY" && value.reviewCouponId == null &&
+      quote.lines.some(l => l.productId === ALMOND_GIFT_BOX_ID) && value.totalPrice !== quote.totalPriceCents / 100) invalid();
   return value;
 }

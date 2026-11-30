@@ -144,3 +144,13 @@ test('both Function readers and the member account agree on the saved mixed-orde
     assert.deepEqual([quote.subtotalCents, quote.discountBasisCents, quote.discountCents, quote.totalPriceCents], [5200, 5165, 552, 4648])
   }
 })
+
+test('member account and email readers keep the sale gift at AUD 40 in a family basket', () => {
+  const row = saved([{ lineId: 'gift', offerId: 'almond-triangle-gift-4x60g', quantity: 1 },
+    { lineId: 'single', offerId: 'almond-triangle-60g', quantity: 1 }], { ...family, expectedAlmondGiftBoxPriceCents: 4000, almondGiftCouponVersion: 1 })
+  const detail = parseCustomerOrderDetail(projectCustomerOrderDetail(row))
+  for (const quote of [notificationOrder(row), reminderOrder(row), detail.view]) {
+    assert.deepEqual([quote.subtotalCents, quote.discountBasisCents, quote.discountCents, quote.totalPriceCents], [5200, 1200, 120, 5080])
+  }
+  for (const language of ['en', 'ko']) assert.match(renderToStaticMarkup(createElement(CustomerOrderDetail, { detail, language, onClose() {} })), /50\.80/)
+})

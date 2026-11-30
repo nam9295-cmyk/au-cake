@@ -1,7 +1,7 @@
 import { RENEWAL_PICKUP_POLICY_VERSION } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import { executeReservationApi, type CustomerOrderTransport } from "./repository";
 import { parseRenewalProjection } from "../../appwrite-functions/reservation-api/src/au-renewal-reader.js";
-import { RENEWAL_CONTRACT } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { ALMOND_GIFT_BOX_ID, RENEWAL_CONTRACT } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { bookingPromoFields } from './booking-promo';
 import { MARKET } from './market';
 export async function renewalCapabilities() {
@@ -37,9 +37,12 @@ function parseReceipt(value: unknown): Receipt {
   if ([row.reservationNumber, row.pickupDate, row.pickupTime].some(v => typeof v !== 'string' || !v)) throw new Error("RESERVATION_API_INVALID_RESPONSE");
   return row as Receipt;
 }
-export async function createRenewalOrder<T extends {promoCode?: string}>(input: T, options?: CustomerOrderTransport) {
+export async function createRenewalOrder<T extends {promoCode?: string; orderLines?: ReadonlyArray<{offerId: string}>}>(input: T, options?: CustomerOrderTransport) {
   const caps = await renewalCapabilities();
   if (!caps.enabled) throw new Error("RENEWAL_UNAVAILABLE");
-  const data = input.promoCode !== undefined ? { ...input, ...bookingPromoFields(input.promoCode, MARKET) } : input;
+  const promo = input.promoCode === undefined ? undefined : bookingPromoFields(input.promoCode, MARKET);
+  // A retry can return a saved sale receipt even after the bag shows the regular price.
+  const readsGiftReceipt = promo?.familyPromoVersion === 1 && input.orderLines?.some(line => line.offerId === ALMOND_GIFT_BOX_ID);
+  const data = promo ? { ...input, ...promo, ...(readsGiftReceipt ? { almondGiftCouponVersion: 1 } : {}) } : input;
   return executeReservationApi("create-cake", data, parseReceipt, options);
 }

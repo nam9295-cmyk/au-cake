@@ -84,31 +84,44 @@ test('revised family quote uses saved extras and add-ons; rejects inconsistent c
   assert.deepEqual(parseCustomCakeLookupResponse(custom.finalLookup),custom.finalLookup)
 })
 
-test('bag submission shows only the saved total, discount and undiscounted packaging, also in lookup/account', {skip:!configuredAu},async t=>{
-  const at=new Date('2026-12-01T00:00:00Z'); t.mock.timers.enable({apis:['Date'],now:at})
+const mixedGiftLines = [{lineId:'gift',offerId:'almond-triangle-gift-4x60g',quantity:1},{lineId:'single',offerId:'almond-triangle-60g',quantity:1}]
+
+async function mountFamilyBag(t, lines, pickupDate) {
   const handlers={addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){},setTimeout(){},clearTimeout(){}}
   t.mock.method(globalThis,'FormData', function(target){return target})
   const previousWindow=globalThis.window,previousDocument=globalThis.document
   Object.assign(globalThis,{window:{...handlers,location:new URL('https://example.invalid/cart')},document:handlers})
   t.after(()=>Object.assign(globalThis,{window:previousWindow,document:previousDocument}))
-  const lines=[{lineId:'pack',offerId:'cupcake-half-dozen',quantity:1,individualPackaging:true}]
-  const basket={renewalLines:lines,checkoutOwner:'guest',ready:true,isCurrent:()=>true,lines:[],paveReselectionLines:[],almondReselectionLines:[],removeRenewalSubmitted(){}}
+  const removeRenewalSubmitted=t.mock.fn()
+  const basket={renewalLines:lines,checkoutOwner:'guest',ready:true,isCurrent:()=>true,lines:[],paveReselectionLines:[],almondReselectionLines:[],removeRenewalSubmitted}
   const context=ctx=>ctx===CustomerAccountContext?disabledCustomerAccount:ctx===AuLanguageContext?{language:'en'}:basket
-  let receipt
+  const outer=mount(BagPage,{settings:DEFAULT_SETTINGS},context).render()
+  const page=mount(outer.type,outer.props,context);await page.flush()
+  page.find(n=>n.type?.name==='RenewalPickupDatePicker').props.onChange(pickupDate);page.render()
+  const select=page.find(n=>n.type==='select');select.props.onChange({target:{value:select.props.children[1][0].props.children}});page.render()
+  const fields=new Map(Object.entries({name:'Fixture Buyer',email:'fixture@example.invalid',phone:'0412345678',promo:inputCode,privacy:'on',note:''}))
+  const submit=()=>page.find(n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:fields})
+  return { page, submit, removeRenewalSubmitted }
+}
+
+for (const mixedGift of [false, true]) test(mixedGift ? 'bag sends mixed gift reader capability and shows the saved $50.80' : 'bag submission shows only the saved total, discount and undiscounted packaging, also in lookup/account', {skip:!configuredAu},async t=>{
+  const at=new Date('2026-12-01T00:00:00Z'); t.mock.timers.enable({apis:['Date'],now:at})
+  const lines=mixedGift ? mixedGiftLines : [{lineId:'pack',offerId:'cupcake-half-dozen',quantity:1,individualPackaging:true}]
+  let receipt: ReturnType<typeof renewalReservationProjection>
   const calls=wire(({action,data})=>{
     if(action==='renewal-health')return success({contractVersion:RENEWAL_CONTRACT,pickupPolicyVersion,enabled:true,preordersEnabled:true,weekendApproved:true})
     const saved=buildRenewalOrderData(data,{now:at,reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
     receipt=renewalReservationProjection(saved);return success(receipt)
   })
-  const outer=mount(BagPage,{settings:DEFAULT_SETTINGS},context).render()
-  const page=mount(outer.type,outer.props,context);await page.flush()
-  page.find(n=>n.type?.name==='RenewalPickupDatePicker').props.onChange('2026-12-04');page.render()
-  const select=page.find(n=>n.type==='select');select.props.onChange({target:{value:select.props.children[1][0].props.children}});page.render()
-  const fields=new Map(Object.entries({name:'Fixture Buyer',email:'fixture@example.invalid',phone:'0412345678',promo:inputCode,privacy:'on',note:''}))
-  await page.find(n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:fields});const result=html(page.render())
+  const { page, submit }=await mountFamilyBag(t,lines,'2026-12-04')
+  await submit()
   assert.equal(calls.filter(c=>c.action==='create-cake').length,1)
-  assert.match(result,/Request received/);assert.equal(receipt.individualPackagingFeeCents,300)
-  for(const key of ['discountCents','individualPackagingFeeCents','totalPriceCents']) assert.ok(result.includes(`AUD ${(receipt[key]/100).toFixed(2)}`),`receipt missing ${key}`)
+  if(mixedGift) {
+    const { data }=calls.find(c=>c.action==='create-cake');assert.equal(data.almondGiftCouponVersion,1);assert.equal(data.expectedAlmondGiftBoxPriceCents,4000)
+    assert.deepEqual([receipt.discountBasisCents,receipt.discountCents,receipt.totalPriceCents],[1200,120,5080])
+  }
+  const result=html(page.render());assert.match(result,/Request received/);assert.equal(receipt.individualPackagingFeeCents,mixedGift?0:300)
+  for(const key of mixedGift?['discountCents','totalPriceCents']:['discountCents','individualPackagingFeeCents','totalPriceCents']) assert.ok(result.includes(`AUD ${(receipt[key]/100).toFixed(2)}`),`receipt missing ${key}`)
   const lookup=html(<dl><OrderDetailRows reservation={receipt} language="en"/></dl>)
   const account=html(<CustomerOrderDetail language="en" onClose={()=>{}} detail={{...receipt,contact:{name:'Fixture',phone:'',email:''},view:{...receipt,format:'renewal'}}}/>)
   for(const page of [lookup,account])assert.match(page,/Discount/i)
@@ -126,18 +139,80 @@ test('pending discount copy is independent of email, account and prior orders', 
   }
 })
 
+function orderStore() {
+  const rows=new Map(),mutations=[]
+  const db={ async getDocument({documentId}){if(!rows.has(documentId))throw new AppwriteException('Absent',404,'document_not_found');return rows.get(documentId)},
+    async listDocuments(){return {documents:[]}}, async createDocument({documentId,collectionId,data}){mutations.push(`create:${collectionId}`);assert.equal(collectionId,'orders');assert.ok(!rows.has(documentId));const doc={...data,$id:documentId};rows.set(documentId,doc);return doc},
+    async updateDocument({collectionId}){mutations.push(`update:${collectionId}`);throw Error('Unexpected order update')} }
+  return { db, rows, mutations }
+}
+
+test('bag recovers the saved mixed family receipt after a lost response across gift sale expiry', {skip:!configuredAu}, async t=>{
+  let serviceTime=Date.parse('2026-12-06T12:59:59.999Z')
+  t.mock.timers.enable({apis:['Date'],now:serviceTime})
+  const { db, rows, mutations }=orderStore()
+  const {createReservationHandler}=await import('../appwrite-functions/reservation-api/src/main.js')
+  const handler=createReservationHandler({
+    env:{MARKET:'AU', APPWRITE_CAKE_RESERVATIONS_TABLE_ID:'orders', REVIEW_COUPON_HMAC_SECRET:Buffer.alloc(32,1).toString('base64url'),
+      AU_RENEWAL_WRITES_ENABLED:'true', AU_RENEWAL_PREORDERS_ENABLED:'true'},
+    servicesForRequest:()=>({databases:db}), now:()=>new Date(serviceTime),
+  })
+  const attempts=[]
+  t.mock.method(functions,'createExecution',async ({body})=>{
+    const request=JSON.parse(body)
+    const reply=await handler({req:{bodyJson:request,bodyText:body,headers:{}},
+      res:{json:(body,status)=>({body,status})}, log(){}, error(){}})
+    if(request.action==='create-cake') {
+      attempts.push({data:request.data,...reply})
+      if(attempts.length===1 && reply.status===200) throw Error('Lost response after order save')
+    }
+    return {responseStatusCode:reply.status,responseBody:JSON.stringify(reply.body)}
+  })
+
+  const {page,submit,removeRenewalSubmitted}=await mountFamilyBag(t,mixedGiftLines,'2026-12-11')
+  await submit()
+  const [first]=attempts
+  assert.equal(first.status,200,first.body.code)
+  assert.equal(first.data.expectedAlmondGiftBoxPriceCents,4000)
+  assert.equal(first.data.almondGiftCouponVersion,1)
+  const saved=structuredClone(rows.get(first.data.requestId))
+  assert.equal(saved.totalPriceCents,5080)
+  assert.deepEqual(mutations,['create:orders'])
+  page.render()
+  assert.equal(page.find(n=>n.props?.role==='alert').props.children,'Lost response after order save')
+  assert.equal(removeRenewalSubmitted.mock.callCount(),0)
+
+  serviceTime+=1
+  t.mock.timers.tick(1)
+  page.render()
+  await submit()
+  assert.equal(attempts.length,2)
+  const retry=attempts[1]
+  assert.equal(retry.data.requestId,first.data.requestId)
+  assert.deepEqual(retry.data.orderLines,first.data.orderLines)
+  assert.equal(retry.data.expectedAlmondGiftBoxPriceCents,5000)
+  assert.deepEqual([...rows.values()],[saved])
+  assert.deepEqual(mutations,['create:orders'])
+  assert.deepEqual({reader:retry.data.almondGiftCouponVersion,status:retry.status,code:retry.body.code},
+    {reader:1,status:200,code:undefined})
+  assert.deepEqual(retry.body.result,first.body.result)
+  const confirmation=html(page.render())
+  assert.match(confirmation,/Request received/)
+  assert.ok(confirmation.includes(saved.reservationNumber))
+  assert.match(confirmation,/AUD 50\.80/)
+  assert.deepEqual(removeRenewalSubmitted.mock.calls.map(call=>call.arguments),[[mixedGiftLines]])
+})
+
 test('same guest email can order twice; request replay gives the original receipt without a usage ledger', {skip:!configuredAu},async()=>{
   const {createCake}=await import('../appwrite-functions/reservation-api/src/main.js')
-  const rows=new Map(),collections=[]
-  const db={ async getDocument({documentId}){if(!rows.has(documentId))throw new AppwriteException('Absent',404,'document_not_found');return rows.get(documentId)},
-    async listDocuments(){return {documents:[]}}, async createDocument({documentId,collectionId,data}){collections.push(collectionId);assert.equal(collectionId,'orders');assert.ok(!rows.has(documentId));const doc={...data,$id:documentId};rows.set(documentId,doc);return doc} }
+  const { db, rows, mutations }=orderStore()
   const opts={now:new Date('2026-12-01T00:00:00Z'),runtimeConfig:{market:'AU',cakeDatabaseId:'test',cakeReservationsId:'orders',reviewCouponHmacSecret:Buffer.alloc(32,1)},renewalPolicy:{enabled:true,preordersEnabled:true}}
   wire(async({action,data})=>action==='renewal-health'?success({contractVersion:RENEWAL_CONTRACT,pickupPolicyVersion,enabled:true,preordersEnabled:true,weekendApproved:true}):success(await createCake(db,data,opts)))
   const one={...cart,promoCode:inputCode},two={...one,requestId:crypto.randomUUID()}
   const first=await createRenewalOrder(one),second=await createRenewalOrder(two)
   assert.equal(first.totalPriceCents,6750);assert.equal(second.totalPriceCents,6750)
   opts.now=new Date('2027-02-01T00:00:00Z');assert.deepEqual(await createRenewalOrder(one),first)
-  assert.deepEqual(collections,['orders','orders']);assert.equal(rows.size,2)
+  assert.deepEqual(mutations,['create:orders','create:orders']);assert.equal(rows.size,2)
 })
 
 test('KR does not send a family write and retains its existing custom request for other inputs', {skip:marketConfig.market!=='KR'},async()=>{

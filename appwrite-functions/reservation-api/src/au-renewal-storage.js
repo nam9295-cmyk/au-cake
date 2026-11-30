@@ -32,6 +32,7 @@ const requestKeys = new Set([
   "website",
   "orderLines",
   "expectedAlmondGiftBoxPriceCents",
+  "almondGiftCouponVersion",
 ]);
 export function canonicalRenewalRequest(input, { allowHistorical = false } = {}) {
   if (
@@ -49,7 +50,7 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
   }).toUpperCase();
   if (promoCode && !family && !/^(?:VG|JENNIE|[A-Z]+)[A-Z0-9]+$/.test(promoCode))
     fail("PROMO_CODE_INVALID");
-  return {
+  const request = {
     contractVersion: input.contractVersion,
     customerName: requiredText(input.customerName, {
       min: 2,
@@ -70,6 +71,18 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
       a.lineId.localeCompare(b.lineId),
     ),
   };
+  // Reader capability, not purchase intent: leave it out of the request fingerprint.
+  if (Object.hasOwn(input, "almondGiftCouponVersion") &&
+      (input.almondGiftCouponVersion !== 1 || !family || !request.orderLines.some(l => l.offerId === ALMOND_GIFT_BOX_ID)))
+    fail("UNSUPPORTED_CONTRACT", 409);
+  return request;
+}
+// An already-open checkout cannot decode the new mixed receipt. Fail before persistence;
+// apply the same check when returning a saved receipt without changing its identity.
+export function requireGiftCouponReader(input, quote) {
+  if (quote.almondGiftCouponVersion === 1 && (!Object.hasOwn(input, "almondGiftCouponVersion") || input.almondGiftCouponVersion !== 1))
+    fail("UNSUPPORTED_CONTRACT", 409);
+  return quote;
 }
 export function buildRenewalOrderData(
   input,
@@ -95,11 +108,13 @@ export function buildRenewalOrderData(
     fail("INVALID_REQUEST");
   }
   const quote = priceRenewalOrder(request.orderLines, { reviewCoupon, now, familyDiscount: family ? familyDiscountCents : undefined });
+  requireGiftCouponReader(input, quote);
   const first = quote.lines[0];
-  const { lines, version, policyVersion, ...totals } = quote;
+  const { lines, version, policyVersion, almondGiftCouponVersion, ...totals } = quote;
   const orderLinesJson = JSON.stringify({
     version,
     policyVersion,
+    ...(almondGiftCouponVersion === 1 ? { almondGiftCouponVersion } : {}),
     lines,
     discountPercent: quote.discountPercent,
   });

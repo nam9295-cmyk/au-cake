@@ -772,10 +772,11 @@ function auOrderPaymentEmail(reservation, config, confirmed = false) {
     const rows = Number.isSafeInteger(subtotalCents) ? [[ko ? '소계' : 'Subtotal', formatCurrency(subtotalCents / 100, config)]] : []
     const savings = cents => `(-${formatCurrency(cents / 100, config)})`
     if (family) {
-      // The stored family basis is food after the automatic add-on discount, before packaging.
-      const addonCents = subtotalCents - discountBasisCents
+      // The validated basis omits ineligible food, not just automatic add-on savings.
+      const familyCents = Math.round(discountBasisCents / 10)
+      const addonCents = discountCents - familyCents
       if (addonCents > 0) rows.push([ko ? '추가 상품 할인' : 'Add-on savings', savings(addonCents)])
-      rows.push([ko ? '패밀리 할인' : 'Family discount', `${discountPercent}% ${savings(discountCents - addonCents)}`])
+      rows.push([ko ? '패밀리 할인' : 'Family discount', `${discountPercent}% ${savings(familyCents)}`])
     } else {
       rows.push([ko ? '할인' : 'Discount', `${Number(discountPercent) > 0 ? `${discountPercent}% ` : ''}${savings(discountCents)}`])
     }
