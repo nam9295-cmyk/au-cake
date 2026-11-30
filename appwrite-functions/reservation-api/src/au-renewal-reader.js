@@ -35,8 +35,10 @@ export function readRenewalDocument(document) {
     )
       invalid();
     if (![0, 5, 10].includes(payload.discountPercent)) invalid();
+    const family = document.reviewCouponId == null && document.appliedPromoCodeLast4 === "MILY";
+    if (family && payload.discountPercent !== 10) invalid();
     if (
-      payload.discountPercent &&
+      payload.discountPercent && !family &&
       (!document.reviewCouponId ||
         !/^[A-Z0-9]{4}$/.test(document.appliedPromoCodeLast4 || ""))
     )
@@ -51,7 +53,9 @@ export function readRenewalDocument(document) {
         storedOnly: true,
         storedGiftBoxPriceCents: giftBox?.unitPriceCents,
         contractVersion: payload.policyVersion,
-        reviewCoupon: payload.discountPercent
+        // Historical verification is browser-safe and independent of campaign activation.
+        familyDiscount: family ? cents => Number((BigInt(cents) + 5n) / 10n) : undefined,
+        reviewCoupon: !family && payload.discountPercent
           ? { rewardPercent: payload.discountPercent }
           : undefined,
       },
@@ -110,6 +114,7 @@ export function renewalReservationProjection(
     orderLines: q.lines,
     orderLineCount: q.lines.length,
     orderItemCount: q.orderItemCount,
+    ...(document.appliedPromoCodeLast4 === "MILY" && document.reviewCouponId == null ? { appliedPromoCodeLast4: "MILY" } : {}),
     ...(document.reviewCouponId
       ? {
           reviewCouponId: document.reviewCouponId,

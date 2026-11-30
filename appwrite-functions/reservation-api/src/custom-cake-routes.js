@@ -22,7 +22,10 @@ export async function handleCakeWireRequest({ req, res }, options) {
   const cache = { 'Cache-Control': 'no-store' }, codes = wire === 'custom-cake-photo.v1' ? photoCodes : orderCodes
   try {
     const body = req.bodyJson
-    exactCakeObject(body, ['capabilities', 'adminList'].includes(operation) ? ['action'] : ['action', 'data'])
+    // Negotiate only the authenticated admin view, never the stored/customer wire.
+    const familyAware = action.startsWith('admin-') && body.data?.adminQuoteView === 2
+    exactCakeObject(body, operation === 'capabilities' || (operation === 'adminList' && !familyAware) ? ['action'] : ['action', 'data'])
+    if (operation === 'adminList' && familyAware) exactCakeObject(body.data, ['adminQuoteView'])
     const size = Buffer.byteLength(typeof req.bodyText === 'string' ? req.bodyText : JSON.stringify(body))
     if (size > (operation === 'upload' ? 13981016 + 4096 : 1048576)) cakeWireFail(operation === 'upload' ? 'PHOTO_TOO_LARGE' : 'INVALID_REQUEST')
     const { createCakeWireRuntime } = await import('./custom-cake-runtime.js')
@@ -31,14 +34,14 @@ export async function handleCakeWireRequest({ req, res }, options) {
     if (operation === 'capabilities') result = runtime.capabilities
     else if (operation === 'adminList') {
       await runtime.admin(context.headers)
-      result = { requests: await listRecentCustomCakeRequests(runtime.repository) }
+      result = { requests: await listRecentCustomCakeRequests(runtime.repository, { familyAware }) }
     }
     else if (wire === 'custom-cake-photo.v1') {
       if (!runtime.photos || (['issueSession', 'upload'].includes(operation) && !runtime.newReady)) cakeWireFail('CAPABILITY_UNAVAILABLE')
       result = await runtime.photos[operation](body.data, operation === 'upload' ? context.headers : context)
     } else if (operation === 'create') {
       if (body.data?.contractVersion !== wire) cakeWireFail('INVALID_REQUEST')
-      result = await runtime.workflow.create(body.data, context.headers)
+      result = await runtime.workflow.create(body.data, context.headers, options.familySubmittedAt)
     } else if (operation === 'lookup') {
       const key = wire === 'custom-cake.v1' ? 'requestNumber' : 'reservationNumber'
       exactCakeObject(body.data, ['contractVersion', key, 'customerPhone'])
@@ -49,7 +52,12 @@ export async function handleCakeWireRequest({ req, res }, options) {
       const found = await runtime.workflow.find(body.data[key], wire)
       if (found.value.lookupResponse.customer.customerPhone !== phone) cakeWireFail('NOT_FOUND')
       result = found.value.lookupResponse
-    } else result = await runtime.workflow.mutate(operation, body.data, await runtime.admin(context.headers))
+    } else {
+      const actor = await runtime.admin(context.headers)
+      const data = familyAware ? { ...body.data } : body.data
+      if (familyAware) delete data.adminQuoteView
+      result = await runtime.workflow.mutate(operation, data, { ...actor, legacyQuoteView: !familyAware })
+    }
     return res.json({ ok: true, result }, 200, cache)
   } catch (error) {
     const code = Object.hasOwn(codes, error?.code) ? error.code : 'CAPABILITY_UNAVAILABLE'

@@ -1,4 +1,6 @@
 import type { ExecutionMethod, Functions } from 'appwrite'
+import { MARKET } from './market.ts'
+import { bookingPromoFields } from './booking-promo.ts'
 import type { CustomCakeCreateRequest, CustomCakeLookupRequest, UpdateCustomCakeQuoteRequest, AcceptCustomCakeQuoteRequest, ConfirmCustomCakeRequest, CompleteCustomCakeRequest, CancelCustomCakeRequest } from './custom-cake-contract.js'
 import type { CakeOrderV2Request, CakeOrderV2LookupRequest } from './cake-order-v2-contract.js'
 import type { PhotoUploadCredential, PhotoSessionRequest, PhotoUploadRequest, PhotoReadRequest, PhotoDeleteRequest } from './custom-cake-photo-contract.js'
@@ -22,7 +24,7 @@ export function createAppwriteCakeWireTransport({ functions, functionId }: { fun
 }
 const orderCodes: Record<string, number> = { INVALID_REQUEST: 400, INVALID_LINE_ID: 400, INVALID_LINE_REFERENCE: 400, INVALID_PHOTO_REFERENCE: 400, PROMO_CODE_INVALID: 400, FORBIDDEN: 403, NOT_FOUND: 404, REQUEST_ID_CONFLICT: 409, QUOTE_VERSION_CONFLICT: 409, QUOTE_NOT_FINAL: 409, QUOTE_ACCEPTANCE_REQUIRED: 409, QUOTE_STATE_CONFLICT: 409, CAPABILITY_UNAVAILABLE: 503 }
 const photoCodes: Record<string, number> = { INVALID_REQUEST: 400, PHOTO_INVALID_IMAGE: 400, PHOTO_SESSION_INVALID: 403, PHOTO_SESSION_EXPIRED: 403, FORBIDDEN: 403, NOT_FOUND: 404, PHOTO_UPLOAD_CONFLICT: 409, PHOTO_STATE_CONFLICT: 409, PHOTO_LIMIT_EXCEEDED: 409, PHOTO_TOO_LARGE: 413, CAPABILITY_UNAVAILABLE: 503 }
-export function createCakeWireRepository(transport: CakeWireTransport) {
+export function createCakeWireRepository(transport: CakeWireTransport, adminQuoteView?: 2) {
   async function execute<T>(action: string, data: unknown, version: string, parse: (v: unknown) => T, context?: Context): Promise<T> {
     let execution: Execution
     try { execution = await transport(action, data, context) } catch { throw new Error('CAKE_WIRE_UNAVAILABLE') }
@@ -39,18 +41,25 @@ export function createCakeWireRepository(transport: CakeWireTransport) {
     if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || body.ok !== true || Object.keys(body).length !== 2 || !Object.hasOwn(body, 'result')) throw invalid()
     return parse(body.result)
   }
-  const customMutation = (action: string, data: unknown) => execute(action, data, 'custom-cake.v1', parseCustomCakeMutationResponse, { admin: true })
+  const adminData = (data?: object) => adminQuoteView ? { ...data, adminQuoteView } : data
+  const customMutation = (action: string, data: object) => execute(action, adminData(data), 'custom-cake.v1', parseCustomCakeMutationResponse, { admin: true })
   return {
     getCapabilities: () => execute('get-cake-wire-capabilities', undefined, 'custom-cake.v1', parseCakeWireCapabilities),
-    createCustomCakeRequest: (data: CustomCakeCreateRequest, credential?: PhotoUploadCredential) => execute('create-custom-cake-request', data, 'custom-cake.v1', parseCustomCakeCreateResponse, { credential }),
+    createCustomCakeRequest: (data: CustomCakeCreateRequest, credential?: PhotoUploadCredential) => {
+      const request = data.promoCode !== undefined ? { ...data, ...bookingPromoFields(data.promoCode, MARKET) } : data
+      return execute('create-custom-cake-request', request, 'custom-cake.v1', parseCustomCakeCreateResponse, { credential })
+    },
     getCustomCakeRequest: (data: CustomCakeLookupRequest) => execute('get-custom-cake-request', data, 'custom-cake.v1', parseCustomCakeLookupResponse),
-    listCustomCakeRequests: () => execute('admin-list-custom-cake-requests', undefined, 'custom-cake.v1', parseCustomCakeAdminListResponse, { admin: true }),
+    listCustomCakeRequests: () => execute('admin-list-custom-cake-requests', adminData(), 'custom-cake.v1', parseCustomCakeAdminListResponse, { admin: true }),
     updateCustomCakeQuote: (data: UpdateCustomCakeQuoteRequest) => customMutation('admin-update-custom-cake-quote', data),
     recordCustomCakeAcceptance: (data: AcceptCustomCakeQuoteRequest) => customMutation('admin-record-custom-cake-acceptance', data),
     confirmCustomCakeRequest: (data: ConfirmCustomCakeRequest) => customMutation('admin-confirm-custom-cake-request', data),
     completeCustomCakeRequest: (data: CompleteCustomCakeRequest) => customMutation('admin-complete-custom-cake-request', data),
     cancelCustomCakeRequest: (data: CancelCustomCakeRequest) => customMutation('admin-cancel-custom-cake-request', data),
-    createCakeOrderV2: (data: CakeOrderV2Request) => execute('create-cake-order-v2', data, 'cake-order.v2', parseCakeOrderV2CreateResponse),
+    createCakeOrderV2: (data: CakeOrderV2Request) => {
+      const promo = bookingPromoFields(data.promoCode, MARKET)
+      return execute('create-cake-order-v2', promo.familyPromoVersion ? { ...data, ...promo } : data, 'cake-order.v2', parseCakeOrderV2CreateResponse)
+    },
     getCakeOrderV2: (data: CakeOrderV2LookupRequest) => execute('get-cake-order-v2', data, 'cake-order.v2', parseCakeOrderV2LookupResponse),
     createPhotoSession: (data: PhotoSessionRequest) => execute('create-custom-cake-photo-session', data, 'custom-cake-photo.v1', parsePhotoSessionResponse),
     uploadPhoto: (data: PhotoUploadRequest, credential: PhotoUploadCredential) => execute('upload-custom-cake-photo', data, 'custom-cake-photo.v1', parsePhotoUploadResponse, { credential }),
@@ -66,5 +75,5 @@ export async function getCakeWireRepository() {
   return createCakeWireRepository((action, data, context) => {
     if (appwriteConfig.reservationApiMode !== 'all' && !['get-cake-wire-capabilities', 'get-custom-cake-request', 'get-cake-order-v2', 'read-custom-cake-photo'].includes(action)) throw new Error('CAKE_WIRE_UNAVAILABLE')
     return transport(action, data, context)
-  })
+  }, 2)
 }

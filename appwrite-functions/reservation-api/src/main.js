@@ -1,6 +1,7 @@
 import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
 import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
+import { familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
 import { canonicalRenewalRequest, buildRenewalOrderData } from './au-renewal-storage.js'
 import { AppwriteException, Client, Databases, ID, Query, Storage, Users } from 'node-appwrite'
 import {
@@ -337,6 +338,8 @@ export async function createCake(databases, input, {
   verifiedCustomerUserId,
 } = {}) {
   assertNotManualOrder(input)
+  const family = familyOrderInput(input)
+  if (family && input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
   if (input && Object.hasOwn(input, 'orderLinesJson')) throw new ReservationApiError('MANUAL_ORDER_ADMIN_ONLY', 403)
   const documentId = documentIdForInput(input)
   const customerPhone = normalizeAustralianMobile(input?.customerPhone)
@@ -352,6 +355,7 @@ export async function createCake(databases, input, {
   let requestFingerprint
   if (existing) {
     assertCustomerOrderReplayOwner(existing, verifiedCustomerUserId)
+    if (family && !existing.requestFingerprint) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
     if (Object.hasOwn(existing, 'requestFingerprint')) {
       requestFingerprint = cakeRequestFingerprint(input, runtimeConfig)
       assertMatchingRequestFingerprint(existing, requestFingerprint)
@@ -359,6 +363,7 @@ export async function createCake(databases, input, {
     if (!Object.hasOwn(existing, 'requestFingerprint') && legacyGate?.mode === 'required') throw new ReservationApiError('CAKE_ORDER_UPGRADE_REQUIRED', 409)
     return cakeReservationResponse(existing)
   }
+  if (family) assertFamilyOrderEligible(input.promoCode, now, runtimeConfig.market)
   if (input?.contractVersion !== undefined && input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
   const renewal = input?.contractVersion === RENEWAL_CONTRACT
   if (!renewal && renewalPolicy.enabled === true) throw new ReservationApiError('RENEWAL_CONTRACT_REQUIRED', 409)
@@ -750,8 +755,11 @@ export { checkReservationReadiness } from './reservation-health.js'
 export function createReservationHandler({ env = process.env, servicesForRequest, now = () => new Date(), smoreWritesEnabled = SMORE_WRITES_ENABLED, chocolateWritesEnabled = CHOCOLATE_WRITES_ENABLED } = {}) {
 return async ({ req, res, log, error }) => {
   let action = 'unknown'
+  // Capture the submission instant before auth, storage readiness or transaction retries.
+  const familySubmittedAt = req.bodyJson?.data?.familyPromoVersion === 1
+    && ['create-cake', 'create-custom-cake-request', 'create-cake-order-v2'].includes(req.bodyJson.action) ? now() : undefined
   if (isCakeWireAction(req.bodyJson?.action) || req.headers?.['x-appwrite-trigger'] === 'schedule') {
-    const options = { env, now, smoreWritesEnabled }
+    const options = { env, now, smoreWritesEnabled, familySubmittedAt }
     try {
       options.runtimeConfig = resolveReservationConfig(env)
       options.services = servicesForRequest ? servicesForRequest(req) : (await import('./custom-cake-runtime.js')).cakeServicesForRequest(req, env)
@@ -830,7 +838,7 @@ return async ({ req, res, log, error }) => {
     else if (action === 'create-cake') {
       const services = servicesForRequest ? servicesForRequest(req) : { databases, storage: new Storage(clientForRequest(req, env)) }
       const legacyGate = createLegacyCakeGate({ env, services })
-      result = await createCake(databases, body.data, { runtimeConfig, now: now(), smoreWritesEnabled, chocolateWritesEnabled, legacyGate, verifiedCustomerUserId, renewalPolicy: { enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true', preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' } })
+      result = await createCake(databases, body.data, { runtimeConfig: { ...runtimeConfig, market: env.MARKET }, now: familySubmittedAt ?? now(), smoreWritesEnabled, chocolateWritesEnabled, legacyGate, verifiedCustomerUserId, renewalPolicy: { enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true', preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' } })
     }
     else if (action === 'create-class') result = await createClass(databases, body.data)
     else if (action === 'lookup-cake') result = await lookupCake(databases, body.data || {})

@@ -44,6 +44,7 @@ export function CustomCakeCompletePage({
   }
 
   const { requestNumber, status, quote } = createdResult
+  const discountCents = quote.familyDiscountCents ?? quote.cakeDiscountCents
   const statusInfo = getStatusInfo(status, language)
 
   const copyNumber = async () => {
@@ -118,10 +119,10 @@ export function CustomCakeCompletePage({
                 <dd>{formatCents(quote.baseCents)}</dd>
               </div>
 
-              {quote.cakeDiscountCents > 0 && (
+              {discountCents > 0 && (
                 <div className="summary-row discount">
                   <dt>{language === 'ko' ? '적용된 커스텀 케이크 할인' : 'Applied Custom Cake Promotion'}</dt>
-                  <dd>-{formatCents(quote.cakeDiscountCents)}</dd>
+                  <dd>-{formatCents(discountCents)}</dd>
                 </div>
               )}
 

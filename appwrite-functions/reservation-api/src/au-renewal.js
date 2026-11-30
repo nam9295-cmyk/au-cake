@@ -377,7 +377,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
 }
 export function priceRenewalOrder(
   value,
-  { localPreview = false, reviewCoupon, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents } = {},
+  { localPreview = false, reviewCoupon, familyDiscount, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents } = {},
 ) {
   if (!isRenewalContract(contractVersion)) fail("UNSUPPORTED_CONTRACT");
   const normalized = normalizeRenewalLines(value, { storedOnly, contractVersion });
@@ -462,7 +462,21 @@ export function priceRenewalOrder(
     );
   });
   let discountBasisCents = 0;
-  if (reviewCoupon) {
+  if (familyDiscount) {
+    if (reviewCoupon || contractVersion !== RENEWAL_CONTRACT) fail("PROMO_CODE_INVALID");
+    // Each line is food. Start at its actual net price (including any add-on
+    // savings); packaging is calculated separately. Round once per order.
+    const ranked = base.map(line => {
+      const net = safeAmount(line.subtotalCents - line.discountCents);
+      return { line, net, floor: Number(BigInt(net) / 10n), remainder: net % 10 };
+    }).sort((a, b) => b.remainder - a.remainder || (a.line.selection.lineId < b.line.selection.lineId ? -1 : 1));
+    discountBasisCents = sum(ranked.map(r => r.net));
+    const left = familyDiscount(discountBasisCents) - sum(ranked.map(r => r.floor));
+    ranked.forEach(({ line, floor }, i) => {
+      line.discountPercent = 10;
+      line.discountCents = safeAmount(line.discountCents + floor + (i < left ? 1 : 0));
+    });
+  } else if (reviewCoupon) {
     if (![5, 10].includes(reviewCoupon.rewardPercent) || !eligible.length)
       fail("PROMO_CODE_INVALID");
     discountBasisCents = sum(eligible.map((l) => l.subtotalCents));
@@ -512,7 +526,7 @@ export function priceRenewalOrder(
     subtotalCents,
     discountCents,
     discountBasisCents,
-    discountPercent: reviewCoupon?.rewardPercent ?? 0,
+    discountPercent: familyDiscount ? 10 : reviewCoupon?.rewardPercent ?? 0,
     individualPackagingFeeCents,
     individualPackagingPieces: sum(
       lines.map((l) => l.individualPackagingPieces),

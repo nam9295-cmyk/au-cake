@@ -754,7 +754,8 @@ function customerCakeRows(reservation, config) {
 }
 
 function auOrderPaymentEmail(reservation, config, confirmed = false) {
-  const lines = readStoredCakeLines(reservation) || [reservation]
+  const storedLines = readStoredCakeLines(reservation)
+  const lines = storedLines || [reservation]
   const details = (language) => lines.flatMap((line, index) => {
     const suffix = lines.length > 1 ? ` ${index + 1}` : ''
     if (isRenewalContract(line.policyVersion)) return [[
@@ -764,10 +765,22 @@ function auOrderPaymentEmail(reservation, config, confirmed = false) {
     const rows = cakeDetailRows(lines.length === 1 ? { ...reservation, ...line } : line, config, suffix, lines)
     return language === 'ko' ? customerEmailKoreanRows(rows) : rows
   })
-  const audit = (ko) => Number(reservation.discountCents) > 0 ? [
-    ...(Number.isSafeInteger(reservation.subtotalCents) ? [[ko ? '소계' : 'Subtotal', formatCurrency(reservation.subtotalCents / 100, config)]] : []),
-    [ko ? '할인' : 'Discount', `${Number(reservation.discountPercent) > 0 ? `${reservation.discountPercent}% ` : ''}(-${formatCurrency(reservation.discountCents / 100, config)})`],
-  ] : []
+  const family = isRenewalContract(storedLines?.[0]?.policyVersion) && reservation.reviewCouponId == null && reservation.appliedPromoCodeLast4 === 'MILY'
+  const audit = (ko) => {
+    const { subtotalCents, discountBasisCents, discountCents, discountPercent } = reservation
+    if (!(Number(discountCents) > 0)) return []
+    const rows = Number.isSafeInteger(subtotalCents) ? [[ko ? '소계' : 'Subtotal', formatCurrency(subtotalCents / 100, config)]] : []
+    const savings = cents => `(-${formatCurrency(cents / 100, config)})`
+    if (family) {
+      // The stored family basis is food after the automatic add-on discount, before packaging.
+      const addonCents = subtotalCents - discountBasisCents
+      if (addonCents > 0) rows.push([ko ? '추가 상품 할인' : 'Add-on savings', savings(addonCents)])
+      rows.push([ko ? '패밀리 할인' : 'Family discount', `${discountPercent}% ${savings(discountCents - addonCents)}`])
+    } else {
+      rows.push([ko ? '할인' : 'Discount', `${Number(discountPercent) > 0 ? `${discountPercent}% ` : ''}${savings(discountCents)}`])
+    }
+    return rows
+  }
   const note = plainTextCell(reservation.requestNote)
   return buildAuOrderPaymentEmail({
     reservation,

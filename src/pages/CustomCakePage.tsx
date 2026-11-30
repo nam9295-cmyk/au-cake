@@ -18,6 +18,7 @@ import type {
 import { isValidPhone, normalizePhone } from '../lib/utils.js'
 import { marketConfig } from '../lib/market.js'
 import { AuRedesignHeader } from '../components/AuRedesignChrome'
+import { BookingPromoField } from '../components/BookingPromoField'
 import { AuCustomCakeIntro } from '../components/AuCustomCakeIntro'
 
 type SingleTierSize = '6in' | '8in' | '10in'
@@ -199,7 +200,7 @@ export function CustomCakePage({
         pickupTime,
       },
       requestNote: requestNote.trim(),
-      promoCode: isAuRedesign ? '' : promoCode,
+      promoCode,
       privacyConsent: true,
       lines: [
         {
@@ -548,6 +549,7 @@ export function CustomCakePage({
               </div>
             </fieldset>
 
+            {isAuRedesign && <BookingPromoField value={promoCode} onChange={setPromoCode} language={language} disabled={locked} />}
             {!isAuRedesign && <fieldset disabled={locked} className="custom-cake-fieldset">
               <legend className="custom-cake-legend">
                 <span className="legend-number">02</span>

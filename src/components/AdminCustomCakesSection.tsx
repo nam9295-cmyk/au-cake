@@ -12,18 +12,26 @@ import {
 } from 'lucide-react'
 import type { CustomCakeLookupResponse } from '../lib/custom-cake-contract.js'
 import {
-  formatQuoteCents,
+  formatQuoteCents as formatLegacyQuoteCents,
   formatDiscountValue,
   parseDiscountValue,
-  formatExtraCents,
+  formatExtraCents as formatLegacyExtraCents,
   getStatusInfo,
 } from '../lib/custom-cake-ui.js'
 import { getCakeWireRepository } from '../lib/custom-cake-repository'
 import { createAdminRequestSession } from '../lib/custom-cake-admin'
 import { CustomCakePhoto } from './CustomCakePhoto'
 
+type Quote = CustomCakeLookupResponse['quote']
+function formatQuoteCents(quote: Quote, cents: number) {
+  return quote.familyDiscountCents === undefined ? formatLegacyQuoteCents(quote, cents) : `AUD $${formatDiscountValue(cents)}`
+}
+function formatExtraCents(quote: Quote, cents: number | null) {
+  return cents !== null && cents > 0 && quote.familyDiscountCents !== undefined ? `+${formatQuoteCents(quote, cents)}` : formatLegacyExtraCents(cents, 'ko')
+}
+
 export function AdminCustomCakesSection() {
-  const [requests, setRequests] = useState<CustomCakeLookupResponse[]>([])
+  const [requests, setRequests] = useState<CustomCakeLookupResponse[] | null>(null)
   const [selected, setSelected] = useState<CustomCakeLookupResponse | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [searchError, setSearchError] = useState('')
@@ -71,10 +79,10 @@ export function AdminCustomCakesSection() {
     setSelected(item)
     setActionError('')
     setDesignExtraInput(
-      item.quote.designExtraCents !== null ? (item.quote.designExtraCents / 100).toString() : '',
+      item.quote.designExtraCents !== null ? formatDiscountValue(item.quote.designExtraCents) : '',
     )
     setFigurineExtraInput(
-      item.quote.figurineExtraCents !== null ? (item.quote.figurineExtraCents / 100).toString() : '',
+      item.quote.figurineExtraCents !== null ? formatDiscountValue(item.quote.figurineExtraCents) : '',
     )
     setDiscountMode(item.quote.manualDiscount?.type || 'automatic')
     setDiscountInput(item.quote.manualDiscount ? formatDiscountValue(item.quote.manualDiscount.value) : '')
@@ -97,7 +105,7 @@ export function AdminCustomCakesSection() {
       if (sequence !== searchSequence.current) return
       const outcome = await session.mutate(repository, mutation)
       if (!outcome || sequence !== searchSequence.current) return
-      setRequests(current => current.map(item => item.requestNumber === outcome.snapshot.requestNumber ? outcome.snapshot : item))
+      setRequests(current => current?.map(item => item.requestNumber === outcome.snapshot.requestNumber ? outcome.snapshot : item) ?? null)
       openDrawer(outcome.snapshot)
       if (outcome.error) setActionError('다른 변경으로 화면 정보가 바뀌었습니다. 최신 견적을 확인한 후 다시 진행해 주세요.')
       else showToast(message)
@@ -105,6 +113,7 @@ export function AdminCustomCakesSection() {
     finally { setUpdatingQuote(false) }
   }
 
+  const familyDiscount = selected?.quote.familyDiscountCents
   const handleUpdateQuote = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selected) return
@@ -112,7 +121,8 @@ export function AdminCustomCakesSection() {
 
     try {
       const data = { contractVersion: 'custom-cake.v1' as const, requestNumber: selected.requestNumber, expectedQuoteVersion: selected.quote.quoteVersion,
-        designExtraCents: cents(designExtraInput), figurineExtraCents: cents(figurineExtraInput), explanation: explanation.trim(), manualDiscount: discountMode === 'automatic' ? null : { type: discountMode, value: parseDiscountValue(discountInput), reason: discountReason.trim() } }
+        designExtraCents: cents(designExtraInput), figurineExtraCents: cents(figurineExtraInput), explanation: explanation.trim(),
+        ...(familyDiscount !== undefined ? {} : { manualDiscount: discountMode === 'automatic' ? null : { type: discountMode, value: parseDiscountValue(discountInput), reason: discountReason.trim() } }) }
       await mutate(repo => repo.updateCustomCakeQuote(data), '견적이 수정되었습니다.')
     } catch { setActionError('금액과 할인율은 0 이상, 소수점 두 자리까지 입력해 주세요. 할인율은 최대 100%입니다.') }
   }
@@ -139,7 +149,7 @@ export function AdminCustomCakesSection() {
   }
   let preview: CustomCakeLookupResponse['quote'] | null = null
   let previewError = ''
-  if (selected && discountMode !== 'automatic') {
+  if (selected && familyDiscount === undefined && discountMode !== 'automatic') {
     try {
       const design = designExtraInput.trim() ? parseDiscountValue(designExtraInput) : null
       const figurine = figurineExtraInput.trim() ? parseDiscountValue(figurineExtraInput) : null
@@ -148,10 +158,11 @@ export function AdminCustomCakesSection() {
     } catch { previewError = '추가비, 할인 값과 사유를 입력해 주세요. 감액은 할인 전 합계를 초과할 수 없습니다.' }
   }
   const normalizedSearch = searchTerm.trim().toLowerCase()
+  const rows = requests ?? []
   const filteredRequests = normalizedSearch
-    ? requests.filter(item => [item.requestNumber, item.customer.customerName, item.customer.customerPhone]
+    ? rows.filter(item => [item.requestNumber, item.customer.customerName, item.customer.customerPhone]
         .some(value => value.toLowerCase().includes(normalizedSearch)))
-    : requests
+    : rows
 
   return (
     <div className="admin-custom-cakes-section">
@@ -191,7 +202,7 @@ export function AdminCustomCakesSection() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <span className="count-label">총 {filteredRequests.length}건</span>
+        <span className="count-label">총 {filteredRequests.length}건{requests && !loading && !searchError && ' · 가족 할인 포함'}</span>
       </div>
       {searchError && <p role="alert">{searchError}</p>}
 
@@ -405,6 +416,12 @@ export function AdminCustomCakesSection() {
                     <span>기본 가격</span>
                     <strong>{formatQuoteCents(selected.quote, selected.quote.baseCents)}</strong>
                   </div>
+                  {familyDiscount !== undefined && (
+                    <div className="qb-item discount">
+                      <span>가족 할인 (10%)</span>
+                      <strong>-{formatQuoteCents(selected.quote, familyDiscount)}</strong>
+                    </div>
+                  )}
                   {!selected.quote.manualDiscount && selected.quote.cakeDiscountCents > 0 && (
                     <div className="qb-item discount">
                       <span>커스텀 케이크 프로모션 할인</span>
@@ -413,11 +430,11 @@ export function AdminCustomCakesSection() {
                   )}
                   <div className="qb-item">
                     <span>디자인 추가비</span>
-                    <strong>{formatExtraCents(selected.quote.designExtraCents, 'ko')}</strong>
+                    <strong>{formatExtraCents(selected.quote, selected.quote.designExtraCents)}</strong>
                   </div>
                   <div className="qb-item">
                     <span>피규어 추가비</span>
-                    <strong>{formatExtraCents(selected.quote.figurineExtraCents, 'ko')}</strong>
+                    <strong>{formatExtraCents(selected.quote, selected.quote.figurineExtraCents)}</strong>
                   </div>
                   <div className="qb-item">
                     <span>유료 스모어</span>
@@ -483,7 +500,7 @@ export function AdminCustomCakesSection() {
                     </label>
                   </div>
 
-                  <fieldset disabled={updatingQuote || !['requested', 'quoted'].includes(selected.status)}>
+                  {familyDiscount === undefined && <fieldset disabled={updatingQuote || !['requested', 'quoted'].includes(selected.status)}>
                     <legend>할인 / 감액 (Manual Discount)</legend>
                     <label>할인 방식
                       <select aria-label="Discount mode" value={discountMode} onChange={event => setDiscountMode(event.target.value as typeof discountMode)}>
@@ -503,7 +520,7 @@ export function AdminCustomCakesSection() {
                       {preview && <ManualDiscountSummary quote={preview} />}
                       {previewError && <p role="status">{previewError}</p>}
                     </>}
-                  </fieldset>
+                  </fieldset>}
 
                   <label className="full-width-label">
                     추가비 산출 사유 및 설명

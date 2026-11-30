@@ -1,4 +1,5 @@
-import { validateCustomCakeManualDiscountQuote } from './custom-cake-discount.js'
+import { assertFamilyEligible, familyDiscountCents } from './family-campaign.js'
+import { customCakeFamilyDiscountCents, validateCustomCakeManualDiscountQuote } from './custom-cake-discount.js'
 // Private additive storage only. No pricing, catalogue, transport authorization,
 // Storage calls or runtime/environment activation is performed by this module.
 import { createHash } from 'node:crypto'
@@ -48,14 +49,23 @@ function validate(kind, value) {
     const { request, creationResponse, lookupResponse, quoteHistory, transitionAudit } = value
     if (!request || !creationResponse || !lookupResponse || !Array.isArray(quoteHistory) || !Array.isArray(transitionAudit) || !['custom-cake.v1', 'cake-order.v2'].includes(request.contractVersion) || request.contractVersion !== creationResponse.contractVersion || request.contractVersion !== lookupResponse.contractVersion || request.requestId !== creationResponse.requestId) fail('PERSISTENCE_INVALID_RECORD')
     if (request.contractVersion === 'custom-cake.v1') {
-      validateQuote(creationResponse.quote, creationResponse.paidSmoreLines); validateQuote(lookupResponse.quote, lookupResponse.paidSmoreLines)
-      for (const entry of quoteHistory) if (entry.quote?.manualDiscount) validateQuote(entry.quote, creationResponse.paidSmoreLines)
+      validateQuote(creationResponse.quote, creationResponse.paidSmoreLines, request.lines)
+      validateQuote(lookupResponse.quote, lookupResponse.paidSmoreLines, request.lines)
+      const family = request.familyPromoVersion === 1
+      if (family && !equal(lookupResponse.lines, request.lines)) fail('PERSISTENCE_INVALID_RECORD')
+      for (const quote of [creationResponse.quote, lookupResponse.quote, ...quoteHistory.map(entry => entry.quote)]) {
+        if (Object.hasOwn(quote || {}, 'familyDiscountCents') !== family) fail('PERSISTENCE_INVALID_RECORD')
+      }
+      for (const entry of quoteHistory) if (family || entry.quote?.manualDiscount) validateQuote(entry.quote, creationResponse.paidSmoreLines, request.lines)
       if (creationResponse.status !== 'requested' || creationResponse.quote.quoteVersion !== 1 || creationResponse.quote.designExtraCents !== null || creationResponse.quote.figurineExtraCents !== null || creationResponse.acceptance !== null || creationResponse.requestNumber !== lookupResponse.requestNumber || !['requested', 'quoted', 'confirmed', 'completed', 'cancelled'].includes(lookupResponse.status) || !Array.isArray(lookupResponse.acceptanceHistory)) fail('PERSISTENCE_INVALID_RECORD')
       for (const acceptance of lookupResponse.acceptanceHistory) if (!Number.isSafeInteger(acceptance.acceptedQuoteVersion) || acceptance.acceptedQuoteVersion < 1 || acceptance.acceptedQuoteVersion > lookupResponse.quote.quoteVersion || !instant(acceptance.acceptedAt)) fail('PERSISTENCE_INVALID_RECORD')
       if (lookupResponse.acceptance !== null && !lookupResponse.acceptanceHistory.some(value => equal(value, lookupResponse.acceptance))) fail('PERSISTENCE_INVALID_RECORD')
       if (['confirmed', 'completed'].includes(lookupResponse.status) && (!lookupResponse.quote.isFinalQuote || lookupResponse.acceptance?.acceptedQuoteVersion !== lookupResponse.quote.quoteVersion)) fail('PERSISTENCE_INVALID_RECORD')
     } else {
-      validatePricing(creationResponse.pricing); validatePricing(lookupResponse.pricing)
+      validateCakeOrderV2Pricing(creationResponse.pricing); validateCakeOrderV2Pricing(lookupResponse.pricing)
+      const marked = Object.hasOwn(request, 'familyPromoVersion')
+      if ([creationResponse, lookupResponse].some(r => Object.hasOwn(r.pricing, 'familyDiscountCents') !== marked)
+        || (marked && (request.familyPromoVersion !== 1 || Object.hasOwn(value, 'couponAudit') || !equal(creationResponse.pricing, lookupResponse.pricing)))) fail('PERSISTENCE_INVALID_RECORD')
       if (creationResponse.status !== '예약신청' || creationResponse.reservationNumber !== lookupResponse.reservationNumber || !['예약신청', '예약확정', '픽업완료', '취소'].includes(lookupResponse.status)) fail('PERSISTENCE_INVALID_RECORD')
     }
   }
@@ -74,11 +84,15 @@ function validate(kind, value) {
 function instant(value) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value }
 
 const nonnegative = value => Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
-function validateQuote(q, paidSmoreLines) {
+function validateQuote(q, paidSmoreLines, requestLines) {
   if (!q || !Number.isSafeInteger(q.quoteVersion) || q.quoteVersion < 1 || q.currency !== 'AUD' || q.pricingPolicyVersion !== 'custom-cake.2026-09.v1' || !instant(q.promotionEligibilityAt)) fail('PERSISTENCE_INVALID_RECORD')
   for (const key of ['baseCents', 'cakeDiscountCents', 'paidSmoreQuantity', 'paidSmoreTotalCents', 'giftSmoreQuantity', 'knownTotalCents']) if (!nonnegative(q[key])) fail('PERSISTENCE_INVALID_RECORD')
   for (const key of ['designExtraCents', 'figurineExtraCents']) if (q[key] !== null && !nonnegative(q[key])) fail('PERSISTENCE_INVALID_RECORD')
   let total = q.baseCents - q.cakeDiscountCents + (q.designExtraCents ?? 0) + (q.figurineExtraCents ?? 0) + q.paidSmoreTotalCents
+  if (Object.hasOwn(q, 'familyDiscountCents')) {
+    if (!nonnegative(q.familyDiscountCents) || q.cakeDiscountCents !== 0 || Object.hasOwn(q, 'manualDiscount') || q.familyDiscountCents !== customCakeFamilyDiscountCents(total, q.figurineExtraCents, requestLines)) fail('PERSISTENCE_INVALID_RECORD')
+    total -= q.familyDiscountCents
+  }
   if (Object.hasOwn(q, 'manualDiscount')) {
     try { validateCustomCakeManualDiscountQuote(q, paidSmoreLines) } catch { fail('PERSISTENCE_INVALID_RECORD') }
     total = q.manualDiscount.basisCents - q.manualDiscount.discountCents
@@ -87,8 +101,20 @@ function validateQuote(q, paidSmoreLines) {
   if (q.cakeDiscountCents > q.baseCents || !nonnegative(total) || q.knownTotalCents !== total || q.isFinalQuote !== final || q.finalTotalCents !== (final ? total : null)) fail('PERSISTENCE_INVALID_RECORD')
 }
 
-function validatePricing(p) {
+export function validateCakeOrderV2Pricing(p) {
   if (!p || p.currency !== 'AUD' || p.pricingPolicyVersion !== 'cake-order.2026-09.v2' || !instant(p.pricedAt) || !Array.isArray(p.lines) || !p.lines.length) fail('PERSISTENCE_INVALID_RECORD')
+  const family = Object.hasOwn(p, 'familyDiscountCents'), savings = family ? p.familyDiscountCents : 0
+  if (family) {
+    if (!nonnegative(savings) || !nonnegative(p.discountCents) || p.discountCents < savings) fail('PERSISTENCE_INVALID_RECORD')
+    try { assertFamilyEligible('1SFAMILY', new Date(p.pricedAt)) } catch { fail('PERSISTENCE_INVALID_RECORD') }
+    const basis = p.subtotalCents - (p.discountCents - savings)
+    if (!nonnegative(basis) || savings !== familyDiscountCents(basis)) fail('PERSISTENCE_INVALID_RECORD')
+    for (const line of p.lines) {
+      const addon = line.kind === 'cake-addon-smore'
+      if (!['cake', 'standalone-smore', 'cake-addon-smore'].includes(line.kind) || line.discountPercent !== (addon ? 30 : 0)
+        || line.discountCents !== (addon ? 135 * line.quantity : 0)) fail('PERSISTENCE_INVALID_RECORD')
+    }
+  }
   for (const key of ['subtotalCents', 'discountCents', 'individualPackagingFeeCents', 'totalCents']) {
     if (!nonnegative(p[key])) fail('PERSISTENCE_INVALID_RECORD')
     let sum = 0
@@ -97,7 +123,8 @@ function validatePricing(p) {
       if (!nonnegative(amount)) fail('PERSISTENCE_INVALID_RECORD')
       sum += amount
     }
-    if (!nonnegative(sum) || sum !== p[key]) fail('PERSISTENCE_INVALID_RECORD')
+    const adjustment = key === 'discountCents' ? savings : key === 'totalCents' ? -savings : 0
+    if (!nonnegative(sum) || sum + adjustment !== p[key]) fail('PERSISTENCE_INVALID_RECORD')
   }
   if (p.discountCents > p.subtotalCents || p.totalCents !== p.subtotalCents - p.discountCents + p.individualPackagingFeeCents) fail('PERSISTENCE_INVALID_RECORD')
 }

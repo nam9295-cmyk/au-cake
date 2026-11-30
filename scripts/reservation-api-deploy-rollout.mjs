@@ -1,10 +1,59 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
+// Runtime sources only. The two phase-specific policy modules are generated below.
+const API_MODULES = [
+  'active-cake-products.js',
+  'admin-members.js',
+  'appwrite-endpoint.js',
+  'au-renewal-catalog.js',
+  'au-renewal-pickup-policy.js',
+  'au-renewal-pickup.js',
+  'au-renewal-reader.js',
+  'au-renewal-storage.js',
+  'au-renewal.js',
+  'business.js',
+  'cake-create-response.js',
+  'cake-lookup-response.js',
+  'cake-order-catalog.js',
+  'cake-order-data.js',
+  'cake-order-input.js',
+  'cake-order-pricing.js',
+  'calendar-access.js',
+  'chocolate-products.js',
+  'coupon-digest.js',
+  'custom-cake-coupons.js',
+  'custom-cake-discount.js',
+  'custom-cake-family.js',
+  'custom-cake-legacy-gate.js',
+  'custom-cake-list.js',
+  'custom-cake-persistence.js',
+  'custom-cake-photo-codec.js',
+  'custom-cake-photo-recovery.js',
+  'custom-cake-photo-service.js',
+  'custom-cake-photo-storage.js',
+  'custom-cake-readiness.js',
+  'custom-cake-routes.js',
+  'custom-cake-runtime.js',
+  'custom-cake-security.js',
+  'custom-cake-workflow.js',
+  'customer-account-readiness.js',
+  'customer-identity.js',
+  'customer-orders.js',
+  'family-campaign.js',
+  'family-order-input.js',
+  'main.js',
+  'manual-order.js',
+  'reservation-error.js',
+  'reservation-health.js',
+  'reservation-input-policy.js',
+  'stored-order-policy.js',
+  'stored-order-reader.js',
+]
 const PHASES = new Set(['checkpoint', 'full'])
 
 function assertPhase(phase) {
@@ -18,7 +67,10 @@ export async function createReservationApiArchive({ repositoryRoot = process.cwd
   const archivePath = join(tempDir, 'code.tar.gz')
   const functionDir = resolve(repositoryRoot, 'appwrite-functions/reservation-api')
   try {
-    await cp(functionDir, stagingDir, { recursive: true })
+    await mkdir(join(stagingDir, 'src'), { recursive: true })
+    for (const path of ['package.json', 'package-lock.json', ...API_MODULES.map(name => `src/${name}`)]) {
+      await copyFile(join(functionDir, path), join(stagingDir, path))
+    }
     await writeFile(
       join(stagingDir, 'src/smore-write-policy.js'),
       'export const SMORE_WRITES_ENABLED = true\n',

@@ -68,6 +68,7 @@ export async function createCakeWireRuntime({ services, env, runtimeConfig, now 
     resolveRequestAccess: access, allowSessionIssue: ({ requestId, context }) => limiter.allow('session', requestId, context.headers), now,
   }) : null
   workflow = createCustomCakeWorkflow({ repository, fingerprintKey: runtimeConfig.reviewCouponHmacSecret, now, smoreWritesEnabled, manualDiscountWritesEnabled: env.CUSTOM_CAKE_MANUAL_DISCOUNT_WRITES_ENABLED === 'true',
+    market: env.MARKET,
     assertNewReady: () => { if (!newReady) cakeWireFail('CAPABILITY_UNAVAILABLE') },
     photos: photos || { attach: () => cakeWireFail('CAPABILITY_UNAVAILABLE') }, coupons: createCakeV2CouponLedger(databases, runtimeConfig),
     assertLegacyAbsent: async (documentId, transactionId) => {

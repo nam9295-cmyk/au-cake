@@ -1,5 +1,6 @@
 // Current Cake request validation, normalization and canonical identity; no stored-order reader or pricing execution.
 import { createHmac } from 'node:crypto'
+import { isFamilyCode } from './family-campaign.js'
 import { resolveReviewCouponHmacSecret } from './coupon-digest.js'
 import {
   MARKET_TIMEZONE,
@@ -615,6 +616,12 @@ export function normalizeCustomCakeV1Request(value) {
 }
 
 export function normalizeCakeOrderV2Request(value) {
+  if (isPlainObject(value) && Object.hasOwn(value, 'familyPromoVersion')) {
+    const { familyPromoVersion, promoCode, ...wire } = value
+    if (familyPromoVersion !== 1 || !isFamilyCode(promoCode)) fail('PROMO_CODE_INVALID')
+    // Keep every ordinary exact-field check and the historical unmarked HMAC bytes.
+    return { ...normalizeWireRequest({ ...wire, promoCode: '' }, 'cake-order.v2'), promoCode: '1SFAMILY', familyPromoVersion }
+  }
   return normalizeWireRequest(value, 'cake-order.v2')
 }
 
@@ -622,7 +629,7 @@ export function validateNewCakeWirePickup(request, now) {
   return wireInputBoundary(() => {
     if (!request || typeof request !== 'object' || Array.isArray(request)) fail('INVALID_REQUEST')
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) fail('INVALID_REQUEST')
-    const normalized = normalizeWireRequest(request, request.contractVersion)
+    const normalized = request.contractVersion === 'cake-order.v2' ? normalizeCakeOrderV2Request(request) : normalizeWireRequest(request, request.contractVersion)
     validatePickupDateTime(normalized.pickup.pickupDate, normalized.pickup.pickupTime, now)
   })
 }

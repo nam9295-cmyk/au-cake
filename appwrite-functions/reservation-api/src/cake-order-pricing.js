@@ -1,3 +1,4 @@
+import { assertFamilyEligibleAt, familyDiscountCents } from './family-campaign.js'
 import { calculateCustomCakeManualDiscount } from './custom-cake-discount.js'
 // Current new-order integer-cents pricing, discounts and packaging. Does not interpret stored orders.
 import {
@@ -268,10 +269,15 @@ export function priceCakeOrderV2Request(value, { pricedAt, reviewCoupon } = {}) 
   // Preflight every multiplication and aggregate before calling the existing
   // ordinary Cake allocator. Paid S'more never enters that bulk-discount path.
   wireSum(flatLines.map(line => wireAmount(unitPriceForCakeLine(line) * line.quantity + chocolateExtraPriceCents(line.chocolateExtra))))
+  const family = request.familyPromoVersion === 1
+  if (family) {
+    if (reviewCoupon) fail('PROMO_CODE_INVALID')
+    assertFamilyEligibleAt(request.promoCode, Date.parse(pricedAt))
+  }
   const staticPromo = PROMOTIONS.some(promo => promo.code === request.promoCode)
-  if (request.promoCode && !staticPromo && !reviewCoupon) fail('PROMO_CODE_INVALID')
+  if (request.promoCode && !family && !staticPromo && !reviewCoupon) fail('PROMO_CODE_INVALID')
   if (staticPromo && reviewCoupon) fail('PROMO_CODE_INVALID')
-  const cakePricing = priceCakeOrderLines(flatLines, reviewCoupon ? '' : request.promoCode, Date.parse(pricedAt), reviewCoupon)
+  const cakePricing = priceCakeOrderLines(flatLines, reviewCoupon || family ? '' : request.promoCode, Date.parse(pricedAt), reviewCoupon)
   const byId = new Map(cakeLines.map((line, index) => {
     const price = cakePricing.lines[index]
     return [line.lineId, {
@@ -290,11 +296,14 @@ export function priceCakeOrderV2Request(value, { pricedAt, reviewCoupon } = {}) 
   // sort in the existing largest-remainder allocator therefore ties equal
   // canonical option identities by their original ASCII lineId order.
   const lines = request.lines.map(line => line.kind === 'cake' ? byId.get(line.lineId) : priceWireSmoreLine(line))
+  const subtotalCents = wireSum(lines.map(line => line.subtotalCents))
+  const lineSavings = wireSum(lines.map(line => line.discountCents))
+  const familySavings = family ? familyDiscountCents(subtotalCents - lineSavings) : 0
   return {
-    currency: 'AUD', pricingPolicyVersion: 'cake-order.2026-09.v2', pricedAt, lines,
-    subtotalCents: wireSum(lines.map(line => line.subtotalCents)),
-    discountCents: wireSum(lines.map(line => line.discountCents)),
+    currency: 'AUD', pricingPolicyVersion: 'cake-order.2026-09.v2', pricedAt, lines, subtotalCents,
+    ...(family ? { familyDiscountCents: familySavings } : {}),
+    discountCents: wireAmount(lineSavings + familySavings),
     individualPackagingFeeCents: wireSum(lines.map(line => line.individualPackagingFeeCents ?? 0)),
-    totalCents: wireSum(lines.map(line => line.totalCents)),
+    totalCents: wireSum(lines.map(line => line.totalCents)) - familySavings,
   }
 }

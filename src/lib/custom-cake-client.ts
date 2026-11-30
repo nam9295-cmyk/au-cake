@@ -1,4 +1,4 @@
-import { validateCustomCakeManualDiscountQuote } from '../../appwrite-functions/reservation-api/src/custom-cake-discount.js'
+import { customCakeFamilyDiscountCents, validateCustomCakeManualDiscountQuote } from '../../appwrite-functions/reservation-api/src/custom-cake-discount.js'
 import type { CakeWireCapabilities } from './cake-wire-types.js'
 import type { CustomCakeAdminListResponse, CustomCakeCreateResponse, CustomCakeLookupResponse, CustomCakeMutationResponse, CustomCakeQuote, QuoteAcceptance, CustomCakeLine } from './custom-cake-contract.js'
 import type { CakeOrderV2CreateResponse, CakeOrderV2LookupResponse, CakeOrderV2Pricing, CakePricedLineV2 } from './cake-order-v2-contract.js'
@@ -50,10 +50,20 @@ const customLine = guard(v => checked<CustomCakeLine>(v, object({ kind: literal(
   (line.tier === 'single' ? ['6in', '8in', '10in'] : ['4in+6in', '6in+8in', '8in+10in']).includes(line.size) && new Set(line.photoRefs).size === line.photoRefs.length))
 const acceptance = object({ acceptedQuoteVersion: positive, acceptedAt: timestamp })
 const manualDiscount = object({ version: literal(1), type: literal('percentage', 'fixed'), value: positive, reason: string(1, 1000), basisCents: integer, discountCents: integer, replacedAutomaticDiscountCents: integer })
-function parseQuote(value: unknown): CustomCakeQuote {
-  const extension: Record<string, Check> = value && typeof value === 'object' && Object.hasOwn(value, 'manualDiscount') ? { manualDiscount } : {}
+function validQuoteAmounts(q: CustomCakeQuote, requestLines?: CustomCakeLookupResponse['lines']): boolean {
+  if (q.cakeDiscountCents > q.baseCents) return false
+  if (q.manualDiscount) return q.familyDiscountCents === undefined && q.knownTotalCents === q.manualDiscount.basisCents - q.manualDiscount.discountCents
+  const gross = sum([q.baseCents - q.cakeDiscountCents, q.designExtraCents ?? 0, q.figurineExtraCents ?? 0, q.paidSmoreTotalCents])
+  if (q.familyDiscountCents !== undefined && (q.cakeDiscountCents !== 0 || q.familyDiscountCents !== customCakeFamilyDiscountCents(gross, q.figurineExtraCents, requestLines))) return false
+  return q.knownTotalCents === gross - (q.familyDiscountCents ?? 0)
+}
+function parseQuoteShape(value: unknown): CustomCakeQuote {
+  const extension: Record<string, Check> = {}
+  if (value && typeof value === 'object') {
+    if (Object.hasOwn(value, 'manualDiscount')) extension.manualDiscount = manualDiscount
+    if (Object.hasOwn(value, 'familyDiscountCents')) extension.familyDiscountCents = integer
+  }
   return checked<CustomCakeQuote>(value, object({ ...extension, quoteVersion: positive, currency: literal('AUD'), pricingPolicyVersion: literal('custom-cake.2026-09.v1'), promotionEligibilityAt: timestamp, baseCents: integer, cakeDiscountCents: integer, designExtraCents: nullable(integer), figurineExtraCents: nullable(integer), paidSmoreQuantity: integer, paidSmoreTotalCents: integer, giftSmoreQuantity: integer, knownTotalCents: integer, isFinalQuote: bool, finalTotalCents: nullable(integer) }), q =>
-    q.cakeDiscountCents <= q.baseCents && q.knownTotalCents === (q.manualDiscount ? q.manualDiscount.basisCents - q.manualDiscount.discountCents : sum([q.baseCents - q.cakeDiscountCents, q.designExtraCents ?? 0, q.figurineExtraCents ?? 0, q.paidSmoreTotalCents])) &&
     q.isFinalQuote === (q.designExtraCents !== null && q.figurineExtraCents !== null) && q.finalTotalCents === (q.isFinalQuote ? q.knownTotalCents : null))
 }
 type GraphLine = { lineId: string; kind: string; parentCakeLineId: string | null }
@@ -61,15 +71,15 @@ function graph(lines: GraphLine[], parentKind: string, requireCake: boolean): bo
   const ids = new Map(lines.map(line => [line.lineId, line]))
   return lines.length > 0 && ids.size === lines.length && (!requireCake || lines.some(line => line.kind === parentKind)) && lines.every(line => line.kind !== 'cake-addon-smore' || (line.parentCakeLineId !== null && line.parentCakeLineId !== line.lineId && ids.get(line.parentCakeLineId)?.kind === parentKind))
 }
-function paid(q: CustomCakeQuote, lines: SmorePricedLine[]) {
+function validQuoteWithLines(q: CustomCakeQuote, lines: SmorePricedLine[], requestLines?: CustomCakeLookupResponse['lines']) {
   try { validateCustomCakeManualDiscountQuote(q, lines) } catch { return false }
   const ids = new Set(lines.map(l => l.lineId))
-  return ids.size === lines.length && lines.every(l => l.kind !== 'cake-addon-smore' || !ids.has(l.parentCakeLineId)) && q.paidSmoreQuantity === sum(lines.map(l => l.quantity)) && q.paidSmoreTotalCents === sum(lines.map(l => l.totalCents))
+  return validQuoteAmounts(q, requestLines) && ids.size === lines.length && lines.every(l => l.kind !== 'cake-addon-smore' || !ids.has(l.parentCakeLineId)) && q.paidSmoreQuantity === sum(lines.map(l => l.quantity)) && q.paidSmoreTotalCents === sum(lines.map(l => l.totalCents))
 }
-const customFields = { contractVersion: literal('custom-cake.v1'), requestNumber: string(1, 128), quote: guard(parseQuote), paidSmoreLines: array(smorePriced), acceptance: nullable(acceptance) }
+const customFields = { contractVersion: literal('custom-cake.v1'), requestNumber: string(1, 128), quote: guard(parseQuoteShape), paidSmoreLines: array(smorePriced), acceptance: nullable(acceptance) }
 export function parseCustomCakeCreateResponse(value: unknown): CustomCakeCreateResponse {
   return checked<CustomCakeCreateResponse>(value, object({ ...customFields, requestId, status: literal('requested') }), v =>
-    v.acceptance === null && v.quote.quoteVersion === 1 && v.quote.designExtraCents === null && v.quote.figurineExtraCents === null && paid(v.quote, v.paidSmoreLines))
+    v.acceptance === null && v.quote.quoteVersion === 1 && v.quote.designExtraCents === null && v.quote.figurineExtraCents === null && validQuoteWithLines(v.quote, v.paidSmoreLines))
 }
 function validHistory(v: CustomCakeLookupResponse) {
   let previous: QuoteAcceptance | null = null
@@ -84,7 +94,7 @@ function validHistory(v: CustomCakeLookupResponse) {
 }
 export function parseCustomCakeLookupResponse(value: unknown): CustomCakeLookupResponse {
   return checked<CustomCakeLookupResponse>(value, object({ ...customFields, status: literal('requested', 'quoted', 'confirmed', 'completed', 'cancelled'), customer: contact, pickup, lines: array(either(customLine, smoreRequest)), acceptanceHistory: array(acceptance) }), v => {
-    if (!graph(v.lines, 'custom-cake', true) || !paid(v.quote, v.paidSmoreLines) || !validHistory(v)) return false
+    if (!graph(v.lines, 'custom-cake', true) || !validQuoteWithLines(v.quote, v.paidSmoreLines, v.lines) || !validHistory(v)) return false
     if (v.status === 'requested' && (v.quote.quoteVersion !== 1 || v.quote.designExtraCents !== null || v.quote.figurineExtraCents !== null || v.acceptance !== null)) return false
     if (v.status === 'quoted' && v.quote.quoteVersion < 2) return false
     const photos = v.lines.flatMap(l => l.kind === 'custom-cake' ? l.photoRefs : [])
@@ -127,8 +137,19 @@ const options = object({ cakeSize: literal('6in', '8in', '10in', '15cm'), chocol
 const cakePriced = guard(v => checked<CakePricedLineV2>(v, object({ kind: literal('cake'), lineId: id, parentCakeLineId: literal(null), productId: literal('pave-cake', 'buttercream-cake', 'fresh-strawberry-vanilla-cream-cake', 'fresh-strawberry-chocolate-cream-cake', 'pound-cake', 'cupcake-half-dozen', 'cupcake-dozen', 'fresh-lemon-cupcakes-6', 'fresh-lemon-cupcakes-8', 'fresh-lemon-cupcakes-12', 'fresh-lemon-cupcakes-16', 'brownie-cheesecake', 'pave-brownie-cheesecake'), quantity: cakeQuantity, options, ...moneyFields, discountPercent: literal(0, 5, 10), chocolateExtraCents: integer, individualPackagingPieces: integer, individualPackagingFeeCents: integer }), l =>
   l.subtotalCents === sum([l.unitPriceCents * l.quantity, l.chocolateExtraCents]) && l.discountCents <= l.subtotalCents && allocatedDiscount(l) && l.totalCents === sum([l.subtotalCents - l.discountCents, l.individualPackagingFeeCents])))
 function parsePricing(value: unknown): CakeOrderV2Pricing {
-  return checked<CakeOrderV2Pricing>(value, object({ currency: literal('AUD'), pricingPolicyVersion: literal('cake-order.2026-09.v2'), pricedAt: timestamp, lines: array(either(cakePriced, smorePriced)), subtotalCents: integer, discountCents: integer, individualPackagingFeeCents: integer, totalCents: integer }), p =>
-    graph(p.lines, 'cake', false) && savedDiscountAllocations(p.lines) && p.subtotalCents === sum(p.lines.map(l => l.subtotalCents)) && p.discountCents === sum(p.lines.map(l => l.discountCents)) && p.individualPackagingFeeCents === sum(p.lines.map(l => l.kind === 'cake' ? l.individualPackagingFeeCents : 0)) && p.totalCents === sum(p.lines.map(l => l.totalCents)) && p.totalCents === sum([p.subtotalCents - p.discountCents, p.individualPackagingFeeCents]))
+  const family = !!value && typeof value === 'object' && Object.hasOwn(value, 'familyDiscountCents')
+  const fields = { currency: literal('AUD'), pricingPolicyVersion: literal('cake-order.2026-09.v2'), pricedAt: timestamp, lines: array(either(cakePriced, smorePriced)), subtotalCents: integer, discountCents: integer, individualPackagingFeeCents: integer, totalCents: integer }
+  return checked<CakeOrderV2Pricing>(value, object(family ? { ...fields, familyDiscountCents: integer } : fields), p => {
+    const lineSavings = sum(p.lines.map(l => l.discountCents)), savings = p.familyDiscountCents ?? 0
+    return graph(p.lines, 'cake', false) && savedDiscountAllocations(p.lines)
+      && p.subtotalCents === sum(p.lines.map(l => l.subtotalCents))
+      && (!family || (p.lines.every(l => l.kind !== 'cake' || l.discountPercent === 0)
+        && savings === Math.round((p.subtotalCents - lineSavings) / 10)))
+      && p.discountCents === sum([lineSavings, savings])
+      && p.individualPackagingFeeCents === sum(p.lines.map(l => l.kind === 'cake' ? l.individualPackagingFeeCents : 0))
+      && p.totalCents === sum(p.lines.map(l => l.totalCents)) - savings
+      && p.totalCents === sum([p.subtotalCents - p.discountCents, p.individualPackagingFeeCents])
+  })
 }
 const v2Fields = { contractVersion: literal('cake-order.v2'), reservationNumber: string(1, 128), pricing: guard(parsePricing) }
 export function parseCakeOrderV2CreateResponse(value: unknown): CakeOrderV2CreateResponse { return checked(value, object({ ...v2Fields, requestId, status: literal('예약신청') })) }

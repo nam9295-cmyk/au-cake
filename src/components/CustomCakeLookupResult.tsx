@@ -14,6 +14,7 @@ export function CustomCakeLookupResult({
   language?: Language
 }) {
   const { requestNumber, status, customer, pickup, lines, quote, acceptance } = result
+  const discountCents = quote.familyDiscountCents ?? quote.cakeDiscountCents
   const statusInfo = getStatusInfo(status, language)
 
   const cakeLine = lines.find((l) => l.kind === 'custom-cake')
@@ -146,10 +147,10 @@ export function CustomCakeLookupResult({
             <dd>{formatQuoteCents(quote, quote.baseCents)}</dd>
           </div>
 
-          {!quote.manualDiscount && quote.cakeDiscountCents > 0 && (
+          {!quote.manualDiscount && discountCents > 0 && (
             <div className="quote-row discount">
               <dt>{language === 'ko' ? '적용된 커스텀 케이크 할인' : 'Applied Custom Cake Promotion'}</dt>
-              <dd>-{formatQuoteCents(quote, quote.cakeDiscountCents)}</dd>
+              <dd>-{formatQuoteCents(quote, discountCents)}</dd>
             </div>
           )}
 

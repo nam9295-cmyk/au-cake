@@ -1,3 +1,5 @@
+import { familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
+import { normalizeFamilyCustomRequest, buildFamilyCustomData, applyCustomFamilyDiscount } from './custom-cake-family.js'
 import { validateManualDiscountSelection } from './custom-cake-discount.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { normalizeCustomCakeV1Request, normalizeCakeOrderV2Request, fingerprintCustomCakeV1Request, fingerprintCakeOrderV2Request, validateNewCakeWirePickup } from './cake-order-input.js'
@@ -32,6 +34,11 @@ function validateMutation(action, input, actor) {
 
 function transition(snapshot, action, input, actor, at, manualDiscountWritesEnabled) {
   const current = snapshot.lookupResponse, q = current.quote
+  if (snapshot.request.familyPromoVersion === 1) {
+    // Check the saved record on both the preflight and the transactional read.
+    if (actor.legacyQuoteView) cakeWireFail('CAPABILITY_UNAVAILABLE')
+    if (action === 'quote' && Object.hasOwn(input, 'manualDiscount')) cakeWireFail('INVALID_REQUEST')
+  }
   const v = action === 'accept' ? input.quoteVersion : input.expectedQuoteVersion
   if (action === 'complete' || action === 'cancel') {
     const target = action === 'complete' ? 'completed' : 'cancelled'
@@ -54,6 +61,7 @@ function transition(snapshot, action, input, actor, at, manualDiscountWritesEnab
     const selection = Object.hasOwn(input, 'manualDiscount') ? input.manualDiscount : q.manualDiscount ? { type: q.manualDiscount.type, value: q.manualDiscount.value, reason: q.manualDiscount.reason } : null
     if (selection?.value > 0 && !manualDiscountWritesEnabled) cakeWireFail('CAPABILITY_UNAVAILABLE')
     current.quote = reviseCustomCakeV1Quote(snapshot.creationResponse.quote, { quoteVersion: v + 1, designExtraCents: input.designExtraCents, figurineExtraCents: input.figurineExtraCents, paidSmoreLines: snapshot.creationResponse.paidSmoreLines, manualDiscount: selection })
+    if (snapshot.request.familyPromoVersion === 1) current.quote = applyCustomFamilyDiscount(current.quote, snapshot.request.lines)
     current.status = 'quoted'
     snapshot.quoteHistory.push({ quote: structuredClone(current.quote), explanation: input.explanation.trim(), adminId: actor.adminId, at })
     return true
@@ -83,31 +91,38 @@ export async function persistCakeEvent(tx, snapshot, eventType, occurredAt, expl
 }
 
 /** Authenticated transport is resolved by the route; no body-supplied actor is accepted. */
-export function createCustomCakeWorkflow({ repository, fingerprintKey, photos, coupons, assertLegacyAbsent, assertNewReady, smoreWritesEnabled, manualDiscountWritesEnabled = false, now = () => new Date() }) {
+export function createCustomCakeWorkflow({ repository, fingerprintKey, photos, coupons, market, assertLegacyAbsent, assertNewReady, smoreWritesEnabled, manualDiscountWritesEnabled = false, now = () => new Date() }) {
   async function find(number, wire = 'custom-cake.v1') {
     const rows = await repository.list('snapshots', { lookupKey: number, limit: 2 })
     if (rows.length !== 1 || rows[0].value.request.contractVersion !== wire) cakeWireFail('NOT_FOUND')
     return rows[0]
   }
-  async function create(value, headers, attempt = 0) {
+  async function create(value, headers, submittedAt, attempt = 0) {
     const custom = value?.contractVersion === 'custom-cake.v1'
-    const request = custom ? normalizeCustomCakeV1Request(value) : normalizeCakeOrderV2Request(value)
+    const family = custom ? familyOrderInput(value) : value?.familyPromoVersion === 1
+    const normalize = custom ? (family ? normalizeFamilyCustomRequest : normalizeCustomCakeV1Request) : normalizeCakeOrderV2Request
+    const request = normalize(value)
     const fingerprint = (custom ? fingerprintCustomCakeV1Request : fingerprintCakeOrderV2Request)(request, fingerprintKey)
     const identity = { requestId: request.requestId, wire: request.contractVersion, creatorScope: `customer:${request.customer.customerPhone}`, fingerprint }
     const replay = await repository.findReplay(identity)
     if (replay) return replay
+    if (family) {
+      submittedAt ??= now()
+      assertFamilyOrderEligible(request.promoCode, submittedAt, market)
+    }
     if (assertNewReady) await assertNewReady()
-    if (!smoreWritesEnabled && request.lines.some(line => line.productId === 'smore-stick')) cakeWireFail('CAPABILITY_UNAVAILABLE')
+    if (!smoreWritesEnabled && ((!custom && family) || request.lines.some(line => line.productId === 'smore-stick'))) cakeWireFail('CAPABILITY_UNAVAILABLE')
     try {
       return await repository.atomic(`create/${request.requestId}/${fingerprint}/${randomUUID()}`, async tx => {
         const prior = await tx.get('claims', request.requestId)
         if (prior) return tx.readOnly((await tx.claimRequest(identity, null)).creationResponse)
         await assertLegacyAbsent(request.requestId, tx.transactionId)
-        const receivedAt = now()
+        const receivedAt = family ? submittedAt : now()
         validateNewCakeWirePickup(request, receivedAt)
         const number = `${custom ? 'CUSTOM' : 'VG-C-AU'}-${randomBytes(12).toString('hex')}`
-        const coupon = custom ? null : await coupons.resolve(request.promoCode, receivedAt, tx.transactionId)
-        const built = custom ? buildCustomCakeV1Data(request, { now: receivedAt, requestNumber: number }) : buildCakeOrderV2Data(request, { now: receivedAt, reservationNumber: number, reviewCoupon: coupon?.pricing })
+        const coupon = custom || family ? null : await coupons.resolve(request.promoCode, receivedAt, tx.transactionId)
+        const buildCustom = family ? buildFamilyCustomData : buildCustomCakeV1Data
+        const built = custom ? buildCustom(request, { now: receivedAt, requestNumber: number }) : buildCakeOrderV2Data(request, { now: receivedAt, reservationNumber: number, reviewCoupon: coupon?.pricing })
         // The claim fingerprint retains promo identity; never persist the raw code.
         built.request.promoCode = ''
         const snapshot = { ...built, quoteHistory: [], transitionAudit: [], ...(coupon ? { couponAudit: coupon.audit } : {}) }
@@ -122,7 +137,7 @@ export function createCustomCakeWorkflow({ repository, fingerprintKey, photos, c
       if (error.code === 'TRANSACTION_CONFLICT') {
         const committed = await repository.findReplay(identity)
         if (committed) return committed
-        if (attempt < 2) return create(value, headers, attempt + 1)
+        if (attempt < 2) return create(value, headers, submittedAt, attempt + 1)
       }
       throw error
     }

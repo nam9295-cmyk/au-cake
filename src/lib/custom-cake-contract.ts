@@ -21,6 +21,7 @@ export type CustomCakeCreateRequest = {
   pickup: Pickup
   requestNote: string
   promoCode?: string
+  familyPromoVersion?: 1
   privacyConsent: true
   lines: (CustomCakeLine | SmoreRequestLine)[]
 }
@@ -35,6 +36,7 @@ export type QuoteAmounts = {
   promotionEligibilityAt: UtcTimestamp
   baseCents: Cents // Quantity-inclusive Custom Cake base subtotal.
   cakeDiscountCents: Cents
+  familyDiscountCents?: Cents // 10% of eligible known cents; shop-sourced figurine cost remains payable at cost.
   paidSmoreQuantity: number
   paidSmoreTotalCents: Cents
   giftSmoreQuantity: number

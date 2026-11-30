@@ -1,4 +1,5 @@
 import {executeReservationApi} from './repository'
+import {normalizeRenewalLines, RENEWAL_OFFERS} from '../../appwrite-functions/reservation-api/src/au-renewal'
 import type {CustomerAccountHealth,CustomerOrderDetail,CustomerOrdersPage,CustomerOrderSummary,CustomerOrderView} from './customer-account-types'
 
 function invalid():never { throw new Error('INVALID_CUSTOMER_RESPONSE') }
@@ -26,6 +27,19 @@ export function parseCustomerOrdersPage(v:unknown):CustomerOrdersPage {
 const legacyKeys=['format','reservationNumber','productId','cakeSize','chocolateType','poundAddon','cupcakeFinish','chocolateIcingCount','vanillaCreamCount','partyDecorationCount','vanillaCakeSheet','vanillaCakeFlavor','vanillaCakePointColor','individualPackaging','quantity','pickupDate','pickupTime','cacaoPercent','status','paymentStatus','orderLines','orderLineCount','orderItemCount','subtotalCents','discountBasisCents','discountPercent','discountCents','totalPriceCents','individualPackagingPieces','individualPackagingFeeCents','chocolateExtra','brownieCreamOption']
 const renewalKeys=['format','contractVersion','productId','quantity','orderLines','subtotalCents','discountCents','discountBasisCents','discountPercent','totalPriceCents','individualPackagingPieces','individualPackagingFeeCents','orderLineCount','orderItemCount']
 const lineKeys=['selection','productId','quantity','productName','unitPriceCents','subtotalCents','physicalQuantity','flavourTotals','priceStatus','policyVersion','individualPackaging','individualPackagingPieces','individualPackagingFeeCents','packagingUnitCents','packagingMode','giftBoxCount','discountPercent','discountCents','totalPriceCents','lineId','cakeSize','chocolateType','poundAddon','cacaoPercent','cupcakeFinish','cupcakeFinishCounts','chocolateIcingCount','vanillaCreamCount','partyDecorationCount','vanillaCakeSheet','vanillaCakeFlavor','vanillaCakePointColor','chocolateExtra','brownieCreamOption','chocolateExtraCents','optionLabel','productLabel','unitPrice','totalPrice']
+const selectionKeys = ['lineId','offerId','quantity','size','finish','chocolateType','almondPackaging','individualPackaging','mode','flavourCounts','parentLineId']
+function isLemonBox(id:unknown) {
+  return typeof id==='string' && Object.hasOwn(RENEWAL_OFFERS,id) && RENEWAL_OFFERS[id].family==='lemon'
+}
+function validateStoredLemonSelection(s:Record<string,unknown>, contractVersion:unknown) {
+  if(typeof contractVersion!=='string') invalid()
+  // Unlike checkout input, the stored projection already contains every default (including zero).
+  // Use the server's option and per-box bounds without repricing or repairing the response.
+  try {
+    const [canonical] = normalizeRenewalLines([s], { storedOnly:true, contractVersion })
+    return Object.keys(s).length===Object.keys(canonical).length && Object.entries(canonical).every(([k,v])=>s[k]===v)
+  } catch { return false }
+}
 function view(v:unknown):CustomerOrderView {
   const r=object(v)
   if(r.format!=='legacy'&&r.format!=='renewal') invalid()
@@ -34,8 +48,13 @@ function view(v:unknown):CustomerOrderView {
     if(!Array.isArray(r.orderLines)||r.orderLines.length>100) invalid()
     for(const line of r.orderLines) {
       const l=object(line); keys(l,lineKeys)
-      if(l.selection) {
-        const s=object(l.selection); keys(s,['lineId','offerId','quantity','size','finish','chocolateType','almondPackaging','individualPackaging','mode','flavourCounts','parentLineId'])
+      if(r.format==='renewal' || l.selection!==undefined) {
+        const s=object(l.selection)
+        // Renewal stores this per box in the selection, never on the outer line.
+        if(r.format==='renewal' && Object.hasOwn(l,'chocolateIcingCount')) invalid()
+        if(r.format==='renewal' && (isLemonBox(s.offerId) || isLemonBox(l.productId))) {
+          if(s.offerId!==l.productId || !validateStoredLemonSelection(s,r.contractVersion)) invalid()
+        } else keys(s,selectionKeys)
         if(s.almondPackaging !== undefined && s.almondPackaging !== "pouch" && s.almondPackaging !== "triangle-box") invalid()
         if(s.flavourCounts) {
           const counts=object(s.flavourCounts); keys(counts,['strawberry','green_grape','mandarin','banana','butter_redbean','nama_chocolate'])

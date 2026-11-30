@@ -39,7 +39,8 @@ export type CakeOrderV2Request = {
   pickup: Pickup
   requestNote: string
   privacyConsent: true
-  promoCode: string // Empty means none; only existing eligible Cake lines use it.
+  promoCode: string // Empty means none. Only marked family orders discount net S’more prices too.
+  familyPromoVersion?: 1
   lines: (CakeRequestLineV2 | SmoreRequestLine)[]
 }
 export type CakePricedLineV2 = CakeRequestLineV2 & {
@@ -56,7 +57,8 @@ export type CakeOrderV2Pricing = {
   currency: 'AUD'
   pricingPolicyVersion: 'cake-order.2026-09.v2'
   pricedAt: UtcTimestamp
-  lines: (CakePricedLineV2 | SmorePricedLine)[]
+  lines: (CakePricedLineV2 | SmorePricedLine)[] // Before the order-level family discount.
+  familyDiscountCents?: Cents
   subtotalCents: Cents
   discountCents: Cents
   individualPackagingFeeCents: Cents

@@ -16,7 +16,7 @@ function safeCustomCakeLookup(value) {
   if (!exact(value, lookupKeys)
     || !exact(value.customer, ['customerName', 'customerPhone', 'customerEmail'])
     || !exact(value.pickup, ['pickupDate', 'pickupTime'])
-    || !exact(value.quote, [...quoteKeys, ...(Object.hasOwn(value.quote || {}, 'manualDiscount') ? ['manualDiscount'] : [])])
+    || !exact(value.quote, [...quoteKeys, ...(Object.hasOwn(value.quote || {}, 'familyDiscountCents') ? ['familyDiscountCents'] : []), ...(Object.hasOwn(value.quote || {}, 'manualDiscount') ? ['manualDiscount'] : [])])
     || !Array.isArray(value.lines) || !value.lines.every(line => exact(line, line.kind === 'custom-cake' ? customLineKeys : smoreLineKeys))
     || !Array.isArray(value.paidSmoreLines) || !value.paidSmoreLines.every(line => exact(line, pricedSmoreKeys))
     || (value.acceptance !== null && !exact(value.acceptance, acceptanceKeys))
@@ -39,11 +39,17 @@ export async function scanCustomCakeSnapshots(repository) {
   return rows
 }
 
-export async function listRecentCustomCakeRequests(repository) {
+export async function listRecentCustomCakeRequests(repository, { familyAware = false } = {}) {
   const rows = await scanCustomCakeSnapshots(repository)
-  return rows
+  const snapshots = rows
     .filter(row => row.value.request.contractVersion === 'custom-cake.v1')
     .map(row => safeCustomCakeLookup(row.value.lookupResponse))
+  // The released table has no notice field. This is a historical view only;
+  // operators must reload /admin/custom-cakes and see '가족 할인 포함' before
+  // using its count for current work. Never invent a booking or rewrite money.
+  const visible = familyAware ? snapshots : snapshots.filter(s => !Object.hasOwn(s.quote, 'familyDiscountCents'))
+  if (snapshots.length && !visible.length) throw Object.assign(new Error('CAPABILITY_UNAVAILABLE'), { code: 'CAPABILITY_UNAVAILABLE' })
+  return visible
     .sort((left, right) =>
       right.quote.promotionEligibilityAt.localeCompare(left.quote.promotionEligibilityAt)
       || right.requestNumber.localeCompare(left.requestNumber))

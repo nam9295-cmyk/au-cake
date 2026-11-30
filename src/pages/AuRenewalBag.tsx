@@ -94,8 +94,7 @@ function Bag({ settings }: { settings: StoreSettings }) {
     [date, setDate] = useState(String(restored?.form.date || '')),
     [time, setTime] = useState(String(restored?.form.time || '')),
     [busy, setBusy] = useState(false),
-    [result, setResult] = useState(""),
-    [resultPickup, setResultPickup] = useState(""),
+    [result, setResult] = useState<Awaited<ReturnType<typeof createRenewalOrder>> | null>(null),
     [editingMochi, setEditingMochi] = useState<string | null>(null);
   const [caps, setCaps] = useState({
     enabled: false,
@@ -193,7 +192,7 @@ function Bag({ settings }: { settings: StoreSettings }) {
         pickupDate: date,
         pickupTime: time,
         requestNote: values.get("note"),
-        promoCode: values.get("promo"),
+        promoCode: String(values.get("promo") ?? ""),
         privacyConsent: values.get("privacy") === "on",
         website: "",
         requestId: requestId.current,
@@ -201,10 +200,7 @@ function Bag({ settings }: { settings: StoreSettings }) {
         ...(giftLine && {expectedAlmondGiftBoxPriceCents: giftLine.unitPriceCents}),
       }, customer.enabled && !guest && customer.state.status === 'authenticated' ? {customerAccount:'link'} : undefined);
       if(!cart.isCurrent())return;
-      setResult(String(response.reservationNumber));
-      setResultPickup(
-        `${response.pickupDate} ${response.pickupTime} (Australia/Sydney)`,
-      );
+      setResult(response);
       cart.removeRenewalSubmitted(lines);
     } catch (e) {
       if (e instanceof Error && e.message === "ALMOND_PRICE_CHANGED") {
@@ -240,10 +236,16 @@ function Bag({ settings }: { settings: StoreSettings }) {
     return (
       <main className="renewal-page">
         <h1>{t("Request received", "예약 요청 접수")}</h1>
-        <p>{result}</p>
-        <p>{resultPickup}</p>
+        <p>{result.reservationNumber}</p>
+        <p>{result.pickupDate} {result.pickupTime} (Australia/Sydney)</p>
+        <dl className="detail-list">
+          <div><dt>{t("Subtotal", "상품 소계")}</dt><dd>{formatAudCents(result.subtotalCents)}</dd></div>
+          {result.discountCents > 0 && <div><dt>{t("Discount", "할인")}</dt><dd>−{formatAudCents(result.discountCents)}</dd></div>}
+          {result.individualPackagingFeeCents > 0 && <div><dt>{t("Individual packaging", "개별포장")}</dt><dd>{formatAudCents(result.individualPackagingFeeCents)}</dd></div>}
+          <div><dt>{t("Order total", "주문 합계")}</dt><dd>{formatAudCents(result.totalPriceCents)}</dd></div>
+        </dl>
         <AuPickupNotice language={language} />
-        <RenewalPaymentNotice settings={settings} language={language} reservationNumber={result} />
+        <RenewalPaymentNotice settings={settings} language={language} reservationNumber={result.reservationNumber} />
         <a href="/lookup">{t("Order lookup", "주문 조회")}</a>
       </main>
     );

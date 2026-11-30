@@ -14,6 +14,8 @@ import {
   validateAustralianMobile,
   validateEmail,
 } from "./reservation-input-policy.js";
+import { familyOrderInput } from './family-order-input.js';
+import { assertFamilyEligible, familyDiscountCents } from './family-campaign.js';
 import { validateRenewalPickup } from "./au-renewal-pickup.js";
 const requestKeys = new Set([
   "contractVersion",
@@ -24,6 +26,7 @@ const requestKeys = new Set([
   "pickupTime",
   "requestNote",
   "promoCode",
+  "familyPromoVersion",
   "privacyConsent",
   "requestId",
   "website",
@@ -39,11 +42,12 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
   )
     fail("INVALID_REQUEST");
   if (input.privacyConsent !== true || input.website) fail("CONSENT_REQUIRED");
+  const family = familyOrderInput(input);
   const promoCode = optionalText(input.promoCode, {
     max: 80,
     code: "PROMO_CODE_INVALID",
   }).toUpperCase();
-  if (promoCode && !/^(?:VG|JENNIE|[A-Z]+)[A-Z0-9]+$/.test(promoCode))
+  if (promoCode && !family && !/^(?:VG|JENNIE|[A-Z]+)[A-Z0-9]+$/.test(promoCode))
     fail("PROMO_CODE_INVALID");
   return {
     contractVersion: input.contractVersion,
@@ -61,6 +65,7 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
       code: "REQUEST_NOTE_TOO_LONG",
     }),
     promoCode,
+    ...(family ? { familyPromoVersion: 1 } : {}),
     orderLines: normalizeRenewalLines(input.orderLines, { storedOnly: allowHistorical, contractVersion: input.contractVersion }).sort((a, b) =>
       a.lineId.localeCompare(b.lineId),
     ),
@@ -78,14 +83,18 @@ export function buildRenewalOrderData(
     now,
     renewalPolicy,
   );
-  if (request.promoCode && !reviewCoupon) fail("PROMO_CODE_INVALID");
+  const family = request.familyPromoVersion === 1;
+  if (family) {
+    if (reviewCoupon) fail("PROMO_CODE_INVALID");
+    assertFamilyEligible(request.promoCode, now);
+  } else if (request.promoCode && !reviewCoupon) fail("PROMO_CODE_INVALID");
   // Price acknowledgment gates a new submission. Retries keep the identity and price of an already accepted order.
   if (request.orderLines.some(line => line.offerId === ALMOND_GIFT_BOX_ID)) {
     if (input.expectedAlmondGiftBoxPriceCents !== almondGiftBoxPriceCents(now)) fail("ALMOND_PRICE_CHANGED", 409);
   } else if (input.expectedAlmondGiftBoxPriceCents !== undefined) {
     fail("INVALID_REQUEST");
   }
-  const quote = priceRenewalOrder(request.orderLines, { reviewCoupon, now });
+  const quote = priceRenewalOrder(request.orderLines, { reviewCoupon, now, familyDiscount: family ? familyDiscountCents : undefined });
   const first = quote.lines[0];
   const { lines, version, policyVersion, ...totals } = quote;
   const orderLinesJson = JSON.stringify({
@@ -125,6 +134,7 @@ export function buildRenewalOrderData(
     adminMemo: "",
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
+    ...(family ? { appliedPromoCodeLast4: "MILY" } : {}),
     ...(reviewCoupon
       ? {
           reviewCouponId: reviewCoupon.id,

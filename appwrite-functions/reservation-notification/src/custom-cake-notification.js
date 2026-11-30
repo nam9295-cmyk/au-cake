@@ -1,6 +1,7 @@
-import { validateCustomCakeManualDiscountQuote } from '../shared/reservation-api/custom-cake-discount.js'
+import { customCakeFamilyDiscountCents, validateCustomCakeManualDiscountQuote } from '../shared/reservation-api/custom-cake-discount.js'
 import { randomUUID } from 'node:crypto'
-import { customCakeDocumentId } from '../shared/reservation-api/custom-cake-persistence.js'
+import { isDeepStrictEqual } from 'node:util'
+import { customCakeDocumentId, validateCakeOrderV2Pricing } from '../shared/reservation-api/custom-cake-persistence.js'
 import { buildEmailDeliveryEventKey, buildPendingEmailDelivery, decideEmailDelivery, CUSTOM_CAKE_EMAIL_IDENTITY_POLICY, normalizeRecipientEmail, normalizeRecipientEmailSet, payloadHashForEmail, recipientHashForEmail, recipientHashForEmailSet, resendIdempotencyKeyForEvent, EMAIL_DELIVERY_PENDING_LEASE_MS } from '../shared/email-delivery/email-delivery.js'
 import { deliverEmail } from '../shared/email-delivery/email-delivery-sender.js'
 import { retryEmail } from '../shared/email-delivery/email-delivery-retry.js'
@@ -33,7 +34,7 @@ function operatorOrderSummary(snapshot) {
   return snapshot.pricing.lines.flatMap(line => {
     if (line.kind !== 'cake') return [`Paid S’more ${line.lineId}: × ${line.quantity}; ${line.kind === 'cake-addon-smore' ? `add-on to ${line.parentCakeLineId}` : 'standalone'}; ${money(line.totalCents)}`]
     const selections = Object.entries(line.options).map(([key, value]) => `${label(key)}=${display(value)}`).join('; ')
-    return [`Cake ${line.lineId}: ${line.productId} × ${line.quantity}; paid ${money(line.totalCents)}`, `Selections: ${selections}`]
+    return [`Cake ${line.lineId}: ${line.productId} × ${line.quantity}; ${Object.hasOwn(snapshot.pricing, 'familyDiscountCents') ? 'before family discount' : 'paid'} ${money(line.totalCents)}`, `Selections: ${selections}`]
   })
 }
 function readEvent(id, event) {
@@ -44,19 +45,18 @@ function readEvent(id, event) {
   if (!snapshot.customer || typeof snapshot.customer.customerName !== 'string' || !snapshot.pickup || !/^\d{4}-\d\d-\d\d$/.test(snapshot.pickup.pickupDate) || !/^\d\d:\d\d$/.test(snapshot.pickup.pickupTime)) fail()
   normalizeRecipientEmail(snapshot.customer.customerEmail)
   if (ordinary) {
-    const p = snapshot.pricing
-    if (event.quoteVersion !== 0 || !p || p.currency !== 'AUD' || p.pricingPolicyVersion !== 'cake-order.2026-09.v2' || !instant(p.pricedAt) || !Array.isArray(p.lines) || !p.lines.length) fail()
-    for (const field of ['subtotalCents', 'discountCents', 'individualPackagingFeeCents', 'totalCents']) {
-      const total = p.lines.reduce((sum, l) => { const value = field === 'individualPackagingFeeCents' && l.kind !== 'cake' ? 0 : l[field]; if (!cents(value)) fail(); return sum + value }, 0)
-      if (!cents(p[field]) || total !== p[field] || !cents(total)) fail()
-    }
-    if (p.totalCents !== p.subtotalCents - p.discountCents + p.individualPackagingFeeCents) fail()
+    if (event.quoteVersion !== 0) fail()
+    try { validateCakeOrderV2Pricing(snapshot.pricing) } catch { fail() }
   } else {
     const q = snapshot.quote
     if (!q || !Number.isSafeInteger(event.quoteVersion) || event.quoteVersion < 1 || event.quoteVersion !== q.quoteVersion || q.currency !== 'AUD' || q.pricingPolicyVersion !== 'custom-cake.2026-09.v1' || !instant(q.promotionEligibilityAt)) fail()
     for (const field of ['baseCents', 'cakeDiscountCents', 'paidSmoreQuantity', 'paidSmoreTotalCents', 'giftSmoreQuantity', 'knownTotalCents']) if (!cents(q[field])) fail()
     for (const field of ['designExtraCents', 'figurineExtraCents']) if (q[field] !== null && !cents(q[field])) fail()
     let total = q.baseCents - q.cakeDiscountCents + (q.designExtraCents ?? 0) + (q.figurineExtraCents ?? 0) + q.paidSmoreTotalCents
+    if (Object.hasOwn(q, 'familyDiscountCents')) {
+      if (!cents(total) || !cents(q.familyDiscountCents) || q.cakeDiscountCents !== 0 || Object.hasOwn(q, 'manualDiscount') || q.familyDiscountCents !== customCakeFamilyDiscountCents(total, q.figurineExtraCents, snapshot.lines)) fail()
+      total -= q.familyDiscountCents
+    }
     if (Object.hasOwn(q, 'manualDiscount')) {
       try { validateCustomCakeManualDiscountQuote(q, snapshot.paidSmoreLines) } catch { fail() }
       total = q.manualDiscount.basisCents - q.manualDiscount.discountCents
@@ -69,9 +69,50 @@ function readEvent(id, event) {
   }
   return event
 }
+// The outbox is a delivery ledger, not the authority for family intent or prices.
+// The repository hydrates the immutable request/receipt and append-only histories.
+function validateFamilySource(event, original) {
+  const s = event.snapshot, q = s.quote, request = original?.request
+  if (event.eventType === 'cake-order-v2.received') {
+    const discounted = Object.hasOwn(s.pricing, 'familyDiscountCents')
+    if (!discounted && !Object.hasOwn(request || {}, 'familyPromoVersion')) return
+    const receipt = original?.creationResponse
+    if (!discounted || request?.contractVersion !== 'cake-order.v2' || request.familyPromoVersion !== 1 || request.promoCode !== '' ||
+        request.requestId !== event.requestId || Object.hasOwn(original, 'couponAudit') || receipt?.requestId !== event.requestId ||
+        receipt.reservationNumber !== event.requestNumber || event.occurredAt !== s.pricing.pricedAt ||
+        !isDeepStrictEqual(receipt.pricing, s.pricing) || !isDeepStrictEqual(request.customer, s.customer) || !isDeepStrictEqual(request.pickup, s.pickup)) fail()
+    return
+  }
+  const discounted = q && Object.hasOwn(q, 'familyDiscountCents')
+  if (!discounted && !Object.hasOwn(request || {}, 'familyPromoVersion')) return
+  if (!discounted || request?.familyPromoVersion !== 1 || request.contractVersion !== 'custom-cake.v1' ||
+      request.requestId !== event.requestId || request.promoCode !== '' || Object.hasOwn(original, 'couponAudit')) fail()
+  const receipt = original.creationResponse, base = receipt?.quote
+  if (receipt?.requestId !== event.requestId || receipt.requestNumber !== event.requestNumber ||
+      !['customer', 'pickup', 'lines'].every(key => isDeepStrictEqual(s[key], request[key])) ||
+      !isDeepStrictEqual(s.paidSmoreLines, receipt.paidSmoreLines)) fail()
+  // Version 1 is tied to these two Sydney midnights, regardless of delivery or pickup date.
+  const at = base?.promotionEligibilityAt
+  if (!instant(at) || at < '2026-11-30T13:00:00.000Z' || at >= '2027-01-31T13:00:00.000Z' || q.promotionEligibilityAt !== at) fail()
+  if (event.eventType === 'custom-cake.received') {
+    if (event.occurredAt !== at || !isDeepStrictEqual(q, base)) fail()
+    return
+  }
+  const revisions = original.quoteHistory.filter(entry => entry.quote.quoteVersion === event.quoteVersion)
+  if (revisions.length !== 1 || !isDeepStrictEqual(q, revisions[0].quote) ||
+      !['baseCents', 'cakeDiscountCents', 'paidSmoreQuantity', 'paidSmoreTotalCents', 'giftSmoreQuantity'].every(key => q[key] === base[key])) fail()
+  if (event.eventType === 'custom-cake.quoted') {
+    if (revisions[0].at !== event.occurredAt || revisions[0].explanation !== event.explanation) fail()
+  } else if (!original.lookupResponse.acceptanceHistory.some(a => isDeepStrictEqual(a, s.acceptance)) ||
+      !original.transitionAudit.some(a => a.action === 'confirm' && a.quoteVersion === event.quoteVersion && a.at === event.occurredAt)) fail()
+}
 const rolesFor = event => event.eventType.endsWith('.received') ? ['customer', 'operator'] : ['customer']
-export function buildCustomCakeEmailPayload({ id, event, from, replyTo = null, role = 'customer', operatorRecipients }) {
+export function buildCustomCakeEmailPayload({ id, event, original, ...mail }) {
   readEvent(id, event)
+  validateFamilySource(event, original)
+  return renderEmailPayload({ id, event, ...mail })
+}
+function renderEmailPayload({ id, event, from, replyTo = null, role = 'customer', operatorRecipients }) {
   if (!rolesFor(event).includes(role)) fail()
   if (typeof from !== 'string' || !from.trim() || /[\r\n]/.test(from) || (replyTo !== null && (typeof replyTo !== 'string' || /[\r\n]/.test(replyTo)))) fail()
   const s = event.snapshot, q = s.quote
@@ -81,8 +122,24 @@ export function buildCustomCakeEmailPayload({ id, event, from, replyTo = null, r
   const details = [title, `Reference: ${event.requestNumber}`, `Customer: ${s.customer.customerName}`, `Pickup: ${s.pickup.pickupDate} ${s.pickup.pickupTime} (Sydney)`]
   if (role === 'operator') details.push(`Contact phone: ${s.customer.customerPhone}`, `Contact email: ${recipientEmail}`, ...operatorOrderSummary(s))
   if (q) {
-    details.push(`Quote version: ${q.quoteVersion}`, `Base: ${money(q.baseCents)}`, ...(q.manualDiscount ? [] : [`Cake discount: ${money(q.cakeDiscountCents)}`]), `Design extra: ${q.designExtraCents === null ? 'Not agreed' : money(q.designExtraCents)}`, `Figurine extra: ${q.figurineExtraCents === null ? 'Not agreed' : money(q.figurineExtraCents)}`, `Paid S’more: ${q.paidSmoreQuantity} — ${money(q.manualDiscount ? s.paidSmoreLines.reduce((total, line) => total + line.subtotalCents, 0) : q.paidSmoreTotalCents)}`, `Gift S’more: ${q.giftSmoreQuantity}`, ...(q.manualDiscount ? [`Subtotal before discount: ${money(q.manualDiscount.basisCents)}`, `Special discount${q.manualDiscount.type === 'percentage' ? ` (${q.manualDiscount.value / 100}%)` : ''}: −${money(q.manualDiscount.discountCents)}`, `Discount reason: ${q.manualDiscount.reason}`] : []), `${q.isFinalQuote ? 'Final quote' : 'Known amount (extras not yet agreed)'}: ${money(q.knownTotalCents)}`)
-  } else details.push(`Total: ${money(s.pricing.totalCents)}`)
+    const manual = q.manualDiscount, family = Object.hasOwn(q, 'familyDiscountCents')
+    const paid = manual ? s.paidSmoreLines.reduce((total, line) => total + line.subtotalCents, 0) : q.paidSmoreTotalCents
+    details.push(`Quote version: ${q.quoteVersion}`, `Base: ${money(q.baseCents)}`)
+    if (!manual && !family) details.push(`Cake discount: ${money(q.cakeDiscountCents)}`)
+    details.push(`Design extra: ${q.designExtraCents === null ? 'Not agreed' : money(q.designExtraCents)}`,
+      `Figurine extra: ${q.figurineExtraCents === null ? 'Not agreed' : money(q.figurineExtraCents)}`,
+      `Paid S’more: ${q.paidSmoreQuantity} — ${money(paid)}`, `Gift S’more: ${q.giftSmoreQuantity}`)
+    if (family) details.push(`Subtotal before discount: ${money(q.knownTotalCents + q.familyDiscountCents)}`, `Family discount (10%): −${money(q.familyDiscountCents)}`)
+    if (manual) details.push(`Subtotal before discount: ${money(manual.basisCents)}`, `Special discount${manual.type === 'percentage' ? ` (${manual.value / 100}%)` : ''}: −${money(manual.discountCents)}`, `Discount reason: ${manual.reason}`)
+    details.push(`${q.isFinalQuote ? 'Final quote' : 'Known amount (extras not yet agreed)'}: ${money(q.knownTotalCents)}`)
+  } else {
+    const p = s.pricing
+    if (Object.hasOwn(p, 'familyDiscountCents')) {
+      details.push(`Products after automatic savings: ${money(p.totalCents - p.individualPackagingFeeCents + p.familyDiscountCents)}`,
+        `Family discount (10%): −${money(p.familyDiscountCents)}`, `Packaging: ${money(p.individualPackagingFeeCents)}`)
+    }
+    details.push(`Total: ${money(p.totalCents)}`)
+  }
   if (event.explanation) details.push(`Quote explanation: ${event.explanation}`)
   if (event.eventType !== 'custom-cake.confirmed') details.push('This request is not a confirmed booking. Receipt or a quote does not guarantee production or pickup, and does not authorize payment.')
   const template = event.eventType, sourceType = q ? 'custom-cake' : 'cake-order-v2', sourceId = id
@@ -164,10 +221,9 @@ export function createCustomCakeNotificationDispatcher({ repository, from, reply
     }
     return { deliveryRepository, retryClaimRepository }
   }
-  async function deliverRole(id, { transport, now = new Date(), log = () => {}, error = () => {}, role }) {
-    const event = readEvent(id, await repository.get('outbox', id))
+  async function deliverRole(id, event, { transport, now = new Date(), log = () => {}, error = () => {}, role }) {
     const saved = event.emailByRole?.[role] || {}
-    const payload = saved.emailPayload || buildCustomCakeEmailPayload({ id, event, from, replyTo, role, operatorRecipients })
+    const payload = saved.emailPayload || renderEmailPayload({ id, event, from, replyTo, role, operatorRecipients })
     validatePayload(id, event, payload, role)
     const { deliveryRepository, retryClaimRepository } = ledgers(id, payload, role)
     if (!saved.emailDelivery) return deliverEmail({ payload, repository: deliveryRepository, transport, now, log, error, logLabel: 'Cake event' })
@@ -179,12 +235,13 @@ export function createCustomCakeNotificationDispatcher({ repository, from, reply
   }
   return { async deliver(id, options) {
     const event = readEvent(id, await repository.get('outbox', id))
+    validateFamilySource(event, await repository.get('snapshots', event.requestId))
     const roles = options.role ? [options.role] : rolesFor(event)
     if (roles.some(role => !rolesFor(event).includes(role))) fail()
-    if (roles.length === 1) return deliverRole(id, { ...options, role: roles[0] })
+    if (roles.length === 1) return deliverRole(id, event, { ...options, role: roles[0] })
     const results = []
     for (const role of roles) {
-      try { results.push(await deliverRole(id, { ...options, role })) } catch { results.push({ status: 'configuration_error' }) }
+      try { results.push(await deliverRole(id, event, { ...options, role })) } catch { results.push({ status: 'configuration_error' }) }
     }
     const failed = results.find(result => !['sent', 'already_sent'].includes(result.status))
     return failed || { status: results.some(result => result.status === 'sent') ? 'sent' : 'already_sent' }

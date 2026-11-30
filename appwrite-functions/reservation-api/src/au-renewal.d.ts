@@ -80,6 +80,7 @@ export function priceRenewalOrder(
     now?: Date;
     storedGiftBoxPriceCents?: number;
     reviewCoupon?: { rewardPercent: number };
+    familyDiscount?: (eligibleCents: number) => number;
     contractVersion?: string;
   },
 ): RenewalQuote;

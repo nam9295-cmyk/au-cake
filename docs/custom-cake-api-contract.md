@@ -63,6 +63,12 @@ Proposed future action names: `create-custom-cake-request`, `get-custom-cake-req
 | knownTotalCents | baseCents − cakeDiscountCents + known numeric extras + paidSmoreTotalCents. For this arithmetic only, unknown extras contribute zero; they remain null on wire, never silently settled. |
 | isFinalQuote / finalTotalCents | Both extras numeric iff isFinalQuote=true; then finalTotalCents equals knownTotalCents. Otherwise false/null. “Final” means price settled, NOT customer accepted or reservation confirmed. |
 
+For AU family quotes, `familyDiscountCents` is 10% of the known product amount, rounded once to the nearest cent (half up). Include the cake, agreed design/placement and paid S’more at its saved net price.
+
+If any original Custom Cake line has `figurineSource='shop'`, `figurineExtraCents` is the **whole quote’s at-cost purchase**, billed once without discount. On a mixed-source request put separately agreed placement work in `designExtraCents`; v1 has no per-line allocation for the figurine amount. Without a shop source, no purchase is inferred. Subtract the discount from the full known amount, not from the eligible amount alone.
+
+Validate a revision against its original lines; a quote without those lines cannot establish the basis of a positive figurine charge and must be rejected, not repriced. A creation receipt has no such ambiguity: both extras must be null. A pre-family exact-key client rejects a family quote rather than presenting a different payable.
+
 No generic `totalCents` in Custom quote. Ordinary v2 has a definitive `pricing.totalCents`; the types intentionally differ. Initial receipt sets both negotiated extras null. Base choices/quantities/paid lines are immutable in this minimal quote-edit API: changing them requires a new submission intent, not an unversioned price edit. Admin may revise only extras/explanation until confirmation.
 
 ### Quote state, acceptance and atomic version checks

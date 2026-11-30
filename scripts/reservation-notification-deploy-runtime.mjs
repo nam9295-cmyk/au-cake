@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { execFile } from 'node:child_process'
@@ -12,9 +12,7 @@ const PARSER_SOURCE_PATHS = Object.freeze([
   'appwrite-functions/reservation-api/src/au-renewal.js',
   'appwrite-functions/reservation-api/src/au-renewal-reader.js',
   'appwrite-functions/reservation-api/src/manual-order.js',
-  'appwrite-functions/reservation-api/src/au-renewal-catalog.js',
-  'appwrite-functions/reservation-api/src/au-renewal-seo.js',
-  'appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js',
+  'appwrite-functions/reservation-api/src/family-campaign.js',
   'appwrite-functions/reservation-api/src/custom-cake-discount.js',
   'appwrite-functions/reservation-api/src/custom-cake-persistence.js',
   'appwrite-functions/reservation-api/src/custom-cake-readiness.js',
@@ -33,12 +31,15 @@ const PARSER_SOURCE_PATHS = Object.freeze([
   'appwrite-functions/reservation-api/src/active-cake-products.js',
 ])
 
-const FUNCTION_ARCHIVE_ENTRIES = Object.freeze([
+const FUNCTION_ARCHIVE_ENTRIES = [
   'package.json',
   'package-lock.json',
-  'src',
-  'shared',
-])
+  'src/appwrite-endpoint.js',
+  'src/au-order-payment-email.js',
+  'src/custom-cake-notification-runtime.js',
+  'src/custom-cake-notification.js',
+  'src/main.js',
+]
 
 export async function createNotificationArchive({ repositoryRoot = process.cwd() } = {}) {
   const tempDir = await mkdtemp(join(tmpdir(), 'reservation-notification-'))
@@ -46,20 +47,21 @@ export async function createNotificationArchive({ repositoryRoot = process.cwd()
   const archivePath = join(tempDir, 'code.tar.gz')
   const functionDir = resolve(repositoryRoot, 'appwrite-functions/reservation-notification')
   try {
-    await mkdir(stagingDir, { recursive: true })
+    await mkdir(join(stagingDir, 'src'), { recursive: true })
+    await mkdir(join(stagingDir, 'shared'), { recursive: true })
     for (const entry of FUNCTION_ARCHIVE_ENTRIES) {
-      await cp(join(functionDir, entry), join(stagingDir, entry), { recursive: true })
+      await copyFile(join(functionDir, entry), join(stagingDir, entry))
     }
-    await cp(resolve(repositoryRoot, 'appwrite-functions/shared/customer-email-contact.js'), join(stagingDir, 'shared/customer-email-contact.js'))
+    await copyFile(resolve(repositoryRoot, 'appwrite-functions/shared/customer-email-contact.js'), join(stagingDir, 'shared/customer-email-contact.js'))
     const parserTargetDir = join(stagingDir, 'shared/reservation-api')
     await mkdir(parserTargetDir, { recursive: true })
     for (const sourcePath of PARSER_SOURCE_PATHS) {
-      await cp(resolve(repositoryRoot, sourcePath), join(parserTargetDir, basename(sourcePath)))
+      await copyFile(resolve(repositoryRoot, sourcePath), join(parserTargetDir, basename(sourcePath)))
     }
     const ledgerTargetDir = join(stagingDir, 'shared/email-delivery')
     await mkdir(ledgerTargetDir, { recursive: true })
     for (const sourcePath of ARCHIVE_SHARED_SOURCE_PATHS) {
-      await cp(resolve(repositoryRoot, sourcePath), join(ledgerTargetDir, basename(sourcePath)))
+      await copyFile(resolve(repositoryRoot, sourcePath), join(ledgerTargetDir, basename(sourcePath)))
     }
     await execFileAsync('tar', ['-czf', archivePath, '-C', stagingDir, '.'])
     return {

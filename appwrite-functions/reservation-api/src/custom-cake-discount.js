@@ -8,6 +8,22 @@ const sum = values => values.reduce((total, value) => amount(total + amount(valu
 const exact = (value, keys) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
 
+// v1 has one quote-level figurine extra (not a unit price). On a shop request
+// this bucket is the purchase at cost; placement/design belongs in designExtra.
+// No source lines are needed for a receipt with no figurine charge. Never
+// infer the source of a priced extra from the discount being checked.
+export function customCakeFamilyDiscountCents(grossCents, figurineExtraCents, lines) {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0) return null
+  let eligible = grossCents
+  if (figurineExtraCents !== null && figurineExtraCents !== 0) {
+    if (!Number.isSafeInteger(figurineExtraCents) || figurineExtraCents < 0 || figurineExtraCents > grossCents) return null
+    const cakes = Array.isArray(lines) ? lines.filter(line => line?.kind === 'custom-cake') : []
+    if (!cakes.length || cakes.some(line => !['shop', 'customer', 'none'].includes(line.figurineSource))) return null
+    if (cakes.some(line => line.figurineSource === 'shop')) eligible -= figurineExtraCents
+  }
+  return Number((BigInt(eligible) + 5n) / 10n)
+}
+
 export function validateManualDiscountSelection(value) {
   if (value === null) return
   if (!exact(value, ['type', 'value', 'reason']) || !['percentage', 'fixed'].includes(value.type)) fail()

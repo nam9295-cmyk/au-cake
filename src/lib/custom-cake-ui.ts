@@ -17,7 +17,8 @@ export const CUSTOM_CAKE_BASE_PRICES = {
 
 export function formatCents(cents: number | null | undefined): string {
   if (cents === null || cents === undefined || !Number.isFinite(cents)) return '-'
-  return `AUD $${(cents / 100).toFixed(2)}`
+  const value = Number.isSafeInteger(cents) && cents >= 0 ? formatDiscountValue(cents) : (cents / 100).toFixed(2)
+  return `AUD $${value}`
 }
 
 export function formatExtraCents(cents: Cents | null, language: Language = 'en'): string {
@@ -27,7 +28,7 @@ export function formatExtraCents(cents: Cents | null, language: Language = 'en')
   if (cents === 0) {
     return language === 'ko' ? '추가금 없음 (No extra charge)' : 'No extra charge (AUD $0.00)'
   }
-  return `+AUD $${(cents / 100).toFixed(2)}`
+  return `+${formatCents(cents)}`
 }
 
 export function getStatusInfo(status: CustomCakeStatus, language: Language = 'en'): { label: string; description: string; className: string } {
