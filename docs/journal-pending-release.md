@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-03 — Journal 23, Sydney office morning teas and client gifts
+
+- The owner approved the local preview. Cloudflare Pages deployed commit `98f0dc20f28b92b47d02d470a0c78beab520ce36` to AU production. Deployment `24d0cf41-69d4-41e1-89a0-19306cfa3d41` succeeded.
+- Verified the [live article](https://au.verygood-chocolate.com/journal/office-morning-teas-and-client-gifts-sydney-guide), canonical URL, BlogPosting publication date, Journal index, catalog, RSS, sitemap, llms.txt and all nine WebP variants of the three photographs.
+- The approved static package passed importer validation, 61 Journal tests and the AU production build. The FigCraft source, raw photographs and QA files remain private.
+
 ## Completed 2026-11-21 — AU homepage and Journal discovery
 
 - Cloudflare Pages deployed `f29516e624a401a85cc34395634f8a4ea4f861b5` to the AU production domain. The homepage now links to the Journal, portfolio and invitation maker in the initial HTML. The Journal index lists its published articles in structured data and uses the latest article cover for sharing.
