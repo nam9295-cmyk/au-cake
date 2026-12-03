@@ -422,6 +422,7 @@
 .home-redesign-wrap.au-home-v02 .mini-cake-launch-notice p { margin: 0; font-size: 14px; line-height: 1.5; }
 .mini-cake-launch-order { display: flex; justify-content: center; align-items: center; min-height: 44px; margin-top: auto; padding: 6px; box-sizing: border-box; background: #234d35; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; text-align: center; }
 .mini-cake-launch-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: #fff; color: #234d35; font-size: 24px; cursor: pointer; }
+#smore-bouquet-launch-title { min-height: 36px; }
 .mini-cake-launch-footer { display: grid; gap: 4px; border-top: 1px solid #ddd; padding-top: 12px; text-align: center; }
 .mini-cake-launch-card > p:not(.mini-cake-launch-price) { min-height: 3em; }
 .mini-cake-launch-actions { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #ddd; }
@@ -441,7 +442,7 @@
   .mini-cake-launch-content { padding: 14px; gap: 12px; }
   .mini-cake-launch-grid { gap: 10px; }
   .home-redesign-wrap.au-home-v02 .mini-cake-launch-notice h2 { font-size: 18px; }
-  .home-redesign-wrap.au-home-v02 .mini-cake-launch-notice h3 { font-size: 14px; min-height: 2.8em; }
+  .home-redesign-wrap.au-home-v02 .mini-cake-launch-notice h3 { font-size: 14px; }
   .home-redesign-wrap.au-home-v02 .mini-cake-launch-notice p { font-size: 12px; }
   .mini-cake-launch-order { font-size: 13px; }
 }

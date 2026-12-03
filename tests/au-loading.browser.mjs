@@ -29,7 +29,7 @@ async (page) => {
   try {
     await probe.setViewportSize({ width: 390, height: 844 })
     await probe.emulateMedia({ reducedMotion: 'reduce' })
-    // This loading check opens the evergreen cake notice, even during seasonal campaigns.
+    // This loading check opens the bouquet notice, even during seasonal campaigns.
     await probe.clock.setFixedTime(new Date('2026-11-28T12:00:00+11:00'))
     const releaseHome = await holdNextResource(homeModule)
     try {
@@ -51,7 +51,7 @@ async (page) => {
       }
       new MutationObserver(mark).observe(document.documentElement, { attributes: true })
     })
-    const shop = probe.locator('.mini-cake-launch-order[href*="pave-chocolate-cake"]')
+    const shop = probe.locator('.mini-cake-launch-order[href$="offer=smore-bouquet-3"]')
     const destination = new URL(await shop.getAttribute('href'), origin)
     await probe.route(destination.href, async route => {
       await new Promise(resolve => setTimeout(resolve, 900))
@@ -65,7 +65,7 @@ async (page) => {
       check(!(await probe.locator('#au-page-loading').count()), 'Product HTML contains the heart')
       check(!(await probe.evaluate(() => sessionStorage.getItem('qa-outgoing-heart'))), 'The heart returned on the outgoing home')
     } finally { releaseCatalog() }
-    await probe.locator('.au-product-detail .au-pave-size-options button').first().waitFor()
+    await probe.locator('button.cake-detail-option[aria-pressed="true"]').filter({ hasText: '3 sticks' }).waitFor()
     check(documentPaths.filter(path => path === destination.pathname).length === 1, 'Product click requested more than one document')
     await probe.goBack()
     await probe.locator('.rd-hero-poster img').waitFor()
@@ -120,9 +120,9 @@ async (page) => {
         check(await tab.locator('.rd-hero-photo-wrap video').count() === 0, 'Hero started while an announcement was still open')
       }
       await checkFront('4 Boxes of Almond Chocolates')
-      check(await tab.locator('dialog[open][data-campaign="cakes"]').count() === 1, 'The strawberry cakes are missing from beneath the almond offer')
+      check(await tab.locator('dialog[open][data-campaign="bouquet"]').count() === 1, 'The bouquet is missing from beneath the almond offer')
       await topNotice.getByRole('button', { name: "Don't show again today" }).click()
-      await checkFront('Mini Whole Cakes Are Here!')
+      await checkFront('New: S’more Bouquet')
       await tab.keyboard.press('Escape')
       await topNotice.waitFor({ state: 'hidden' })
       await tab.locator('.rd-hero-photo-wrap video').waitFor({ state: 'attached' })
@@ -133,17 +133,18 @@ async (page) => {
       const secondTab = await seasonal.newPage()
       await secondTab.clock.setFixedTime(campaignDay)
       await secondTab.goto(origin)
-      const cake = secondTab.getByRole('dialog', { name: 'Mini Whole Cakes Are Here!' })
-      await cake.waitFor()
-      await cake.getByRole('link', { name: 'Shop Pavé' }).click()
-      await secondTab.waitForURL(url => url.pathname === '/cakes/pave-chocolate-cake' && url.searchParams.get('size') === '4in')
+      const bouquet = secondTab.getByRole('dialog', { name: 'New: S’more Bouquet' })
+      await bouquet.waitFor()
+      await bouquet.getByRole('link', { name: 'Shop 5 Sticks' }).click()
+      await secondTab.waitForURL(url => url.pathname === '/cakes/smore-bouquet' && url.searchParams.get('offer') === 'smore-bouquet-5')
+      await secondTab.locator('button.cake-detail-option[aria-pressed="true"]').filter({ hasText: '5 sticks' }).waitFor()
       await tab.clock.setFixedTime(new Date('2026-11-29T00:01:00+11:00'))
       await tab.goto(origin)
       await checkFront('4 Boxes of Almond Chocolates')
       await topNotice.getByRole('link', { name: 'Shop the gift set' }).click()
       await tab.waitForURL(url => url.pathname === '/chocolates/almond-chocoball' && url.searchParams.get('offer') === 'almond-triangle-gift-4x60g')
       await tab.goto(origin)
-      await checkFront('Mini Whole Cakes Are Here!')
+      await checkFront('New: S’more Bouquet')
     } finally { await seasonal.close() }
     return { slowFirstHome: true, reducedMotion: true, popupVideoDeferred: true, seasonalPopupOrder: true, product: true, back: true, journal: true, returnHome: true, retry: true }
   } finally { await probe.close() }

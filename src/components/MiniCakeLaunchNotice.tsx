@@ -1,20 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Language } from '../lib/i18n'
 import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_REGULAR_CENTS, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_END } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { smoreBouquetPacks } from '../lib/smore-bouquet-packs'
 import { useAlmondGiftSale } from '../lib/use-almond-gift-sale'
 
 const storageKeys = {
-  cakes: { session: 'au-mini-cake-launch-seen-v2', day: 'au-mini-cake-launch-hidden-day' },
+  bouquet: { session: 'au-smore-bouquet-launch-seen-v1', day: 'au-smore-bouquet-launch-hidden-day' },
   almonds: { session: 'au-almond-gift-2026-seen', day: 'au-almond-gift-2026-hidden-day' },
 }
 type Campaign = keyof typeof storageKeys
 type NoticeProps = { language: Language; onVisibilityChange?: (visible: boolean) => void }
 const seenDays = new Map<Campaign, string>()
 const cardSizes = '(max-width: 600px) calc(50vw - 32px), (max-width: 724px) calc(50vw - 41px), 321px'
-function cardSources(cake: 'basque' | 'pave') {
-  const base = `/products/${cake}-strawberry-popup`
-  return `${base}-320.webp 320w, ${base}-480.webp 480w, ${base}.webp 800w`
-}
 const sydneyDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 function firstVisit(campaign: Campaign) {
   const { session, day } = storageKeys[campaign]
@@ -26,10 +23,10 @@ function firstVisit(campaign: Campaign) {
 
 export function MiniCakeLaunchNotice({ language, onVisibilityChange }: NoticeProps) {
   const sale = useAlmondGiftSale()
-  const [showCakes, setShowCakes] = useState(() => firstVisit('cakes'))
+  const [showBouquet, setShowBouquet] = useState(() => firstVisit('bouquet'))
   const [almondPending, setAlmondPending] = useState(() => firstVisit('almonds'))
   const showAlmonds = sale && almondPending
-  const visible = showAlmonds || showCakes
+  const visible = showAlmonds || showBouquet
   useEffect(() => { onVisibilityChange?.(visible) }, [visible, onVisibilityChange])
   useEffect(() => {
     if (!visible) return
@@ -40,10 +37,10 @@ export function MiniCakeLaunchNotice({ language, onVisibilityChange }: NoticePro
       if (document.activeElement === document.body) document.getElementById('au-home-title')?.focus({ preventScroll: true })
     }
   }, [visible])
-  // Native dialogs enter the top layer in opening order. The cake stays underneath.
+  // Native dialogs enter the top layer in opening order. The bouquet stays underneath.
   return <>
-    {showCakes && <LaunchDialog campaign="cakes" language={language} foreground={!showAlmonds} onClose={() => setShowCakes(false)} />}
-    {showAlmonds && <LaunchDialog campaign="almonds" language={language} foreground stacked={showCakes} onClose={() => setAlmondPending(false)} />}
+    {showBouquet && <LaunchDialog campaign="bouquet" language={language} foreground={!showAlmonds} onClose={() => setShowBouquet(false)} />}
+    {showAlmonds && <LaunchDialog campaign="almonds" language={language} foreground stacked={showBouquet} onClose={() => setAlmondPending(false)} />}
   </>
 }
 
@@ -72,7 +69,7 @@ function LaunchDialog({ campaign, language, foreground, stacked, onClose }: {
     onClose()
   }
   const ko = language === 'ko'
-  const prefix = campaign === 'cakes' ? 'mini-cake-launch' : 'almond-gift-launch'
+  const prefix = campaign === 'bouquet' ? 'smore-bouquet-launch' : 'almond-gift-launch'
   return <dialog ref={notice} className="mini-cake-launch-notice" data-campaign={campaign} data-stacked={stacked || undefined}
     inert={!foreground} aria-hidden={foreground ? undefined : true} aria-labelledby={`${prefix}-title`} aria-describedby={`${prefix}-description`}
     onCancel={event => { event.preventDefault(); close() }}
@@ -85,7 +82,7 @@ function LaunchDialog({ campaign, language, foreground, stacked, onClose }: {
     }}>
     <div className="mini-cake-launch-content">
       <button type="button" className="mini-cake-launch-close" aria-label={ko ? '공지 닫기' : 'Dismiss announcement'} onClick={() => close()}>×</button>
-      {campaign === 'almonds' ? <AlmondOffer ko={ko} /> : <MiniCakes ko={ko} />}
+      {campaign === 'almonds' ? <AlmondOffer ko={ko} /> : <BouquetOffer ko={ko} />}
       <div className="mini-cake-launch-actions">
         <button type="button" onClick={() => close(true)}>{ko ? '오늘 하루 안 보기' : "Don't show again today"}</button>
         <button type="button" onClick={() => close()}>{ko ? '닫기' : 'Close'}</button>
@@ -94,29 +91,31 @@ function LaunchDialog({ campaign, language, foreground, stacked, onClose }: {
   </dialog>
 }
 
-function MiniCakes({ ko }: { ko: boolean }) {
+function BouquetOffer({ ko }: { ko: boolean }) {
   return <>
-    <h2 id="mini-cake-launch-title">{ko ? '미니 홀케이크 출시!' : 'Mini Whole Cakes Are Here!'}</h2>
-    <p id="mini-cake-launch-description">{ko ? '작은 축하, 선물, 또는 나를 위한 특별한 간식으로 즐기는 미니 4인치 케이크.' : 'Mini 4-inch cakes for small celebrations, gifting, or a treat just for you.'}</p>
+    <h2 id="smore-bouquet-launch-title">{ko ? '신메뉴: 스모어 부케' : 'New: S’more Bouquet'}</h2>
+    <p id="smore-bouquet-launch-description">{ko ? '꽃다발처럼 정성껏 포장한 수제 초콜릿 스모어 스틱.' : 'Handmade chocolate s’more sticks, wrapped like a bouquet.'}</p>
     <div className="mini-cake-launch-grid">
-      <article className="mini-cake-launch-card">
-        <img className="mini-cake-launch-photo" src="/products/basque-strawberry-popup.webp" srcSet={cardSources('basque')} sizes={cardSizes} width="800" height="1000" alt={ko ? '딸기와 트리 장식을 올린 바스크 치즈케이크 두 가지' : 'Basque cheesecakes with strawberries and tree decorations'} />
-        <h3>{ko ? '바스크 치즈케이크' : 'Basque Cheesecake'}</h3>
-        <p>{ko ? '기본 또는 생크림을 선택하세요' : 'Choose Plain or Fresh Cream'}</p>
-        <p className="mini-cake-launch-price"><strong>{ko ? 'AUD 49부터' : 'From AUD 49'}</strong></p>
-        <a className="mini-cake-launch-order" href="/cakes/brownie-cheesecake?form=whole&size=4in">{ko ? '바스크 보기' : 'Shop Basque'}</a>
-      </article>
-      <article className="mini-cake-launch-card">
-        <img className="mini-cake-launch-photo" src="/products/pave-strawberry-popup.webp" srcSet={cardSources('pave')} sizes={cardSizes} width="800" height="1000" alt={ko ? '딸기와 트리 장식을 올린 파베 초콜릿 케이크' : 'Pavé chocolate cake with strawberries and a tree decoration'} />
-        <h3>{ko ? '파베 초콜릿 케이크' : 'Pavé Chocolate Cake'}</h3>
-        <p>{ko ? '부드러운 가나슈, 진한 초콜릿' : 'Smooth ganache, rich chocolate'}</p>
-        <p className="mini-cake-launch-price"><strong>{ko ? 'AUD 45부터' : 'From AUD 45'}</strong></p>
-        <a className="mini-cake-launch-order" href="/cakes/pave-chocolate-cake?size=4in">{ko ? '파베 보기' : 'Shop Pavé'}</a>
-      </article>
+      {[
+        { count: 3, price: 15, alt: ko ? '레드 리본으로 묶은 수제 초콜릿 스모어 부케 3개입' : 'Three chocolate-dipped s’more sticks wrapped as a bouquet with a red ribbon',
+          description: ko ? '가벼운 선물이나 파티 답례품으로 딱 좋아요' : 'Sweet gift for birthdays, thank-yous & parties' },
+        { count: 5, price: 22, alt: ko ? '레드 리본으로 묶은 수제 초콜릿 스모어 부케 5개입' : 'Five chocolate-dipped s’more sticks arranged in a bouquet with a red ribbon',
+          description: ko ? '선물과 나눔에 풍성하게 어울리는 부케 구성' : 'Fuller bouquet made for gifting & sharing' },
+      ].map(({ count, price, alt, description }) => {
+        const offer = `smore-bouquet-${count}`
+        const photo = smoreBouquetPacks[offer].photo
+        return <article key={offer} className="mini-cake-launch-card">
+          <img className="mini-cake-launch-photo" src={`${photo}-960.webp`} srcSet={`${photo}-480.webp 480w, ${photo}-960.webp 960w`} sizes={cardSizes} width="960" height="960" alt={alt} />
+          <h3>{ko ? `스모어 부케 ${count}개입` : `${count}-Stick Bouquet`}</h3>
+          <p>{description}</p>
+          <p className="mini-cake-launch-price"><strong>AUD {price}</strong></p>
+          <a className="mini-cake-launch-order" href={`/cakes/smore-bouquet?offer=${offer}`}>{ko ? `${count}개입 보기` : `Shop ${count} Sticks`}</a>
+        </article>
+      })}
     </div>
     <div className="mini-cake-launch-footer">
-      <p><strong>{ko ? '미니 사이즈 AUD 45부터' : 'Mini size from AUD 45'}</strong></p>
-      <p>{ko ? '선물이나 작은 축하에 딱 맞는 케이크' : 'Perfect for gifting or a little celebration'}</p>
+      <p><strong>{ko ? '1·3·5·10개입 구성 · AUD 5.50부터' : '1, 3, 5 & 10 sticks available · From AUD 5.50'}</strong></p>
+      <p>{ko ? '가벼운 선물부터 파티·단체 주문까지 가능' : 'Easy for gifting, parties & group orders'}</p>
       <p>{ko ? '시드니 픽업' : 'Pickup in Sydney'}</p>
     </div>
   </>
