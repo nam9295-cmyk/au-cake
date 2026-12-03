@@ -1,0 +1,41 @@
+{
+  "id": "draft-23",
+  "slug": "office-morning-teas-and-client-gifts-sydney-guide",
+  "title": "Office morning teas & client gifts in Sydney: building a zero-mess dessert order",
+  "seoTitle": "Office Morning Teas & Client Gifts in Sydney | verygood chocolate",
+  "excerpt": "How to pair individually packaged cupcakes, sliced chocolate loaves, S’more Sticks and 5+1 chocolate gift bundles for seamless corporate meetings and end-of-year client drops in Sydney.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/4f52e1a1810d8bdbc55e2ed998d2ed295b1c3c6d3b04e6fb2d03401bed1d0114.webp",
+    "alt": "Individually boxed cupcakes and lemon cakes on an office morning tea table."
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 182,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 92,
+          "maxWidth": 600
+        },
+        {
+          "frame": 272,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-03T19:38:56+11:00",
+  "updatedAt": "2026-12-03T19:38:56+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-03T19:38:56+11:00"
+  }
+}
