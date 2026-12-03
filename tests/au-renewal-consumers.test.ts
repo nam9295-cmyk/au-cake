@@ -33,3 +33,22 @@ test('admin calendar, CSV and SMS show readable Mochi contents without UUID or e
  }
  assert.equal(JSON.stringify(doc),before)
 })
+
+test('admin, lookup, calendar, CSV and SMS retain bulk bouquet pack details', () => {
+  const doc = { ...buildRenewalOrderData({
+    contractVersion: 'au-renewal.2026-11.v3', customerName: 'Test Buyer', customerPhone: '0412345678',
+    customerEmail: 'buyer@example.com', pickupDate: '2026-12-09', pickupTime: '10:00', privacyConsent: true,
+    orderLines: [{ lineId: 'bouquet', offerId: 'smore-bouquet-10', quantity: 7 }],
+  }, { now: new Date('2026-12-03T00:00:00Z'), reservationNumber: 'VG-TEST' }), $id: 'bouquet' }
+  const admin = toReservation(doc as never)
+  const lookup = toPublicReservation(renewalReservationProjection(doc) as never)
+  assert.equal(admin.totalPriceCents, 28000)
+  assert.deepEqual(admin.orderLines, lookup.orderLines)
+  const line = admin.orderLines![0]
+  for (const text of [formatOrderLineSummary(line), buildAdminCalendarEvents([admin], [])[0].subtitle,
+    reservationsToCsv([admin]), buildSmsMessage(admin)]) {
+    assert.match(text, /S’more Bouquet · 10 sticks/)
+    assert.match(text, /×7/)
+    assert.match(text, /70 pieces/)
+  }
+})

@@ -5,13 +5,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AuRenewalShop } from "../src/pages/AuRenewalShop";
 import { CartProvider } from "../src/CartProvider";
 import { AuLanguageContext } from "../src/lib/au-language";
+import { createCustomerCartStore } from "../src/lib/customer-cart-storage";
+import { renewalSelectionHref } from "../src/lib/renewal-cart";
 import { RENEWAL_CARDS } from "../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 
-function render(href: string, language: "en" | "ko" = "en") {
+function memoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    get length() { return data.size; },
+    key: (index: number) => [...data.keys()][index] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+    removeItem: (key: string) => { data.delete(key); },
+  };
+}
+function render(href: string, language: "en" | "ko" = "en", store = memoryStorage()) {
   const url = new URL(href, "http://localhost");
   Object.assign(globalThis, {
-    window: { location: url, localStorage: { getItem: () => null } },
-    localStorage: { getItem: () => null },
+    window: { location: url, localStorage: store },
+    localStorage: store,
   });
   return renderToStaticMarkup(
     <AuLanguageContext.Provider value={{ language, setLanguage() {} }}>
@@ -21,7 +33,7 @@ function render(href: string, language: "en" | "ko" = "en") {
     </AuLanguageContext.Provider>,
   );
 }
-test("all twelve AU product details expose click options, output steppers and a mobile purchase bar in both languages", () => {
+test("all AU product details expose click options, output steppers and a mobile purchase bar in both languages", () => {
   for (const card of Object.values(RENEWAL_CARDS).flat())
     for (const language of ["en", "ko"] as const) {
       const html = render(card.href, language);
@@ -136,3 +148,52 @@ test('Chocolate Mochi selector uses the approved bilingual display order and nev
     assert.doesNotMatch(html, /mochi-launch-notice/)
   }
 })
+
+test("Small Bites lists the bouquet beside the sticks and each bouquet option restores its cover, price and bulk quantity", () => {
+  const path = "/cakes/smore-bouquet";
+  const grid = render("/celebrate");
+  assert.match(grid, /data-au-product="smore"[^]*?<\/article><article data-au-product="smore-bouquet"/);
+  assert.ok(grid.includes('href="/cakes/smore-bouquet"><img src="/products/smore-bouquet/studio-3-960.webp"'));
+  for (const [sticks, unit] of [[1, "5.50"], [3, "15.00"], [5, "22.00"], [10, "40.00"]] as const) {
+    for (const language of ["en", "ko"] as const) {
+      const page = render(path + "?offer=smore-bouquet-" + sticks + "&quantity=7", language);
+      const label = language === "ko" ? sticks + "개입" : sticks + (sticks === 1 ? " stick" : " sticks");
+      const selected = page.match(/class="cake-detail-option is-selected"[^]*?<\/button>/)?.[0] || "";
+      assert.ok(selected.includes("<strong>" + label + "</strong>"));
+      assert.ok(selected.includes("AUD " + unit));
+      const media = page.split('class="renewal-product-media"')[1].split("<section")[0];
+      assert.ok(media.includes(`studio-${sticks}-960.webp 960w`));
+      assert.ok(selected.includes(`studio-${sticks}-480.webp`));
+      assert.match(page, /<a href="\/celebrate">/);
+      assert.match(page, /<output[^>]*>7<\/output>/);
+      assert.ok(page.includes("AUD " + (Number(unit) * 7).toFixed(2)));
+      const story = page.split('data-detail-section="product-introduction"')[1].split("</section>")[0];
+      assert.deepEqual([...story.matchAll(/src="[^"]*\/real-(\d+)-480.webp"/g)].map(match => match[1]), ["1", "3"]);
+      assert.ok(page.includes(language === "ko" ? "포장지와 리본 디자인은 시즌에 따라 변경될 수 있습니다" : "Wrapping paper and ribbon styles may vary by season"));
+    }
+  }
+});
+
+test("bulk bouquets can be added, merged, increased and edited in the saved bag", () => {
+  const storage = memoryStorage();
+  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false });
+  const bouquet = { lineId: "bouquets", offerId: "smore-bouquet-5", quantity: 4 };
+  cart.mutate(cart.ticket(), { type: "renewal-add", lines: [bouquet] });
+  cart.mutate(cart.ticket(), { type: "renewal-add", lines: [{ ...bouquet, lineId: "more" }] });
+  assert.equal(cart.getSnapshot().renewalLines[0].quantity, 8);
+  cart.mutate(cart.ticket(), { type: "renewal-update", id: bouquet.lineId, quantity: 9 });
+  const line = cart.getSnapshot().renewalLines[0];
+  const href = renewalSelectionHref(line, line.lineId)!;
+  const bag = render("/cart", "ko", storage);
+  assert.ok(bag.includes("스모어 부케 · 5개입"));
+  assert.ok(bag.includes("9팩 / 45개"));
+  assert.ok(bag.includes("AUD 198.00"));
+  assert.ok(bag.includes(href.replaceAll("&", "&amp;")));
+  assert.match(render(href, "en", storage), /<output[^>]*>9<\/output>/);
+  cart.mutate(cart.ticket(), { type: "renewal-replace", id: line.lineId, lines: [{ ...line, offerId: "smore-bouquet-10" }] });
+  const edited = render("/cart", "en", storage);
+  assert.ok(edited.includes("S’more Bouquet · 10 sticks"));
+  assert.ok(edited.includes("9 pack(s) / 90 pieces"));
+  assert.ok(edited.includes("AUD 360.00"));
+  assert.match(edited, /name="promo"/);
+});

@@ -88,3 +88,35 @@ test('six almond packs have distinct links and the gift price has no gaps at the
   assert.doesNotMatch(latest.fallbackHtml, /Early bird/);
   assert.match(seo.renderRenewalLlms(origin), schedule);
 });
+
+test('S’more Bouquet has four year-round offers and belongs to Small Bites', () => {
+  const origin = 'https://example.test'
+  const path = '/cakes/smore-bouquet'
+  const page = pages[path]
+  assert.equal(page.canonical, origin + path)
+  assert.equal(page.ogType, 'product')
+  assert.match(page.description, /year-round/i)
+  assert.equal(page.image, origin + '/products/smore-bouquet/studio-3-960.webp')
+  const product = page.structuredData.find(s => s['@type'] === 'Product')
+  const llms = seo.renderRenewalLlms(origin)
+  const packs = [[1, '5.50'], [3, '15.00'], [5, '22.00'], [10, '40.00']]
+  assert.equal(product.offers.length, packs.length)
+  for (const [index, [count, price]] of packs.entries()) {
+    const name = `S’more Bouquet · ${count} ${count === 1 ? 'stick' : 'sticks'}`
+    assert.deepEqual(product.offers[index], {
+      '@type': 'Offer', name, price, priceCurrency: 'AUD',
+      url: `${origin}${path}?offer=smore-bouquet-${count}`,
+    })
+    assert.ok(page.fallbackHtml.includes(`${name} — AUD ${price}`))
+    assert.ok(llms.includes(`${name}: AUD ${price}.`))
+  }
+  const crumbs = page.structuredData.find(s => s['@type'] === 'BreadcrumbList').itemListElement
+  assert.equal(crumbs[1].name, 'Small Bites')
+  assert.equal(crumbs[1].item, origin + '/celebrate')
+  const collection = pages['/celebrate']
+  assert.ok(collection.description.includes('S’more Bouquet'))
+  const items = collection.structuredData.find(s => s['@type'] === 'CollectionPage').mainEntity.itemListElement
+  const sticks = items.findIndex(item => item.name === 'S’more Sticks')
+  assert.ok(sticks >= 0)
+  assert.equal(items[sticks + 1].url, origin + path)
+})

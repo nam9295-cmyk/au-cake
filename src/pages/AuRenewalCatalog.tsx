@@ -54,6 +54,7 @@ import {
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
+import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 import { addRenewalLines } from "../lib/renewal-cart";
 const localPreview = import.meta.env.DEV;
@@ -135,6 +136,19 @@ function AlmondPackPhoto({ id, language, option = false }: { id: string; languag
     sizes={pack.thumbnail && !option ? "(max-width: 767px) 100vw, (max-width: 1099px) calc(100vw - 64px), 50vw" : undefined} />;
 }
 
+function BouquetPhoto({ id, language, option = false }: { id: string; language: "en" | "ko"; option?: boolean }) {
+  const pack = smoreBouquetPacks[id];
+  return <ProductPhoto option={option} src={pack.photo + "-480.webp"}
+    srcSet={option ? undefined : `${pack.photo}-480.webp 480w, ${pack.photo}-960.webp 960w`}
+    sizes={option ? undefined : "(max-width: 1099px) 100vw, 50vw"}
+    label={language === "ko" ? `스모어 부케 · ${pack.ko}` : `S’more Bouquet · ${pack.en}`} />;
+}
+
+function restoreQuantity(id: string, raw: string | number) {
+  const quantity = Number(raw);
+  return Number.isSafeInteger(quantity) && quantity > 0 && (quantity <= 5 || RENEWAL_OFFERS[id].bulkOrder) ? quantity : 1;
+}
+
 function packFromUrl(card: RenewalCard, query: URLSearchParams, fallback = card.offers[0]) {
   const requested = query.get("offer") || fallback;
   if (requested === "almond-chocoball-80g" && query.get("almondPackaging") === "triangle-box" && card.id === "almond")
@@ -161,7 +175,7 @@ function Product({ card }: { card: RenewalCard }) {
     [size, setSize] = useState(params.get("size") || editLine?.size || (RENEWAL_OFFERS[initialOffer].sizes ? Object.keys(RENEWAL_OFFERS[initialOffer].sizes!)[0] : "6in")),
     [finish, setFinish] = useState(params.get("finish") || editLine?.finish || "basic"),
     [chocolateType, setChocolate] = useState(params.get("chocolateType") || editLine?.chocolateType || "dark");
-  const [quantity, setQuantity] = useState(() => { const n = Number(params.get("quantity") || editLine?.quantity || 1); return Number.isSafeInteger(n) && n > 0 && n <= 5 ? n : 1; });
+  const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, params.get("quantity") || editLine?.quantity || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
   const [packs, setPacks] = useState<
@@ -203,8 +217,7 @@ function Product({ card }: { card: RenewalCard }) {
       setSize(query.get("size") || Object.keys(RENEWAL_OFFERS[id].sizes || {})[0] || "6in");
       setFinish(query.get("finish") || "basic");
       setChocolate(query.get("chocolateType") || "dark");
-      const n = Number(query.get("quantity") || 1);
-      setQuantity(Number.isSafeInteger(n) && n > 0 && n <= 5 ? n : 1);
+      setQuantity(restoreQuantity(id, query.get("quantity") || 1));
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -304,6 +317,7 @@ function Product({ card }: { card: RenewalCard }) {
   ];
   const packLabel = (id: string) => {
     const o = RENEWAL_OFFERS[id];
+    if (smoreBouquetPacks[id]) return smoreBouquetPacks[id][language];
     if (almondPacks[id]) return almondPacks[id][language];
     if (isHalloweenMeringue(id)) return ({3: t("Taster · 3 pieces", "맛보기 · 3개"), 6: t("Half dozen · 6 pieces", "하프더즌 · 6개"), 12: t("Dozen · 12 pieces", "더즌 · 12개"), 24: t("Double dozen · 24 pieces", "더블더즌 · 24개")} as Record<number, string>)[o.pieces];
     if (o.bundle) return t("5 + 1 packs", "5 + 1팩");
@@ -351,6 +365,8 @@ function Product({ card }: { card: RenewalCard }) {
         <div className="renewal-product-media">
           {card.id === "pave" ? (
             <AuPaveGallery key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
+          ) : card.id === "smore-bouquet" ? (
+            <BouquetPhoto id={offerId} language={language} />
           ) : renewalPhotos(card.id).length ? (
             <RenewalPhotoGallery id={card.id} title={ko ? card.ko : card.en} />
           ) : presentation ? (
@@ -364,7 +380,7 @@ function Product({ card }: { card: RenewalCard }) {
         <section className="renewal-options au-pave-purchase">
           <a
             href={
-              p.family === "cupcake" || p.family === "smore" || p.family === "lemon"
+              RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
                 ? "/celebrate"
                 : !p.family
                   ? "/chocolates"
@@ -410,7 +426,7 @@ function Product({ card }: { card: RenewalCard }) {
                       setChocolateIcingCount(0);
                     }}
                   >
-                    {card.id === "almond" ? <AlmondPackPhoto id={id} language={language} option /> : seasonal ? null : ["pave-six-plus-one", "eiffel-six-plus-one"].includes(id) ? (
+                    {card.id === "almond" ? <AlmondPackPhoto id={id} language={language} option /> : card.id === "smore-bouquet" ? <BouquetPhoto id={id} language={language} option /> : seasonal ? null : ["pave-six-plus-one", "eiffel-six-plus-one"].includes(id) ? (
                       <SixPackPhoto src={card.image} label={packLabel(id)} />
                     ) : (
                       <ProductPhoto option src={p.family === "lemon" || id === card.offers[0] || id === "smore-12" ? card.image : undefined} label={packLabel(id)} />

@@ -356,6 +356,7 @@
 .renewal-short-story > p { max-width: 680px; line-height: 1.7; }
 .renewal-short-story-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .renewal-short-story-grid figure { margin: 0; min-width: 0; }
+.renewal-detail .renewal-short-story-grid figure > img { height: auto; }
 .renewal-short-story-grid figcaption { margin-top: 12px; line-height: 1.5; }
 @media (max-width: 600px) {
   .renewal-short-story { margin: 28px 0; }

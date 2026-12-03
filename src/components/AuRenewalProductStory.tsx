@@ -74,6 +74,15 @@ export function AuRenewalProductStory({ card, language }: { card: RenewalCard; l
   if (presentation) return <AuDetailStory presentation={presentation} detail={detail} editorial={editorial} language={language} relatedContent={related}
     packagingPhoto={['gateau-loaf', 'brownie-whole'].includes(card.id) ? <ProductPhoto label={ko ? `${card.ko} 포장` : `${card.en} packaging`} /> : undefined} />
   return <div className="au-pave-story">
+    {card.id === 'smore-bouquet' && <section className="renewal-short-story">
+      <h2>{ko ? '리본으로 묶은 스모어 부케' : 'A bouquet tied with satin ribbon'}</h2>
+      <p>{ko
+        ? '커버춰 초콜릿을 입힌 마시멜로 스틱을 꽃다발처럼 포장하고 새틴 리본을 묶어 드립니다. 1개입, 3개입, 5개입, 10개입 중에서 고르세요.'
+        : 'We dip marshmallow sticks in couverture chocolate, wrap them as a gift bouquet and tie them with satin ribbon. Choose 1, 3, 5 or 10 sticks per bouquet.'}</p>
+      <p>{ko
+        ? '연중 주문 가능하며 단체 주문도 환영합니다. 포장지와 리본 디자인은 시즌에 따라 변경될 수 있습니다.'
+        : 'Available year-round. Bulk orders are welcome. Wrapping paper and ribbon styles may vary by season.'}</p>
+    </section>}
     <RenewalPhotoStory id={card.id} language={language} />
     <section className="au-pave-practical" data-detail-section="practical">
       <DetailHeading eyebrow={ko ? '상품 안내' : 'DETAILS & CARE'} title={ko ? '상품 상세 및 알레르기 안내' : 'Product Details & Allergens'} />

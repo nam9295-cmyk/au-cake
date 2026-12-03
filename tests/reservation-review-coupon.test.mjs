@@ -1238,3 +1238,32 @@ for (const manual of [false, true]) {
     assert.equal(db.calls.filter(([name]) => name === 'updateDocument').length, 1)
   })
 }
+
+for (const [label, couponDocument, code] of [
+  ['5% review', coupon(), rawCode],
+  ['10% review', coupon({ rewardPercent: 10 }), rawCode],
+  ['manual', manualCoupon(), manualCode],
+]) {
+  test(`bouquets redeem ${label} coupons while both ordinary stick packs stay excluded`, async () => {
+    const db = createDatabaseDouble({ couponDocument })
+    const options = { now: new Date('2026-12-03T00:00:00Z'), runtimeConfig, renewalPolicy: { enabled: true } }
+    const sticks = [6, 12].map(n => ({ lineId: `stick-${n}`, offerId: `smore-${n}`, quantity: 1 }))
+    const request = {
+      requestId, contractVersion: 'au-renewal.2026-11.v3', privacyConsent: true,
+      customerName: cakeInput.customerName, customerPhone: cakeInput.customerPhone, customerEmail: cakeInput.customerEmail,
+      pickupDate: '2026-12-09', pickupTime: '10:00', promoCode: code, orderLines: sticks,
+    }
+    await assert.rejects(createCake(db, request, options), assertApiCode('PROMO_CODE_INVALID'))
+    assert.equal(db.coupon.status, 'active')
+
+    const bouquets = [1, 3, 5, 10].map(n => ({ lineId: `bouquet-${n}`, offerId: `smore-bouquet-${n}`, quantity: 6 }))
+    const mixed = { ...request, orderLines: [...sticks, ...bouquets] }
+    const receipt = await createCake(db, mixed, options)
+    assert.equal(receipt.discountBasisCents, (550 + 1500 + 2200 + 4000) * 6)
+    assert.equal(receipt.discountCents, receipt.discountBasisCents * couponDocument.rewardPercent / 100)
+    for (const line of receipt.orderLines) {
+      assert.equal(line.discountPercent, line.productId.startsWith('smore-bouquet-') ? couponDocument.rewardPercent : 0)
+    }
+    assert.deepEqual(await createCake(db, mixed, options), receipt)
+  })
+}

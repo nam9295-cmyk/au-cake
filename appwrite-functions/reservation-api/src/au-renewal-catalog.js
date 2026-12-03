@@ -123,6 +123,14 @@ export const RENEWAL_CARDS = Object.freeze({
       ["smore-6", "smore-12"],
       "/products/details/smore/packaging-480.webp",
     ),
+    card(
+      "smore-bouquet",
+      "S’more Bouquet",
+      "스모어 부케",
+      "/cakes/smore-bouquet",
+      ["smore-bouquet-1", "smore-bouquet-3", "smore-bouquet-5", "smore-bouquet-10"],
+      "/products/smore-bouquet/studio-3-960.webp",
+    ),
   ],
 });
 // Retained after expiry so stored carts and order descriptions remain readable.

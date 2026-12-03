@@ -15,12 +15,13 @@ const seasons = {
 };
 const pickupDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'Australia/Sydney' });
 // Measured from the existing public assets; tests verify against decoded files.
-const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320]};
+const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'smore-bouquet':[960,960]};
 export function seoRobots(config) {
   if (config.noindex) return 'noindex, nofollow';
   return config.robots || 'index, follow';
 }
 const summaries = {
+  'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Melrose Park, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Melrose Park, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
   pave: 'Dark chocolate Pavé whole cake in mini 4-inch, 6-inch, 8-inch and 10-inch sizes, with optional fresh strawberries. Made to order in Sydney.',
@@ -72,7 +73,7 @@ function structuredOffers(choice, siteUrl, season, now) {
 }
 
 function selections(card) {
-  if (card.id === 'almond') return card.offers.map(id => {
+  if (card.id === 'almond' || card.id === 'smore-bouquet') return card.offers.map(id => {
     const offer = RENEWAL_OFFERS[id];
     const pouch = id === 'almond-chocoball-80g' || id === 'almond-chocoball-6pack';
     const name = pouch ? offer.name.replace(' · ', ' · Pouch · ') : offer.name;
@@ -129,7 +130,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
     '/chocolates':'Explore six-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
-    '/celebrate':'Small Bites: Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes and S’more Sticks for sharing in Sydney. Explore pack sizes and current reservation availability.',
+    '/celebrate':'Explore Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };

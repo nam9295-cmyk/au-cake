@@ -29,6 +29,7 @@ export interface RenewalOffer {
   provisionalSizes?: string[];
   addon?: boolean;
   bundle?: boolean;
+  bulkOrder?: boolean;
   almondTriangle?: boolean;
 }
 export interface RenewalLine {

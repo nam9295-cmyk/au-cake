@@ -64,3 +64,35 @@ test('v3 strawberry cakes keep exact options and totals in lookup, calendar, con
   }
  }
 })
+
+test('bulk bouquet packs retain their price, stick count and family promo in receipts and fulfilment', async () => {
+  const { parseStoredOrderLines } = await import('../appwrite-functions/reservation-api/src/stored-order-reader.js')
+  const { renewalProductName, priceRenewalOrder } = await import('../appwrite-functions/reservation-api/src/au-renewal.js')
+  for (const [pieces, cents] of [[1, 550], [3, 1500], [5, 2200], [10, 4000]]) {
+    const offerId = `smore-bouquet-${pieces}`
+    const orderLines = [{ lineId: 'bouquet', offerId, quantity: 7 }]
+    const row = buildRenewalOrderData({
+      contractVersion: 'au-renewal.2026-11.v3', customerName: 'Test Buyer', customerPhone: '0412345678',
+      customerEmail: 'buyer@example.com', pickupDate: '2026-12-09', pickupTime: '10:00', privacyConsent: true,
+      orderLines, promoCode: '1SFAMILY', familyPromoVersion: 1,
+    }, { now: new Date('2026-12-03T00:00:00Z'), reservationNumber: 'VG-TEST' })
+    row.$id = 'bouquet-test'
+    const stored = parseStoredOrderLines(row)
+    const [pack] = stored.lines
+    const name = `S’more Bouquet · ${pieces} ${pieces === 1 ? 'stick' : 'sticks'}`
+    assert.equal(pack.productName, name)
+    assert.equal(renewalProductName(pack, 'ko'), `스모어 부케 · ${pieces}개입`)
+    assert.equal(pack.unitPriceCents, cents)
+    assert.equal(pack.physicalQuantity, 7 * pieces)
+    assert.equal(stored.discountBasisCents, 7 * cents)
+    assert.equal(stored.totalPriceCents, 7 * cents - Math.round(7 * cents / 10))
+    for (const text of [buildNotificationText(row), buildBookingConfirmationPayload({ reservation: row, sourceType: 'cake', from: 'test@example.com' }).text,
+      buildCakeReminderPayload({ reservation: row, from: 'test@example.com' }).text, sanitizeCakeCalendarEvent(row).label]) {
+      assert.ok(text.includes(name))
+      assert.match(text, /×7/)
+    }
+    for (const contractVersion of ['au-renewal.2026-10.v1', 'au-renewal.2026-10.v2']) {
+      assert.throws(() => priceRenewalOrder(orderLines, { contractVersion, storedOnly: true }), /INVALID_PRODUCT/)
+    }
+  }
+})

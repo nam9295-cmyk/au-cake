@@ -135,6 +135,10 @@ export const RENEWAL_OFFERS = Object.freeze({
   ),
   "smore-6": offer("S’more Sticks · 6", 2500, 6, { family: "smore" }),
   "smore-12": offer("S’more Sticks · 12", 4500, 12, { family: "smore" }),
+  "smore-bouquet-1": offer("S’more Bouquet · 1 stick", 550, 1, { family: "smore-bouquet", bulkOrder: true }),
+  "smore-bouquet-3": offer("S’more Bouquet · 3 sticks", 1500, 3, { family: "smore-bouquet", bulkOrder: true }),
+  "smore-bouquet-5": offer("S’more Bouquet · 5 sticks", 2200, 5, { family: "smore-bouquet", bulkOrder: true }),
+  "smore-bouquet-10": offer("S’more Bouquet · 10 sticks", 4000, 10, { family: "smore-bouquet", bulkOrder: true }),
   "addon-pave": offer("Pavé Chocolate · 100g", 1200, 1, { addon: true }),
   "addon-cream": offer("Separate Vanilla Cream · 100g box", 700, 1, {
     addon: true,
@@ -151,7 +155,7 @@ const HISTORICAL_WHOLE_SIZES = Object.freeze({
 });
 function offerForPolicy(offerId, contractVersion) {
   const current = RENEWAL_OFFERS[offerId];
-  if (contractVersion !== RENEWAL_CONTRACT && current?.almondTriangle) return undefined;
+  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || current?.family === "smore-bouquet")) return undefined;
   if (contractVersion === RENEWAL_CONTRACT || !HISTORICAL_WHOLE_SIZES[offerId]) return current;
   return {
     ...current,
@@ -221,6 +225,8 @@ export function mochiFlavourName(id, language = "en") {
   return MOCHI_PUBLIC_NAMES[id]?.[language === "ko" ? 1 : 0] || id;
 }
 export function renewalProductName(line, language = "en") {
+  const product = RENEWAL_OFFERS[line.productId];
+  if (product?.family === "smore-bouquet" && language === "ko") return `스모어 부케 · ${product.pieces}개입`;
   if (line.productId === "almond-chocoball-6pack") return language === "ko" ? "아몬드 초콜릿 · 80g 파우치 5+1" : "Almond Chocolate · 6 Pouches × 80g (5+1)";
   return line.productId === "mochi" ? (language === "ko" ? "파베 모찌" : "Chocolate Mochi") : line.productName;
 }
@@ -290,7 +296,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       (quantities.get(input.offerId) || 0) + input.quantity,
     );
     quantities.set(input.offerId, aggregate);
-    if (!p.newProduct && !p.addon && p.family !== "smore" && aggregate > 5)
+    if (!p.newProduct && !p.addon && p.family !== "smore" && !p.bulkOrder && aggregate > 5)
       fail("INVALID_QUANTITY");
     const line = {
       lineId: input.lineId,

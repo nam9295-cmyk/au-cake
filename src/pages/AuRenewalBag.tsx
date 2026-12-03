@@ -17,6 +17,7 @@ import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, halloweenMeringueAvailable, isH
 import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
+import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
@@ -36,8 +37,9 @@ function displaySummary(
   const parent = lines.find(
     (l) => l.selection.lineId === line.selection.parentLineId,
   );
+  const pack = almondPacks[line.productId] || smoreBouquetPacks[line.productId];
   return [
-    card?.id === "almond" ? `${ko ? card.ko : card.en} · ${almondPacks[line.productId][ko ? "ko" : "en"]}` :
+    card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
       ko ? card?.ko || renewalProductName(line, "ko") : renewalProductName(line),
     renewalSizeName(line.selection.size, ko ? "ko" : "en"),
     line.selection.chocolateType ? (line.selection.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
@@ -332,6 +334,7 @@ function Bag({ settings }: { settings: StoreSettings }) {
                   />
                 )}
                 {["pave-cake", "brownie-whole", "brownie-loaf", "pound-cake"].includes(line.offerId) && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit cake selection", "케이크 구성 수정")}</a>}
+                {smoreBouquetPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit bouquet", "부케 구성 수정")}</a>}
                 {almondPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit almond pack", "아몬드 구성 수정")}</a>}
                 {line.offerId === "mochi" &&
                   (editingMochi === line.lineId ? (

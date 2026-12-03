@@ -65,7 +65,7 @@ async function generate() {
 test('SEO generator writes renewal categories, details and current sitemap',async()=>{
  const {dist}=await generate()
  const sitemap=await readFile(join(dist,'sitemap.xml'),'utf8')
- for(const path of ['cakes','chocolates','celebrate','custom-cakes','business','cakes/lemon-cake','cakes/brownie-cupcakes','chocolates/chocolate-mochi']) {
+ for(const path of ['cakes','chocolates','celebrate','custom-cakes','business','cakes/lemon-cake','cakes/brownie-cupcakes','cakes/smore-bouquet','chocolates/chocolate-mochi']) {
   const html=await readFile(join(dist,path+'.html'),'utf8');assert.equal((html.match(/<h1/g)||[]).length,1);assert.ok(sitemap.includes(site+'/'+path))
  }
  assert.doesNotMatch(sitemap, /cakes\/levain-cookies|cakes\/fresh-strawberry-vanilla-cream-cake/)

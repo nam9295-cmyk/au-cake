@@ -14,6 +14,18 @@ export function RenewalPhotoGallery({ id, title }: { id: string; title: string }
 }
 export function RenewalPhotoStory({ id, language }: { id: string; language: Language }) {
   const ko = language === 'ko'
+  if (id === 'smore-bouquet') return <section className="renewal-short-story" data-detail-section="product-introduction">
+    <h2>{ko ? '손에 든 부케의 크기' : 'The bouquets in hand'}</h2>
+    <div className="renewal-short-story-grid">{[1, 3].map(sticks => {
+      const photo = `/products/smore-bouquet/real-${sticks}`
+      const label = ko ? `${sticks}개입 부케` : `${sticks}-stick bouquet`
+      return <figure key={sticks}>
+        <img src={photo + '-480.webp'} srcSet={`${photo}-480.webp 480w, ${photo}-960.webp 960w`}
+          width="480" height="639" sizes="(max-width: 1440px) 50vw, 640px" loading="lazy" alt={ko ? `손에 든 ${label}` : `A hand holding the ${label}`} />
+        <figcaption>{label}</figcaption>
+      </figure>
+    })}</div>
+  </section>
   const photos = renewalPhotos(id)
   if (!photos.length || !['brownie-loaf', 'brownie-cupcakes'].includes(id)) return null
   const loaf = id === 'brownie-loaf'
