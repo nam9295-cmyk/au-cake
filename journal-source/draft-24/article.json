@@ -1,0 +1,41 @@
+{
+  "id": "draft-24",
+  "slug": "gateau-pave-or-brownie-basque-rich-chocolate-guide",
+  "title": "Gâteau au chocolat, pavé or brownie? How to choose your kind of rich chocolate",
+  "seoTitle": "Gâteau, Pavé or Brownie Basque? Sydney Chocolate Cake Guide | verygood chocolate",
+  "excerpt": "A side-by-side texture, richness and serving guide to Very Good Chocolate’s three signature Sydney cakes—Signature Gâteau Loaf, Pavé Chocolate Cake and Brownie Basque Cheesecake.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/3409ebac9977d6f53151902e49fbeb090296fdd2cdacb8213b02e8135674be50.webp",
+    "alt": "Three distinct chocolate cake slices plated side by side on a sunlit Sydney table: rectangular Signature Gâteau Loaf, layered dark Pavé Chocolate Cake and two-tone Brownie Basque Cheesecake"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 188,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 95,
+          "maxWidth": 600
+        },
+        {
+          "frame": 281,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-04T18:32:11+11:00",
+  "updatedAt": "2026-12-04T18:32:11+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-04T18:32:11+11:00"
+  }
+}
