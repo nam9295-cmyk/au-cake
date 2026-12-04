@@ -1,0 +1,15 @@
+.journal-index { color: #352f31; }
+.journal-index .journal-card { content-visibility: auto; contain-intrinsic-size: auto 380px; }
+.journal-featured { margin-bottom: 40px; padding-bottom: 32px; border-bottom: 1px solid #e8e4e5; }
+.journal-featured h2 { font-size: clamp(26px, 3vw, 38px); }
+@media (min-width: 900px) {
+  .journal-featured > a { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+}
+@media (min-width: 960px) {
+  .journal-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.journal-pagination, .journal-load { margin-top: 40px; text-align: center; }
+.journal-pagination a { display: inline-block; padding: 12px; min-height: 44px; }
+.journal-pagination [aria-current] { font-weight: bold; color: #352f31; }
+.journal-load button { min-height: 44px; padding: 10px 20px; color: #fff; background: #1f5a46; border: 1px solid #1f5a46; font: inherit; cursor: pointer; }
+.journal-load button:focus-visible { outline: 2px solid #1f5a46; outline-offset: 3px; }

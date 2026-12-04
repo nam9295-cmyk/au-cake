@@ -140,3 +140,42 @@ test('output write obstruction preserves the previous article and assets for rec
   await buildJournal({ outputDirectory, sourceDirectory, market: 'AU' })
   assert.doesNotMatch(await readFile(join(outputDirectory, 'journal.html'), 'utf8'), /Sample story/)
 })
+
+test('static index partitions stories, preserves global positions and emits enhancement only for a multi-page directory', async t => {
+  const f = await fixture(t, { status: 'published', publishedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', publication: approval })
+  const outputDirectory = join(f.root, 'output'), sourceDirectory = join(f.root, 'source')
+  await mkdir(sourceDirectory)
+  const build = () => buildJournal({ outputDirectory, sourceDirectory, market: 'AU', siteUrl: 'https://example.com' })
+  const read = path => readFile(join(outputDirectory, path), 'utf8')
+  for (let count = 0; count <= 14; count++) {
+    if (count) {
+      const slug = 'story-' + count
+      const directory = join(sourceDirectory, slug)
+      await cp(f.inputDirectory, directory, { recursive: true })
+      await writeFile(join(directory, 'article.json'), JSON.stringify({ ...f.entry, id: slug, slug }))
+    }
+    if ([0, 7].includes(count)) {
+      await build()
+      assert.doesNotMatch(await read('journal.html'), /class="journal-pagination"|index-[a-f0-9]+\.js/)
+      assert.equal((await readdir(join(outputDirectory, 'journal-assets'))).some(f => /^index-.*\.js$/.test(f)), false)
+      await assert.rejects(read('journal/page/2.html'), { code: 'ENOENT' })
+    }
+  }
+  const { entries } = await build()
+  for (const [page, offset, count] of [[1, 0, 7], [2, 7, 6], [3, 13, 1]]) {
+    const path = page === 1 ? '/journal' : '/journal/page/' + page
+    const html = await read(path + '.html')
+    assert.equal(html, await read(path + '/index.html'))
+    assert.ok(html.includes(`rel="canonical" href="https://example.com${path}"`))
+    assert.equal(html.includes('rel="prev"'), page > 1)
+    assert.equal(html.includes('rel="next"'), page < 3)
+    assert.equal(html.includes('fetchpriority="high"'), page === 1)
+    assert.equal(/<script defer src="\/journal-assets\/index-/.test(html), page === 1)
+    const cards = [...html.matchAll(/<article class="journal-card[^"]*"><a href="\/journal\/([^"]+)"/g)]
+    assert.deepEqual(cards.map(c => c[1]), entries.slice(offset, offset + count).map(e => e.slug))
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)/)[1])
+    assert.deepEqual(schema.mainEntity.itemListElement.map(item => item.position), Array.from({ length: page === 1 ? 14 : count }, (_, i) => offset + i + 1))
+  }
+  assert.doesNotMatch(await read('sitemap.xml'), /\/journal\/page\//)
+  assert.doesNotMatch(await read('journal/story-1.html'), /journal-assets\/index-/)
+})

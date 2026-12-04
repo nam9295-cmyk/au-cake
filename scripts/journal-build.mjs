@@ -95,20 +95,34 @@ async function commitOutput(stage, outputDirectory) {
 function cover(entry, first = false) {
   if (!entry.cover) return ''
   const c = entry.cover
-  return `<img src="${escape(c.src)}" srcset="${c.variants.map(v => `${escape(v.src)} ${v.width}w`).join(', ')}" sizes="(max-width: 600px) 100vw, 560px" width="${c.width}" height="${c.height}" alt="${escape(c.alt)}" ${first ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async">`
+  return `<img src="${escape(c.src)}" srcset="${c.variants.map(v => `${escape(v.src)} ${v.width}w`).join(', ')}" sizes="${first ? '(max-width: 899px) 100vw, 580px' : '(max-width: 600px) 100vw, (max-width: 959px) 50vw, 380px'}" width="${c.width}" height="${c.height}" alt="${escape(c.alt)}" ${first ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"'} decoding="async">`
 }
 function publicationDate(entry, article = false) {
   if (!entry.publishedAt) return ''
   const date = new Date(entry.publishedAt).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' })
   return `<p class="journal-publication${article ? ' journal-article-publication' : ''}">${entry.locale === 'ko' ? '발행일' : 'Published'} <time datetime="${escape(entry.publishedAt)}">${escape(date)}</time></p>`
 }
+const pageSize = 6
+const firstPageSize = 1 + pageSize
+const indexPath = number => number === 1 ? '/journal' : `/journal/page/${number}`
+function storyCard(entry, featured = false) {
+  const copy = `<h2>${escape(entry.title)}</h2>${publicationDate(entry)}<p>${escape(entry.excerpt)}</p>`
+  return `<article class="journal-card${featured ? ' journal-featured' : ''}"><a href="/journal/${entry.slug}">${cover(entry, featured)}${featured ? '<div>' + copy + '</div>' : copy}</a></article>`
+}
+function pagination(number, pages) {
+  if (pages === 1) return ''
+  const links = Array.from({ length: pages }, (_, i) => `<a href="${indexPath(i + 1)}"${i + 1 === number ? ' aria-current="page"' : ''}>${i + 1}</a>`)
+  if (number > 1) links.unshift(`<a rel="prev" href="${indexPath(number - 1)}">← Newer stories</a>`)
+  if (number < pages) links.push(`<a rel="next" href="${indexPath(number + 1)}">Older stories →</a>`)
+  return `<nav class="journal-pagination" aria-label="Journal pages">${links.join(' ')}</nav>`
+}
 function analyticsConsent(locale) {
   const ko = locale === 'ko'
   return `<aside hidden class="journal-analytics-consent" data-journal-analytics-consent aria-label="${ko ? '분석 쿠키 설정' : 'Analytics preferences'}"><div><strong>${ko ? '사이트 이용 분석' : 'Help us improve the website'}</strong><p>${ko ? '동의하면 Google Analytics로 페이지 방문과 예약 완료 여부만 측정합니다. 이름, 전화번호, 이메일은 전송하지 않습니다.' : 'With your permission, Google Analytics measures page visits and booking completions. We do not send names, phone numbers, or email addresses.'}</p></div><div class="journal-analytics-actions"><button type="button" data-analytics-choice="denied">${ko ? '필수 기능만' : 'Essential only'}</button><button type="button" data-analytics-choice="granted">${ko ? '분석 허용' : 'Allow analytics'}</button></div></aside>`
 }
-function documentHtml({ entry, listedEntries = [], title, description, body, shell, shellCss, articleCss, analyticsPath, siteUrl, preview, isArticle }) {
+function documentHtml({ entry, listedEntries = [], number = 1, pages = 1, offset = 0, indexScript, title, description, body, shell, shellCss, articleCss, analyticsPath, siteUrl, preview, isArticle }) {
   const journalUrl = siteUrl + home.links.journal.href
-  const path = isArticle ? `/journal/${entry.slug}` : home.links.journal.href
+  const path = isArticle ? `/journal/${entry.slug}` : indexPath(number)
   const canonical = `${siteUrl}${path}`
   const socialCover = isArticle ? entry.cover : listedEntries.find(article => article.cover)?.cover
   const image = socialCover ? siteUrl + socialCover.src : null
@@ -125,14 +139,14 @@ function documentHtml({ entry, listedEntries = [], title, description, body, she
       isPartOf: { '@id': journalUrl },
       ...(entry.publishedAt ? { datePublished: entry.publishedAt, dateModified: entry.updatedAt } : {}),
     } : {
-      '@type': 'CollectionPage', '@id': journalUrl, name: 'Journal', isPartOf: { '@id': siteUrl + '/#website' },
+      '@type': 'CollectionPage', '@id': canonical, name: 'Journal', isPartOf: { '@id': siteUrl + '/#website' },
     }),
   }
   if (listedEntries.length) {
     schema.mainEntity = {
       '@type': 'ItemList',
       itemListElement: listedEntries.map((article, index) => ({
-        '@type': 'ListItem', position: index + 1, name: article.title, url: journalUrl + '/' + article.slug,
+        '@type': 'ListItem', position: offset + index + 1, name: article.title, url: journalUrl + '/' + article.slug,
       })),
     }
   }
@@ -142,7 +156,9 @@ function documentHtml({ entry, listedEntries = [], title, description, body, she
 <link rel="icon" type="image/png" href="/favicon.png">
 <title>${escape(title)}</title><meta name="description" content="${escape(description)}">
 <meta name="robots" content="${preview ? 'noindex, nofollow' : 'index, follow'}">
-<link rel="canonical" href="${escape(canonical)}">
+<link rel="canonical" href="${escape(canonical)}">${number > 1 ? `
+<link rel="prev" href="${escape(siteUrl + indexPath(number - 1))}">` : ''}${number < pages ? `
+<link rel="next" href="${escape(siteUrl + indexPath(number + 1))}">` : ''}
 <meta property="og:site_name" content="${escape(content.site.brand)}"><meta property="og:type" content="${isArticle ? 'article' : 'website'}">
 <meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(canonical)}">
 <meta property="og:locale" content="${entry?.locale === 'ko' ? 'ko_KR' : 'en_AU'}">
@@ -151,7 +167,7 @@ ${image ? `<meta property="og:image" content="${escape(image)}"><meta property="
 <link rel="alternate" type="application/rss+xml" title="verygood Journal" href="${escape(siteUrl)}/journal/feed.xml">
 <link rel="stylesheet" href="${shellCss}">${articleCss ? `<link rel="stylesheet" href="${articleCss}">` : ''}
 <script type="application/ld+json">${JSON.stringify(schema).replaceAll('<','\\u003c')}</script>
-${analyticsPath ? `<script defer src="${analyticsPath}"></script>` : ''}
+${indexScript ? `<script defer src="${indexScript}"></script>\n` : ''}${analyticsPath ? `<script defer src="${analyticsPath}"></script>` : ''}
 </head><body class="journal-site"><div class="app-shell au-redesign-shell">
 ${shell.header}
 ${preview ? `<aside class="journal-preview-notice" aria-label="Preview status"><strong>${entry?.source.tool === 'content-review' ? 'Content review' : 'Publication preview'}</strong><p>Local preview. ${entry?.source.tool === 'content-review' ? 'Design, photographs and publication require review. Pencil export compatibility has not been verified.' : 'Source design and web publication are checked separately.'}</p></aside>` : ''}
@@ -197,9 +213,40 @@ export async function buildJournal({ outputDirectory, sourceDirectory = join(pro
   try {
     await put(cssPath, css)
     if (analyticsPath) await put(analyticsPath, analytics)
-    const indexBody = `<main id="journal-main" class="journal-index"><h1>Journal</h1>${entries.length ? `<div class="journal-list">${entries.map((entry, index) => `<article class="journal-card"><a href="/journal/${entry.slug}">${cover(entry, index === 0)}<h2>${escape(entry.title)}</h2>${publicationDate(entry)}<p>${escape(entry.excerpt)}</p></a></article>`).join('')}</div>` : '<p class="journal-empty">Stories from verygood are on their way.</p><a href="/cakes">Explore our cakes</a>'}</main>`
     const publicEntries = preview ? [] : entries
-    await page('/journal', documentHtml({ listedEntries: publicEntries, title: 'Chocolate & Cake Journal | verygood chocolate', description: home.links.journal.description, body: indexBody, shell: renderChrome('en-AU'), shellCss: cssPath, analyticsPath, siteUrl, preview, isArticle: false }))
+    const pages = 1 + Math.max(0, Math.ceil((entries.length - firstPageSize) / pageSize))
+    let indexScript
+    if (!preview && pages > 1) {
+      const bundle = await rolldown({ input: join(project, 'src/journal/index.ts'), platform: 'browser' })
+      try {
+        const { output } = await bundle.generate({ format: 'iife', minify: true })
+        const code = output[0].code
+        indexScript = `/journal-assets/index-${createHash('sha256').update(code).digest('hex').slice(0,12)}.js`
+        await put(indexScript, code)
+      } finally { await bundle.close() }
+    }
+    let indexCss
+    if (entries.length) {
+      const styles = await readFile(join(project, 'src/journal/index.css'), 'utf8')
+      indexCss = `/journal-assets/index-${createHash('sha256').update(styles).digest('hex').slice(0,12)}.css`
+      await put(indexCss, styles)
+    }
+    for (let number = 1; number <= pages; number++) {
+      const first = number === 1
+      const offset = first ? 0 : firstPageSize + (number - 2) * pageSize
+      const stories = entries.slice(offset, offset + (first ? firstPageSize : pageSize))
+      const grid = first ? stories.slice(1) : stories
+      const cards = entries.length
+        ? `${first ? storyCard(stories[0], true) : ''}<div class="journal-list">${grid.map(entry => storyCard(entry)).join('')}</div>`
+        : '<p class="journal-empty">Stories from verygood are on their way.</p><a href="/cakes">Explore our cakes</a>'
+      const body = `<main id="journal-main" class="journal-index" data-total="${entries.length}" data-page-size="${pageSize}"><h1>Journal</h1>${cards}${pagination(number, pages)}</main>`
+      await page(indexPath(number), documentHtml({
+        number, pages, offset, listedEntries: preview ? [] : first ? publicEntries : stories,
+        title: first ? 'Chocolate & Cake Journal | verygood chocolate' : `Journal — Page ${number} | verygood chocolate`,
+        description: home.links.journal.description, body, shell: renderChrome('en-AU'), shellCss: cssPath,
+        articleCss: indexCss, indexScript: first ? indexScript : undefined, analyticsPath, siteUrl, preview, isArticle: false,
+      }))
+    }
     for (const pkg of packages) {
       const { entry } = pkg
       for (const file of pkg.files) await put(file.path, file.data)
