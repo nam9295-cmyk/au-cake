@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-04 — Journal 24, gâteau, pavé and brownie Basque cake guide
+
+- The owner approved the FigCraft article for publication. Cloudflare Pages deployed commit `8e104eed4f629e7d939b2237856e416ca185326c` to AU production. Deployment `9bb7dcd9-8cf6-498b-8741-ea04d7e28ecb` succeeded.
+- Verified the [live article](https://au.verygood-chocolate.com/journal/gateau-pave-or-brownie-basque-rich-chocolate-guide), canonical and Open Graph metadata, BlogPosting publication date, eight citation anchors, cake menu link, Journal index, catalog, RSS, sitemap, llms.txt and all nine WebP variants.
+- Import validation, 61 Journal tests, lint and the AU production build passed. Browser checks covered the four design widths from 320 to 1440 pixels with JavaScript disabled. Only the approved static article package entered the release.
+
 ## Completed 2026-12-03 — Journal 23, Sydney office morning teas and client gifts
 
 - The owner approved the local preview. Cloudflare Pages deployed commit `98f0dc20f28b92b47d02d470a0c78beab520ce36` to AU production. Deployment `24d0cf41-69d4-41e1-89a0-19306cfa3d41` succeeded.
