@@ -1,0 +1,41 @@
+{
+  "id": "draft-25",
+  "slug": "warm-weather-christmas-and-new-year-table-sydney-chocolate-guide",
+  "title": "Hosting a warm-weather Christmas or New Year table in Sydney with chocolate cakes & gifts",
+  "seoTitle": "Summer Christmas & New Year Chocolate Table in Sydney | verygood chocolate",
+  "excerpt": "How to pair chilled fresh-strawberry chocolate cakes, zesty lemon bakes, S’more Bouquets and ambient almond gift boxes for a calm, heat-smart Australian festive table.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/f06603cb937eb7c7d0795d00e3218171a98dc04e006170418cf33c7588abf02a.webp",
+    "alt": "A sunlit Sydney summer Christmas dessert table featuring a fresh-strawberry Pavé Chocolate Cake, a vanilla-cream and strawberry Brownie Basque Cheesecake and a red-ribbon S’more Bouquet on pale oak and linen"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 188,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 95,
+          "maxWidth": 600
+        },
+        {
+          "frame": 281,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-05T18:16:47+11:00",
+  "updatedAt": "2026-12-05T18:16:47+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-05T18:16:47+11:00"
+  }
+}
