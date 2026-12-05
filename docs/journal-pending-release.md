@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-05 — Journal 25, Sydney Christmas and New Year chocolate tables
+
+- The owner approved the FigCraft article for publication. Cloudflare Pages deployed commit `658c83719631c28e2412d396c76648080eedf1af` to AU production. Deployment `1f6bc98f-d15a-41c2-b774-133684c46121` succeeded.
+- Verified the [live article](https://au.verygood-chocolate.com/journal/warm-weather-christmas-and-new-year-table-sydney-chocolate-guide) returned HTTP 200, with the correct canonical, Open Graph metadata, BlogPosting publication date, eight citation anchors, both menu destinations and all nine WebP variants.
+- The Journal features article 25, its first-page ItemList contains all 25 articles, and page 4 lists six. The catalog, RSS, sitemap and llms.txt include the new article. Import validation, 62 Journal tests, lint, the AU build and responsive no-JavaScript checks passed.
+
 ## Completed 2026-12-04 — Journal 24, gâteau, pavé and brownie Basque cake guide
 
 - The owner approved the FigCraft article for publication. Cloudflare Pages deployed commit `8e104eed4f629e7d939b2237856e416ca185326c` to AU production. Deployment `9bb7dcd9-8cf6-498b-8741-ea04d7e28ecb` succeeded.
