@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-06 (Korea) — Journal 26, edible bouquets in Sydney
+
+- The owner approved the [S’more Bouquet gifting guide](https://au.verygood-chocolate.com/journal/edible-bouquets-sydney-smore-bouquet-gifting-guide). It carries the Sydney publication date of 7 December 2026. Cloudflare Pages deployed commit `548321dd3508cdcbc1947a1b88a580b02bce9f3d` in production deployment `d959ac42-ddd8-4208-a11a-db63ec9f83ee`.
+- Verified HTTP 200, canonical and Open Graph metadata, BlogPosting publication date, six citation anchors, both product and collection links, and all nine WebP variants. The Journal features article 26 and lists 26 stories in its ItemList. Page 5 contains the final story at position 26. Verified catalog, RSS, sitemap and llms.txt on the production domain.
+- Import validation, 62 Journal tests, lint and the AU build passed. Browser checks confirmed that the article and photographs render at 320–1440px with JavaScript disabled.
+
 ## Completed 2026-12-05 — Journal 25, Sydney Christmas and New Year chocolate tables
 
 - The owner approved the FigCraft article for publication. Cloudflare Pages deployed commit `658c83719631c28e2412d396c76648080eedf1af` to AU production. Deployment `1f6bc98f-d15a-41c2-b774-133684c46121` succeeded.
