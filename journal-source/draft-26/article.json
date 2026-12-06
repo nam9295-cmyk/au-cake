@@ -1,0 +1,41 @@
+{
+  "id": "draft-26",
+  "slug": "edible-bouquets-sydney-smore-bouquet-gifting-guide",
+  "title": "Edible bouquets in Sydney: why a S’more Bouquet works from teacher gifts to birthdays",
+  "seoTitle": "Edible Bouquets in Sydney: S’more Bouquet Gifting Guide | verygood chocolate",
+  "excerpt": "How to choose between 1, 3, 5 and 10 couverture-dipped s’more sticks—wrapped like a ribbon bouquet—for graduations, recitals, teacher thank-yous and year-round Sydney celebrations.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/44230e2f1179cfa24c4d2ea42f2181b294702d534f46f6602de67330c1ab70ef.webp",
+    "alt": "Three S’more Bouquets arranged side by side on sunlit cream linen showing the 1-stick, 3-stick and 5-stick gift sizes wrapped in botanical paper with red satin ribbons"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 194,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 98,
+          "maxWidth": 600
+        },
+        {
+          "frame": 290,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-07T00:59:11+11:00",
+  "updatedAt": "2026-12-07T00:59:11+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-07T00:59:11+11:00"
+  }
+}
