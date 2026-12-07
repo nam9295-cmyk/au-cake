@@ -1,0 +1,41 @@
+{
+  "id": "draft-27",
+  "slug": "gateau-cupcakes-and-brownie-basque-cupcakes-sydney-guide",
+  "title": "Gâteau cupcakes or Brownie Basque cupcakes? Choosing a box of 6 or 12 for birthdays, schools & picnics",
+  "seoTitle": "Gâteau Cupcakes and Brownie Basque Cupcakes in Sydney | verygood chocolate",
+  "excerpt": "A practical Sydney guide to Gâteau Cupcake finishes, optional clear individual packaging (free from AUD 100) and a first look at our two-layer Brownie Basque Cupcakes.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/c515006c89611d8f217e203a545d5cbec3d07420685dd1e6672c951ebdc17aca.webp",
+    "alt": "A sunlit kraft box of Gâteau Cupcakes showing Basic dark cocoa domes, piped Vanilla-Bean Fresh Cream rosettes and Chocolate Buttercream swirls crowned with glossy chocolate pearls"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 184,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 93,
+          "maxWidth": 600
+        },
+        {
+          "frame": 275,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-07T18:57:27+11:00",
+  "updatedAt": "2026-12-07T18:57:27+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-07T18:57:27+11:00"
+  }
+}
