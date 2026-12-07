@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-07 — Journal 27, Sydney cupcake box guide
+
+- Cloudflare Pages deployed the approved [Gâteau and Brownie Basque cupcake guide](https://au.verygood-chocolate.com/journal/gateau-cupcakes-and-brownie-basque-cupcakes-sydney-guide) from commit `3cb3f58f080c99e71047a996916a2d86111a946a`. Production deployment `0dc65f76-560b-40a5-8667-487a8ee11258` succeeded.
+- Verified HTTP 200 on the article, all nine WebPs and all three menu destinations. Checked canonical and Open Graph metadata, the BlogPosting publication date and six citation anchors. The Journal features article 27 and lists 27 articles in its ItemList. Page 5 contains the last two stories. The catalog, RSS, sitemap and llms.txt include the article.
+- Import validation, 62 Journal tests, lint and the AU build passed. Local browser checks with JavaScript disabled covered 320, 390, 720, 768 and 1440px, image decoding, navigation and horizontal overflow.
+
 ## Completed 2026-12-06 (Korea) — Journal 26, edible bouquets in Sydney
 
 - The owner approved the [S’more Bouquet gifting guide](https://au.verygood-chocolate.com/journal/edible-bouquets-sydney-smore-bouquet-gifting-guide). It carries the Sydney publication date of 7 December 2026. Cloudflare Pages deployed commit `548321dd3508cdcbc1947a1b88a580b02bce9f3d` in production deployment `d959ac42-ddd8-4208-a11a-db63ec9f83ee`.
