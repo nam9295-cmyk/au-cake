@@ -1,0 +1,41 @@
+{
+  "id": "draft-28",
+  "slug": "fresh-zest-lemon-cakes-sydney-summer-tea-picnic-guide",
+  "title": "Fresh-zest Lemon Cakes in Sydney: choosing a 6, 8, 12 or 16-piece box for summer teas & picnics",
+  "seoTitle": "Fresh-Zest Lemon Cakes in Sydney: Summer Tea and Picnic Guide | verygood chocolate",
+  "excerpt": "Why real lemon-zest icing, optional dark couverture dipping (+AUD 0.50/piece) and zero-cream portability make our oval Lemon Cakes a Sydney warm-weather staple.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/6ebdb3174dfec2af1d74ef555ccf080b3f0c166335d0ae1b4bf102549863a633.webp",
+    "alt": "An open kraft bakery box on a sunlit Sydney table holding golden oval Fresh Lemon Cakes in yellow pleated liners—half finished in white lemon-zest glaze and half dipped in glossy dark couverture chocolate beside tea and fresh lemons"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 194,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 98,
+          "maxWidth": 600
+        },
+        {
+          "frame": 290,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-09T19:12:26+11:00",
+  "updatedAt": "2026-12-09T19:12:26+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-09T19:12:26+11:00"
+  }
+}
