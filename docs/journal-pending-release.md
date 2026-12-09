@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-09 — Journal 28, fresh-zest lemon cakes for summer teas and picnics
+
+- Cloudflare Pages deployed the approved [Sydney lemon cake box guide](https://au.verygood-chocolate.com/journal/fresh-zest-lemon-cakes-sydney-summer-tea-picnic-guide) from commit `bac4aebea54d746f8922f9833befbbd680683bab`. Production deployment `77c70877-f49b-43f6-bc21-2f8f7bbeafe8` succeeded.
+- Verified HTTP 200 for the article, nine responsive WebPs, the lemon cake product page and the Small Bites collection. Checked canonical, Open Graph, BlogPosting publication date and six citation anchors. The Journal features article 28, its ItemList includes all 28 stories, and page 5 lists the last three. Confirmed the article in the catalog, RSS, sitemap and llms.txt.
+- Import validation, 62 Journal tests, lint and the AU build passed. Browser checks with JavaScript disabled verified image decoding, navigation and viewport fit at 320, 390, 720, 768 and 1440px.
+
 ## Completed 2026-12-07 — Journal 27, Sydney cupcake box guide
 
 - Cloudflare Pages deployed the approved [Gâteau and Brownie Basque cupcake guide](https://au.verygood-chocolate.com/journal/gateau-cupcakes-and-brownie-basque-cupcakes-sydney-guide) from commit `3cb3f58f080c99e71047a996916a2d86111a946a`. Production deployment `0dc65f76-560b-40a5-8667-487a8ee11258` succeeded.
