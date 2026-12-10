@@ -1,0 +1,41 @@
+{
+  "id": "draft-29",
+  "slug": "sydney-birthday-and-baby-shower-planning-timeline-guide",
+  "title": "Planning a stress-free Sydney birthday or baby shower: digital invitations, cake sizing, favours & pickup timing",
+  "seoTitle": "Sydney Birthday and Baby Shower Planning Timeline | verygood chocolate",
+  "excerpt": "A step-by-step countdown for Sydney hosts—combining free digital invitations, smart cake sizing, grab-and-go favours and Melrose Park pickup hours without last-minute rush.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/121647b39d94b7d83d7ff3cbf019c63f28dbab9cb6ca38e949742f19f5d6cd51.webp",
+    "alt": "A sunlit Sydney birthday and baby shower table featuring a fresh-strawberry and vanilla-cream Brownie Basque Cake on a ceramic stand alongside Gâteau Cupcakes, oval Fresh Lemon Cakes, petite 1-stick S’more Bouquet favours and eucalyptus"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 184,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 93,
+          "maxWidth": 600
+        },
+        {
+          "frame": 275,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-10T18:43:16+11:00",
+  "updatedAt": "2026-12-10T18:43:16+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-10T18:43:16+11:00"
+  }
+}
