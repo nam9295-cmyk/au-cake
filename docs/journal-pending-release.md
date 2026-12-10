@@ -1,5 +1,11 @@
 # Journal release state
 
+## Completed 2026-12-10 — Journal 29, Sydney birthday and baby shower planning
+
+- Cloudflare Pages deployed the approved [Sydney celebration planning guide](https://au.verygood-chocolate.com/journal/sydney-birthday-and-baby-shower-planning-timeline-guide) from commit `d086f0c45f182c16f6c3a447c9f28344e1f30e27`. Production deployment `97aca9c3-e4b6-4125-8da2-f1404dd52503` succeeded.
+- Verified HTTP 200 for the article, all nine WebPs, the digital invitation site and all three menu destinations. Verified six citation anchors, canonical and Open Graph metadata, and the BlogPosting publication date. The Journal features article 29 and its ItemList contains 29 stories. Page 5 lists the final four. The catalog, RSS, sitemap and llms.txt include the article.
+- Import validation, 62 Journal tests, lint and the AU build passed. With JavaScript disabled, browser checks verified image decoding, navigation and viewport fit at 320, 390, 720, 768 and 1440px.
+
 ## Completed 2026-12-09 — Journal 28, fresh-zest lemon cakes for summer teas and picnics
 
 - Cloudflare Pages deployed the approved [Sydney lemon cake box guide](https://au.verygood-chocolate.com/journal/fresh-zest-lemon-cakes-sydney-summer-tea-picnic-guide) from commit `bac4aebea54d746f8922f9833befbbd680683bab`. Production deployment `77c70877-f49b-43f6-bc21-2f8f7bbeafe8` succeeded.
