@@ -147,3 +147,10 @@ test('a restored date in the past opens the current month without changing the s
   calendar.update({ now: new Date('2026-11-01T01:00:00Z') })
   assert.equal(calendar.day('2026-11-04').props.disabled, false)
 })
+
+test('calendar opens all December holiday dates and restores the usual Thursday closure', () => {
+  const calendar = mountCalendar({ value: '', onChange() {}, lines: cake, policy: openPolicy, language: 'en', now: new Date('2026-12-11T00:00:00Z') })
+  for (let day = 13; day <= 23; day++) assert.equal(calendar.day(`2026-12-${day}`).props.disabled, false)
+  assert.equal(calendar.day('2026-12-24').props.disabled, true)
+  assert.equal(calendar.day('2026-12-25').props.disabled, false)
+})

@@ -1,4 +1,5 @@
-import { renewalPickupCopy } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
+import { getSydneyDateValue } from "../lib/class-campaign";
+import { renewalPickupCopy, RENEWAL_PICKUP_SCHEDULE } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import type { Language } from "../lib/i18n";
 export function AuPickupNotice({
   language,
@@ -8,8 +9,12 @@ export function AuPickupNotice({
   driver?: boolean;
 }) {
   const copy = renewalPickupCopy(language);
+  const today = getSydneyDateValue();
   return (
     <div className="au-pickup-notice">
+      {RENEWAL_PICKUP_SCHEDULE.specialWindows
+        .filter(({ endDate }) => today <= endDate)
+        .map(({ startDate, notice }) => <p key={startDate}>{notice[language]}</p>)}
       <p>{copy.hours}</p>
       {driver && <p>{copy.driver}</p>}
     </div>

@@ -228,3 +228,33 @@ test("evening weekday slots respect closures and Mochi's 24-hour lead time", () 
   assert.doesNotThrow(() => validateRenewalPickup(mochi, "2026-10-21", "20:00", exactly24HoursBefore, open));
   assert.throws(() => validateRenewalPickup(mochi, "2026-10-21", "20:00", new Date(exactly24HoursBefore.getTime() + 1), open), /PICKUP_TIME_TOO_SOON/);
 });
+
+test("December extended hours cover all eleven Sydney dates with inclusive quarter-hour slots", () => {
+  const before = new Date("2026-12-11T00:00:00Z");
+  const expected = Array.from({ length: 49 }, (_, index) =>
+    String(9 + Math.floor(index / 4)).padStart(2, "0") + ":" + ["00", "15", "30", "45"][index % 4]);
+  for (let day = 13; day <= 23; day++) {
+    const date = `2026-12-${day}`;
+    assert.deepEqual(renewalPickupSlots(cake, date, before), expected);
+    assert.doesNotThrow(() => validateRenewalPickup(cake, date, "21:00", before));
+    assert.throws(() => validateRenewalPickup(cake, date, "21:15", before), /PICKUP_TIME_UNAVAILABLE/);
+  }
+  for (const [day, last] of [[12, "13:00"], [24, undefined], [25, "20:00"], [26, "13:00"]]) {
+    assert.equal(renewalPickupSlots(cake, `2026-12-${day}`, before).at(-1), last);
+  }
+  for (const [date, time] of [["2026-12-24", "09:00"], ["2026-12-25", "20:15"]]) {
+    assert.throws(() => validateRenewalPickup(cake, date, time, before), /PICKUP_TIME_UNAVAILABLE/);
+  }
+});
+
+test("holiday hours respect operator closures and preparation time", () => {
+  const date = "2026-12-14";
+  const before = new Date("2026-12-11T00:00:00Z");
+  assert.deepEqual(renewalPickupSlots(cake, date, before, { closedDates: [date] }), []);
+  const policy = { closedIntervals: { [date]: [{ start: "20:30", end: "21:00" }] } };
+  assert.deepEqual(renewalPickupSlots(cake, date, before, policy).slice(-2), ["20:15", "21:00"]);
+  const cutoff = new Date("2026-12-13T09:00:00Z"); // 20:00 in Sydney
+  assert.deepEqual(renewalPickupSlots(cake, "2026-12-13", cutoff), []);
+  assert.equal(renewalPickupSlots(cake, date, cutoff)[0], "12:00");
+  assert.equal(renewalPickupSlots(mochi, date, cutoff, open)[0], "20:00");
+});

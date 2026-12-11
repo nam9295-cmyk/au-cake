@@ -4,6 +4,18 @@ export const RENEWAL_PICKUP_POLICY_VERSION = "au-renewal-pickup.2026-10-14.v2";
 export const RENEWAL_PICKUP_SCHEDULE = Object.freeze({
   timezone: "Australia/Sydney",
   intervalMinutes: 15,
+  specialWindows: Object.freeze([
+    Object.freeze({
+      startDate: "2026-12-13",
+      endDate: "2026-12-23",
+      open: "09:00",
+      close: "21:00",
+      notice: Object.freeze({
+        en: "Holiday extended pickup (13–23 Dec 2026): Daily 09:00–21:00 (Sydney time).",
+        ko: "연말 특별 픽업(12월 13~23일): 매일 09:00–21:00 (시드니 시간).",
+      }),
+    }),
+  ]),
   weekdays: Object.freeze({
     0: Object.freeze({ open: "09:00", close: "13:00" }),
     3: Object.freeze({ open: "09:00", close: "20:00" }),
@@ -23,7 +35,9 @@ export function renewalServiceSlots(
     closedDates.includes(date)
   )
     return [];
-  const hours = RENEWAL_PICKUP_SCHEDULE.weekdays[value.getUTCDay()];
+  const hours = RENEWAL_PICKUP_SCHEDULE.specialWindows.find(
+    ({ startDate, endDate }) => date >= startDate && date <= endDate,
+  ) ?? RENEWAL_PICKUP_SCHEDULE.weekdays[value.getUTCDay()];
   if (!hours) return [];
   const minutes = (time) =>
     Number(time.slice(0, 2)) * 60 + Number(time.slice(3));

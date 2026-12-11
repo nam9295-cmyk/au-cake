@@ -2,6 +2,13 @@ export const RENEWAL_PICKUP_POLICY_VERSION: "au-renewal-pickup.2026-10-14.v2";
 export const RENEWAL_PICKUP_SCHEDULE: Readonly<{
   timezone: "Australia/Sydney";
   intervalMinutes: 15;
+  specialWindows: readonly Readonly<{
+    startDate: string;
+    endDate: string;
+    open: string;
+    close: string;
+    notice: Readonly<Record<"en" | "ko", string>>;
+  }>[];
   weekdays: Readonly<Record<number, Readonly<{ open: string; close: string }>>>;
 }>;
 export interface RenewalServicePolicy {

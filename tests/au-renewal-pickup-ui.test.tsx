@@ -134,3 +134,22 @@ test("admin retains an approved 12:40 appointment alongside weekend slots throug
   assert.doesNotMatch(html, /<option value="13:15"/);
   assert.equal(JSON.stringify(doc), original);
 });
+
+test("holiday notice appears before and through the window and expires at Sydney midnight", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-11T00:00:00Z") });
+  const notices = {
+    en: "Holiday extended pickup (13–23 Dec 2026): Daily 09:00–21:00 (Sydney time).",
+    ko: "연말 특별 픽업(12월 13~23일): 매일 09:00–21:00 (시드니 시간).",
+  };
+  for (const [instant, visible] of [
+    ["2026-12-11T00:00:00Z", true],
+    ["2026-12-23T12:59:59Z", true],
+    ["2026-12-23T13:00:00Z", false],
+  ] as const) {
+    t.mock.timers.setTime(Date.parse(instant));
+    for (const language of ["en", "ko"] as const) {
+      const html = renderToStaticMarkup(<AuPickupNotice language={language} />);
+      assert.equal(html.includes(notices[language]), visible);
+    }
+  }
+});
