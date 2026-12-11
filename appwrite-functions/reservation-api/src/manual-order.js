@@ -4,7 +4,7 @@ import { ReservationApiError } from './reservation-error.js'
 
 export const MANUAL_ORDER_VERSION = 'manual-order.v1'
 export const MANUAL_ORDER_PRODUCT_ID = 'manual-order'
-const names = Object.freeze({ 'gateau-cupcake-basic': 'Gâteau Cupcakes · Basic', 'smore-stick': 'S’more Sticks' })
+const names = Object.freeze({ 'gateau-cupcake-basic': 'Gâteau Cupcakes · Basic', 'smore-stick': 'S’more Sticks', 'christmas-set': 'Christmas Set' })
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 const invalid = () => { throw new ReservationApiError('INVALID_STORED_ORDER', 500) }
 function exact(value, keys) {
@@ -97,14 +97,15 @@ export function readManualOrder(document) {
   } catch { return invalid() }
 }
 
-export function manualLineSummary(line) {
+export function manualLineSummary(line, language = 'en') {
   if (!exact(line, ['item', 'quantity']) || typeof line.item !== 'string' || !own(names, line.item)
     || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 1000) invalid()
-  return `${names[line.item]} ×${line.quantity}`
+  const label = language === 'ko' && line.item === 'christmas-set' ? '크리스마스세트' : names[line.item]
+  return `${label} ×${line.quantity}`
 }
-export function manualOrderSummary(order) {
+export function manualOrderSummary(order, language = 'en') {
   const payload = validateManualOrder(order)
-  return `${payload.lines.map(manualLineSummary).join(' + ')} · AUD ${(payload.totalPriceCents / 100).toFixed(2)}`
+  return `${payload.lines.map(line => manualLineSummary(line, language)).join(' + ')} · AUD ${(payload.totalPriceCents / 100).toFixed(2)}`
 }
 
 export function manualReservationProjection(document) {

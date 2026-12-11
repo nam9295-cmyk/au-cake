@@ -88,3 +88,12 @@ test('manual event skips all outbound machinery even with absent config/contact 
   for(const build of [buildBookingDeliveryPayload,buildBookingConfirmationPayload]) assert.throws(()=>build({reservation,role:'customer',sourceType:'cake'}),/MANUAL_ORDER_MESSAGES_DISABLED/)
  }
 })
+
+test('Christmas sets round-trip at the approved fixed total and appear in the private calendar', () => {
+  const order = { ...input(), lines: [{ item: 'christmas-set', quantity: 5 }], totalPriceCents: 10000 }
+  const document = { ...row(), ...manual.buildManualOrderData(order) }
+  assert.deepEqual(manual.readManualOrder(document), order)
+  assert.equal(manual.manualReservationProjection(document).orderLines[0].quantity, 5)
+  assert.equal(sanitizeCakeCalendarEvent(document).label, 'Christmas Set ×5 · AUD 100.00')
+  assert.equal(manual.manualOrderSummary(order, 'ko'), '크리스마스세트 ×5 · AUD 100.00')
+})

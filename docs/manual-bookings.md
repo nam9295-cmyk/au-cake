@@ -23,7 +23,7 @@ buildManualOrderData({
 })
 ```
 
-Exact keys only. Item vocabulary is deliberately limited to these two physical products (not catalog packs). One or two unique lines, 1–1000 physical pieces each; total 1–100,000,000 safe integer cents. AUD only, fixed **aggregate** total, no invented line prices. Audit IDs are 1–64 alphanumeric/underscore/hyphen characters starting alphanumeric; timestamp is canonical UTC ISO milliseconds. No contact fields or free-text labels inside the JSON. No coupon, packaging surcharge, review reward, customer-account ownership, or automatic outbound email/SMS.
+Exact keys only. Item vocabulary is deliberately limited to basic gâteau cupcakes, s’more sticks and Christmas sets (not catalog packs). One or two unique lines, 1–1000 physical pieces each; total 1–100,000,000 safe integer cents. AUD only, fixed **aggregate** total, no invented line prices. Audit IDs are 1–64 alphanumeric/underscore/hyphen characters starting alphanumeric; timestamp is canonical UTC ISO milliseconds. No contact fields or free-text labels inside the JSON. No coupon, packaging surcharge, review reward, customer-account ownership, or automatic outbound email/SMS.
 
 Returns existing storage columns: `orderLinesJson`, internal `productId: 'manual-order'`, inert legacy option defaults, aggregate physical `quantity`/`orderItemCount`, `orderLineCount`, cent amounts and zero discount/packaging fields. Legacy integer `totalPrice` is rounded; cents remain authoritative. The sentinel is never added to a public catalog. Browser projections have explicit `manualOrder` metadata and display-only manual lines with no prices.
 

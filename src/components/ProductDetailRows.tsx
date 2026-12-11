@@ -210,7 +210,7 @@ export function OrderDetailRows({ reservation, language = 'ko' }: {
   reservation: Reservation | PublicReservation
   language?: Language
 }) {
-  if ('manualOrder' in reservation && reservation.manualOrder) return <div><dt>Manual booking · fixed total</dt><dd>{manualOrderSummary(reservation.manualOrder)}</dd></div>
+  if ('manualOrder' in reservation && reservation.manualOrder) return <div><dt>Manual booking · fixed total</dt><dd>{manualOrderSummary(reservation.manualOrder, language)}</dd></div>
   const orderReservation = reservation as OrderAwareReservation
   const lines = orderReservation.orderLines?.length ? orderReservation.orderLines : [reservation]
   return lines.map((line, index) => {
