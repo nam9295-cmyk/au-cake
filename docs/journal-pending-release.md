@@ -1,5 +1,12 @@
 # Journal release state
 
+## Completed 2026-12-12 — Journal 30, Season 6 finale
+
+- Cloudflare Pages deployed the approved [Sydney guide to romantic chocolate gifts and cakes for two](https://au.verygood-chocolate.com/journal/romantic-chocolate-gifts-and-cakes-for-two-sydney-guide) from commit `e9edd846fa45da36744a02d871442f6ac9a8c26f`. Production deployment `6a821474-ea9c-41f7-902a-5c7f4a10a8ad` succeeded.
+- Verified HTTP 200 for the article and all nine WebPs. Each image decoded and matched the corresponding file on the deployment URL. Verified five citation targets, four Keep exploring links, seven reciprocal product links, canonical and Open Graph metadata, and the BlogPosting date.
+- The Journal features article 30. The first ItemList and Load more each include all 30 stories. Pages 1–5 show 7, 6, 6, 6 and 5 stories respectively. All 35 descriptions are distinct. The catalog, RSS and llms.txt include 30 stories, and the sitemap lists 58 URLs.
+- Import validation, 63 Journal tests including the relations suite, lint and the AU build passed. Local and live browser checks with JavaScript disabled confirmed photo decoding, navigation and no horizontal overflow at 320, 390, 720, 768 and 1440px.
+
 ## Completed 2026-12-10 — Journal 29, Sydney birthday and baby shower planning
 
 - Cloudflare Pages deployed the approved [Sydney celebration planning guide](https://au.verygood-chocolate.com/journal/sydney-birthday-and-baby-shower-planning-timeline-guide) from commit `d086f0c45f182c16f6c3a447c9f28344e1f30e27`. Production deployment `97aca9c3-e4b6-4125-8da2-f1404dd52503` succeeded.
