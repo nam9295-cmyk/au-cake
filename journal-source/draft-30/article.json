@@ -1,0 +1,41 @@
+{
+  "id": "draft-30",
+  "slug": "romantic-chocolate-gifts-and-cakes-for-two-sydney-guide",
+  "title": "Romantic chocolate gifts & cakes for two in Sydney: Mini 4-inch cakes, Pavé Heart Tins & S’more Bouquets",
+  "seoTitle": "Romantic Chocolate Gifts & Cakes for Two in Sydney | verygood chocolate",
+  "excerpt": "How to pair a petite Mini 4-inch dark chocolate cake, a 100g Pavé Chocolate Heart Tin and a ribbon-wrapped S’more Bouquet for Sydney anniversaries, date nights and Valentine’s Day—without wasted leftovers or melted chocolates.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/8f4c06105e5b557ce6e80564b26a8479479cc8c56e0bf1deac6836f042f4dd3f.webp",
+    "alt": "A strawberry-topped mini Pavé cake, an open heart tin of chocolate and a three-stick S’more Bouquet on a sunlit table set for two"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 182,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 92,
+          "maxWidth": 600
+        },
+        {
+          "frame": 272,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-12T20:57:12+11:00",
+  "updatedAt": "2026-12-12T20:57:12+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-12T20:57:12+11:00"
+  }
+}

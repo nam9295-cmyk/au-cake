@@ -4,19 +4,19 @@ import { readdirSync, readFileSync } from 'node:fs'
 const topics = [
   { path: '/custom-cakes', label: 'Custom Cakes', ids: ['draft-21', 'draft-29'] },
   { path: '/business/events', label: 'Business & Events', ids: ['draft-23', 'draft-29'] },
-  { path: '/cakes/pave-chocolate-cake', label: 'Pavé Chocolate Cake', ids: ['draft-19', 'draft-09', 'draft-15', 'draft-18'] },
+  { path: '/cakes/pave-chocolate-cake', label: 'Pavé Chocolate Cake', ids: ['draft-19', 'draft-09', 'draft-15', 'draft-18', 'draft-30'] },
   { path: '/cakes/signature-gateau-au-chocolat', label: 'Signature Gâteau Loaf', ids: ['draft-24'] },
-  { path: '/cakes/brownie-cheesecake', label: 'Brownie Basque Cheesecake', ids: ['draft-19', 'draft-18', 'draft-15', 'draft-09'] },
-  { path: '/chocolates/chocolate-mochi', label: 'Chocolate Mochi', ids: ['draft-06', 'draft-16'] },
-  { path: '/chocolates/almond-chocoball', label: 'Almond Chocolate', ids: ['draft-12', 'draft-01', 'draft-22'] },
-  { path: '/chocolates/pave-chocolate', label: 'Pavé Chocolate Heart Tin', ids: ['draft-20'] },
-  { path: '/chocolates/eiffel-tower-chocolate', label: 'Eiffel Tower Chocolate', ids: ['draft-20'] },
+  { path: '/cakes/brownie-cheesecake', label: 'Brownie Basque Cheesecake', ids: ['draft-19', 'draft-18', 'draft-15', 'draft-09', 'draft-30'] },
+  { path: '/chocolates/chocolate-mochi', label: 'Chocolate Mochi', ids: ['draft-06', 'draft-16', 'draft-30'] },
+  { path: '/chocolates/almond-chocoball', label: 'Almond Chocolate', ids: ['draft-12', 'draft-01', 'draft-22', 'draft-30'] },
+  { path: '/chocolates/pave-chocolate', label: 'Pavé Chocolate Heart Tin', ids: ['draft-20', 'draft-30'] },
+  { path: '/chocolates/eiffel-tower-chocolate', label: 'Eiffel Tower Chocolate', ids: ['draft-20', 'draft-30'] },
   { path: '/celebrate', label: 'Small Bites', ids: ['draft-11', 'draft-14', 'draft-17'] },
   { path: '/cakes/lemon-cake', label: 'Lemon Cake', ids: ['draft-25', 'draft-28'] },
   { path: '/cakes/chocolate-cupcakes', label: 'Gâteau Cupcakes', ids: ['draft-23', 'draft-27'] },
   { path: '/cakes/brownie-cupcakes', label: 'Brownie Basque Cupcakes', ids: ['draft-27'] },
   { path: '/cakes/smore-stick', label: 'S’more Sticks', ids: ['draft-17', 'draft-14', 'draft-21'] },
-  { path: '/cakes/smore-bouquet', label: 'S’more Bouquet', ids: ['draft-25', 'draft-26'] },
+  { path: '/cakes/smore-bouquet', label: 'S’more Bouquet', ids: ['draft-25', 'draft-26', 'draft-30'] },
 ]
 
 export function publishedJournalEntries(source = new URL('../journal-source/', import.meta.url)) {
