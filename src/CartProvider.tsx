@@ -1,4 +1,7 @@
 import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useMemo,useState,useSyncExternalStore,type PropsWithChildren} from 'react'
+import {RENEWAL_OFFERS} from '../appwrite-functions/reservation-api/src/au-renewal.js'
+import {isHalloweenMeringue} from '../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
+import {useHalloweenAvailability} from './lib/use-halloween-availability'
 import {marketConfig} from './lib/market'
 import {getCartTotalQuantity,type CartLine} from './lib/cart'
 import type {CakeDetailSelection} from './lib/cake-detail'
@@ -57,7 +60,14 @@ export function CartProvider({children}:PropsWithChildren){
  const acknowledgePaveReselection=useCallback(()=>commit({type:'acknowledge-pave'}),[commit])
  const acknowledgeMochiReselection=useCallback(()=>commit({type:'acknowledge-mochi'}),[commit])
  const importGuest=useCallback(()=>commit({type:'import-guest'}),[commit])
- const itemCount=getCartTotalQuantity(lines)+renewalLines.reduce((n,l)=>n+l.quantity,0)
+ const halloweenOpen=useHalloweenAvailability()
+ const itemCount=marketConfig.market==='AU'
+  ? renewalLines.reduce((count,line)=>{
+    const offer=RENEWAL_OFFERS[line.offerId]
+    if (!offer || offer.provisional || (!halloweenOpen && isHalloweenMeringue(line.offerId))) return count
+    return count + line.quantity
+   },0)
+  : getCartTotalQuantity(lines)
  const value=useMemo<CartContextValue>(()=>({owner:ready?owner:null,checkoutOwner,ready,isCurrent,canImportGuest:ready&&snapshot.canImportGuest,guestAlreadyImported:ready&&snapshot.guestAlreadyImported,guestItemCount:ready?snapshot.guestItemCount:0,guestSignature:ready?snapshot.guestSignature:'',importGuest,storageError:snapshot.storageError,changedInAnotherTab:snapshot.changedInAnotherTab,
   giftBoxAddedOnSale:ready&&snapshot.giftBoxAddedOnSale,almondReselectionLines:ready?snapshot.almondReselectionLines:[],paveReselectionLines:ready?snapshot.paveReselectionLines:[],acknowledgePaveReselection,mochiReselectionRequired:ready&&snapshot.mochiReselectionRequired,acknowledgeMochiReselection,replaceRenewal,renewalLines,addRenewal,removeRenewal,updateRenewal,clearRenewal,removeRenewalSubmitted,
   lines,itemCount,add,update,remove,removeSubmitted,clear}),[ready,owner,checkoutOwner,isCurrent,snapshot.canImportGuest,snapshot.guestAlreadyImported,snapshot.guestItemCount,snapshot.guestSignature,snapshot.storageError,snapshot.changedInAnotherTab,snapshot.mochiReselectionRequired,snapshot.giftBoxAddedOnSale,snapshot.almondReselectionLines,snapshot.paveReselectionLines,acknowledgePaveReselection,importGuest,acknowledgeMochiReselection,replaceRenewal,renewalLines,addRenewal,removeRenewal,updateRenewal,clearRenewal,removeRenewalSubmitted,lines,itemCount,add,update,remove,removeSubmitted,clear])

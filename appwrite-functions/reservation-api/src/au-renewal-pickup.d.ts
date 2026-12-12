@@ -1,5 +1,6 @@
 import type { RenewalSelection } from "./au-renewal.js";
 export const RENEWAL_PREORDER_DATE: string;
+export function sydneyDateValue(now?: Date): string;
 export interface RenewalPickupPolicy {
   preordersEnabled?: boolean;
   closedDates?: string[];
@@ -18,3 +19,9 @@ export function renewalPickupSlots(
   now: Date,
   policy?: RenewalPickupPolicy,
 ): string[];
+export function hasRenewalPickupSlot(
+  lines: RenewalSelection[],
+  date: string,
+  now: Date,
+  policy?: RenewalPickupPolicy,
+): boolean;

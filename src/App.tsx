@@ -2,13 +2,10 @@ import { CustomerAuthCallback } from './components/CustomerAuthCallback'
 import {readCheckoutResume} from './lib/customer-checkout-draft'
 import {useCustomerAccount} from './lib/customer-account-context'
 import {GuestCartImport} from './components/GuestCartImport'
-import { renewalCardForPath } from '../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import CakesPage from './CakesPage'
 import { AuRedesignFooter, AuRedesignHeader } from './components/AuRedesignChrome'
 import { AuLanguageProvider } from './components/AuLanguage'
-import { AuCategoryPage } from './pages/AuCategoryPage'
-import { AuChocolatePage } from './pages/AuChocolatePage'
 import CartPage from './CartPage'
 import { isChocolateProductId } from '../appwrite-functions/reservation-api/src/chocolate-products.js'
 import { supportsChocolateOrderLines } from './lib/repository'
@@ -29,7 +26,7 @@ import { CustomCakeCompletePage } from './pages/CustomCakeCompletePage'
 import { HomePage } from './pages/HomePage'
 import { LookupPage } from './pages/LookupPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { getCakeSlugFromPath, getChocolateSlugFromPath, getPageFromPath, isHogirlPath, isRenewalBagPath, normalizeAuShopPath, pathForCake, pathForPage, shouldLoadStoreSettings, type Page } from './lib/app-routes'
+import { getCakeSlugFromPath, getPageFromPath, isHogirlPath, isRenewalBagPath, normalizeAuShopPath, pathForCake, pathForPage, shouldLoadStoreSettings, type Page } from './lib/app-routes'
 import { type CakeDetailSelection } from './lib/cake-detail'
 import type { CartLine } from './lib/cart'
 import type { CustomCakeCreateResponse } from './lib/custom-cake-contract'
@@ -161,6 +158,7 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   }, [customer.enabled, customer.state])
 
   useEffect(() => {
+    if (marketConfig.market === 'KR') { document.documentElement.lang = 'ko-KR'; return }
     if (page === 'review' || page === 'hogirl') return
     if (page === 'portfolio') { document.documentElement.lang = 'en-AU'; return }
     document.documentElement.lang = language === 'ko'
@@ -175,7 +173,7 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   }, [needsStoreSettings])
 
   useEffect(() => {
-    if (page !== 'cart' || cartLines.length < 2) return
+    if (marketConfig.market === 'AU' || page !== 'cart' || cartLines.length < 2) return
     let cancelled = false
     supportsCakeOrderLines().then((available) => {
       if (!cancelled) setCakeOrderLinesAvailable(available)
@@ -184,7 +182,7 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   }, [cartLines.length, page])
 
   useEffect(() => {
-    if (page !== 'cart' || !hasChocolate) return
+    if (marketConfig.market === 'AU' || page !== 'cart' || !hasChocolate) return
     let cancelled = false
     supportsChocolateOrderLines().then((available) => {
       if (!cancelled) setChocolateOrderLinesAvailable(available)
@@ -301,11 +299,11 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   const isPrivatePage = isAdminPage || page === 'calendar' || page === 'account'
   const currentCakeSlug = getCakeSlugFromPath(pathname) || ''
   const isAuHome = marketConfig.market === 'AU' && page === 'home'
-  const isAuRedesignPage = marketConfig.market === 'AU' && ['cakes', 'cake-detail', 'chocolates', 'chocolate-detail', 'custom-cake', 'portfolio', 'customer-stories', 'business'].includes(page)
+  const isAuRedesignPage = marketConfig.market === 'AU' && ['custom-cake', 'portfolio', 'customer-stories', 'business'].includes(page)
 
   const renewalPath = normalizeAuShopPath(pathname)
   if (page === 'account-auth-callback') return <CustomerAuthCallback />
-  const renewalRoute = marketConfig.market === 'AU' && (['/cakes','/chocolates','/celebrate','/custom-cakes','/business','/cart','/reserve'].includes(renewalPath) || !!renewalCardForPath(renewalPath, window.location.search) || page === 'cake-detail' || page === 'chocolate-detail')
+  const renewalRoute = marketConfig.market === 'AU' && (['/cakes','/chocolates','/celebrate','/custom-cakes','/business','/cart','/reserve'].includes(renewalPath) || page === 'cake-detail' || page === 'chocolate-detail')
   if (renewalRoute) return (
     <AuLanguageProvider language={language} setLanguage={setLanguage}>
       <div className="app-shell au-redesign-shell">
@@ -358,14 +356,10 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
       )}
       {page === 'cakes' && (
         <>
-          {isAuRedesignPage ? <AuRedesignHeader cartItemCount={cartItemCount} /> : <SiteHeader navigate={navigate} language={language} setLanguage={setLanguage} cartItemCount={cartItemCount} />}
+          <SiteHeader navigate={navigate} language={language} setLanguage={setLanguage} cartItemCount={cartItemCount} />
           <CakesPage language={language} onOpenCake={navigateToCake} />
         </>
       )}
-      {(page === 'chocolates' || page === 'chocolate-detail') && isAuRedesignPage && <>
-        <AuRedesignHeader cartItemCount={cartItemCount} />
-        {page === 'chocolates' ? <AuCategoryPage category="chocolates" language={language} /> : <AuChocolatePage key={pathname} slug={getChocolateSlugFromPath(pathname) || ''} onAddToOrder={addCartLine} onViewOrder={() => navigate('cart')} />}
-      </>}
       {page === 'customer-stories' && marketConfig.market === 'AU' && <><AuRedesignHeader cartItemCount={cartItemCount} /><Suspense fallback={<EditorialRouteFallback />}><KoreaCustomerStoriesPage /></Suspense></>}
       {page === 'business' && marketConfig.market === 'AU' && <><AuRedesignHeader cartItemCount={cartItemCount} /><Suspense fallback={<EditorialRouteFallback />}><AuBusinessServicePage slug={pathname.replace(/\/$/, '').split('/').at(-1) || ''} /></Suspense></>}
       {page === 'custom-cake' && (
@@ -407,13 +401,13 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
       )}
       {page === 'cake-detail' && (
         <>
-          {isAuRedesignPage ? <AuRedesignHeader cartItemCount={cartItemCount} /> : <SiteHeader navigate={navigate} language={language} setLanguage={setLanguage} cartItemCount={cartItemCount} />}
+          <SiteHeader navigate={navigate} language={language} setLanguage={setLanguage} cartItemCount={cartItemCount} />
           <Suspense fallback={<EditorialRouteFallback />}>
             <CakeDetailPage
               key={currentCakeSlug}
               slug={currentCakeSlug}
               language={language}
-              onBack={() => navigate(marketConfig.market === 'AU' && currentCakeSlug === 'smore-stick' ? 'chocolates' : 'cakes')}
+              onBack={() => navigate('cakes')}
               onBrowseCakes={() => navigate('cakes')}
               onOpenCake={navigateToCake}
               onAddToOrder={addCartLine}

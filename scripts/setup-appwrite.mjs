@@ -25,7 +25,6 @@ import {
   REVIEW_PHOTO_BUCKET,
   resolveReviewResourceIds,
   reviewPhotoBucketMismatches,
-  sameUnorderedValues,
   toAppwriteIndexCreate,
   validateAdminApplyConfiguration,
   validateAttributeDefinition,

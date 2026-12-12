@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PickupDatePicker, WeekendDatePicker } from '../src/components/WeekendDatePicker'
 import { RenewalPickupDatePicker } from '../src/components/RenewalPickupDatePicker'
+import { getBookingCalendarMonthDays } from '../src/lib/class-utils'
 import type { RenewalSelection } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 
 const cake: RenewalSelection[] = [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }]
@@ -153,4 +154,18 @@ test('calendar opens all December holiday dates and restores the usual Thursday 
   for (let day = 13; day <= 23; day++) assert.equal(calendar.day(`2026-12-${day}`).props.disabled, false)
   assert.equal(calendar.day('2026-12-24').props.disabled, true)
   assert.equal(calendar.day('2026-12-25').props.disabled, false)
+})
+
+test('static calendar restrictions skip product checks for every disabled cell', () => {
+  const checked: string[] = []
+  const availability = {
+    allowedWeekdays: [0, 6], maxDate: '2026-12-20',
+    isDateDisabled(date: string) { checked.push(date); return date === '2026-12-19' },
+  }
+  const days = getBookingCalendarMonthDays('2026-12', '2026-12-12', false, availability)
+  assert.deepEqual(checked, ['2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20'])
+  assert.deepEqual(days.filter(day => !day.disabled).map(day => day.dayNumber), [12, 13, 20])
+  checked.length = 0
+  getBookingCalendarMonthDays('2026-12', '2026-12-12', false, { ...availability, loading: true })
+  assert.deepEqual(checked, [])
 })

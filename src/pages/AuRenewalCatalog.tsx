@@ -54,6 +54,7 @@ import {
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { RelatedJournal } from "../components/AuRedesignChrome";
+import { mochiStartingPrice } from "../lib/mochi-price";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
@@ -63,7 +64,7 @@ const labelFinish = (f: string, ko: boolean) => renewalFinishName(f, ko ? "ko" :
 
 function cardPrice(card: RenewalCard, ko = false) {
   if (card.id === "mochi")
-    return ko ? "개당 AUD 8.00부터" : "From AUD 8.00 each";
+    return mochiStartingPrice(ko ? "ko" : "en");
   const p = RENEWAL_OFFERS[card.offers[0]];
   return p.price === null || (p.provisional && !localPreview)
     ? ""
@@ -798,10 +799,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
         <section className="au-pave-purchase">
           <h1>{language === "ko" ? card.ko : card.en}</h1>
           <p>
-            {t(
-              "Choose from six flavours · From AUD 8.00 each",
-              "6가지 맛 선택 · 개당 AUD 8.00부터",
-            )}
+            {t("Choose from six flavours", "6가지 맛 선택")} · {mochiStartingPrice(language)}
           </p>
           <p>
             {t(

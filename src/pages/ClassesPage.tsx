@@ -1,8 +1,6 @@
 import { CLASS_ARCHIVE_COPY } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { marketConfig } from '../lib/market'
 import kidsClassHeroImg from '../assets/kids-class-hero.webp'
-import kidsClassProcessImg from '../assets/kids-class-process.webp'
-import kidsClassFinishedImg from '../assets/kids-class-finished.webp'
 import PublicReviewsSection from '../PublicReviewsSection'
 import { SiteHeader } from '../components/SiteChrome'
 import { appwriteConfig, functions } from '../lib/appwrite'
@@ -42,8 +40,8 @@ export function ClassesPage({ navigate, language, setLanguage, cartItemCount }: 
           <div className="kids-photo-card"><img src={kidsClassHeroImg} alt={archive.archive} /></div>
         </section>
         <section className="kids-gallery-section" aria-label={archive.archive}>
-          <figure className="kids-gallery-card"><img src={kidsClassProcessImg} alt={copy.landing.processImageAlt} /><figcaption>{archive.archive}</figcaption></figure>
-          <figure className="kids-gallery-card"><img src={kidsClassFinishedImg} alt={copy.landing.finishedImageAlt} /><figcaption>{archive.archive}</figcaption></figure>
+          <figure className="kids-gallery-card"><img src="/services/private-class-process.webp" alt={copy.landing.processImageAlt} /><figcaption>{archive.archive}</figcaption></figure>
+          <figure className="kids-gallery-card"><img src="/services/private-class-finished.webp" alt={copy.landing.finishedImageAlt} /><figcaption>{archive.archive}</figcaption></figure>
         </section>
       </main>
     </>
@@ -122,14 +120,14 @@ export function ClassesPage({ navigate, language, setLanguage, cartItemCount }: 
 
         <section className="kids-gallery-section reveal-up" aria-label={copy.landing.galleryLabel}>
           <figure className="kids-gallery-card kids-gallery-process">
-            <img src={kidsClassProcessImg} alt={copy.landing.processImageAlt} />
+            <img src="/services/private-class-process.webp" alt={copy.landing.processImageAlt} />
             <figcaption>
               <strong>{copy.landing.processTitle}</strong>
               <span>{copy.landing.processText}</span>
             </figcaption>
           </figure>
           <figure className="kids-gallery-card kids-gallery-finished">
-            <img src={kidsClassFinishedImg} alt={copy.landing.finishedImageAlt} />
+            <img src="/services/private-class-finished.webp" alt={copy.landing.finishedImageAlt} />
             <figcaption>
               <strong>{copy.landing.finishedTitle}</strong>
               <span>{copy.landing.finishedText}</span>

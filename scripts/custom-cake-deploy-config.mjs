@@ -9,7 +9,7 @@ export function customCakeDeployment(env, kind, legacyScopes) {
   if (env[runtimeKey] !== 'node-22') throw new Error(`${runtimeKey} must explicitly be node-22 for custom backend deployment.`)
   const scheduleKey = kind === 'api' ? 'APPWRITE_CUSTOM_CAKE_API_SCHEDULE' : 'APPWRITE_CUSTOM_CAKE_NOTIFICATION_SCHEDULE'
   const schedule = required(scheduleKey)
-  if (!/^[\d*,/\-]+(?:\s+[\d*,/\-]+){4}$/.test(schedule)) throw new Error(`${scheduleKey} must be an explicit five-field schedule.`)
+  if (!/^[\d*,/-]+(?:\s+[\d*,/-]+){4}$/.test(schedule)) throw new Error(`${scheduleKey} must be an explicit five-field schedule.`)
   const runtimeVariables = {}
   for (const key of ['CUSTOM_CAKE_PERSISTENCE_ENABLED', kind === 'api' ? 'CUSTOM_CAKE_RECOVERY_ENABLED' : 'CUSTOM_CAKE_NOTIFICATIONS_ENABLED']) { if (required(key) !== 'true') throw new Error(`${key} must explicitly be true.`); runtimeVariables[key] = 'true' }
   const database = required('APPWRITE_CUSTOM_CAKE_DATABASE_ID')

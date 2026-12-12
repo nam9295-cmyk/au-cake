@@ -23,6 +23,26 @@ export const RENEWAL_PICKUP_SCHEDULE = Object.freeze({
     6: Object.freeze({ open: "09:00", close: "13:00" }),
   }),
 });
+
+// Only the frozen weekly and holiday windows are cached. Date-specific
+// closures and the cart's lead times can change between two requests.
+const slotsByWindow = new WeakMap();
+function windowSlots(hours) {
+  const cached = slotsByWindow.get(hours);
+  if (cached) return cached;
+  const minutes = (time) =>
+    Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const slots = [];
+  for (
+    let n = minutes(hours.open);
+    n <= minutes(hours.close);
+    n += RENEWAL_PICKUP_SCHEDULE.intervalMinutes
+  ) {
+    slots.push(`${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`);
+  }
+  slotsByWindow.set(hours, slots);
+  return slots;
+}
 export function renewalServiceSlots(
   date,
   { closedDates = [], closedIntervals = {} } = {},
@@ -39,23 +59,11 @@ export function renewalServiceSlots(
     ({ startDate, endDate }) => date >= startDate && date <= endDate,
   ) ?? RENEWAL_PICKUP_SCHEDULE.weekdays[value.getUTCDay()];
   if (!hours) return [];
-  const minutes = (time) =>
-    Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  const slots = [];
-  for (
-    let n = minutes(hours.open);
-    n <= minutes(hours.close);
-    n += RENEWAL_PICKUP_SCHEDULE.intervalMinutes
-  ) {
-    const time = `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-    if (
-      !(closedIntervals[date] || []).some(
-        (i) => time >= i.start && time < i.end,
-      )
-    )
-      slots.push(time);
-  }
-  return slots;
+  const slots = windowSlots(hours);
+  const closed = closedIntervals[date] || [];
+  return closed.length
+    ? slots.filter((time) => !closed.some((i) => time >= i.start && time < i.end))
+    : slots.slice();
 }
 export function isRenewalServiceTime(date, time, policy = {}) {
   return (

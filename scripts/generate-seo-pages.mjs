@@ -1,4 +1,4 @@
-import { renewalSeoPages, renderRenewalLlms, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { renewalSeoPages, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import auPublicPages from '../src/content/au-public-pages.json' with { type: 'json' }
@@ -10,10 +10,12 @@ import { getServiceSeoDefinitions } from './services-seo.mjs'
 import { renderAuLlms } from './render-au-llms.mjs'
 import { publishedJournalEntries, storefrontReading, readingHtml } from './journal-relations.mjs'
 import { addHomeLoading } from './au-loading.mjs'
+import kr from '../src/content/kr-seo.json' with { type: 'json' }
+import { seoMarket } from './seo-market.mjs'
 
-const siteUrl = auPublicPages.site.url
+const { market, siteUrl, brand } = seoMarket()
+const isAuMarket = market === 'AU'
 const distDir = join(process.cwd(), 'dist')
-const brand = auPublicPages.site.brand
 const defaultSocialImage = auPublicPages.site.defaultSocialImage
 const defaultSocialImageUrl = `${siteUrl}${defaultSocialImage.path}`
 
@@ -30,7 +32,6 @@ const organization = {
 
 const cakeEntries = Object.entries(auPublicPages.cakePages).map(([slug, page]) => ({ slug, ...page }))
 const legacyCakeEntries = Object.entries(auPublicPages.legacyCakePages).map(([slug, page]) => ({ slug, ...page }))
-const isAuMarket = String(process.env.VITE_MARKET || '').toUpperCase() === 'AU'
 const chocolateFamilies = [...new Set(Object.values(CHOCOLATE_PRODUCTS).map((product) => product.family))]
 const chocolateEntries = isAuMarket ? chocolateFamilies.map((slug) => {
   const variants = Object.values(CHOCOLATE_PRODUCTS).filter((product) => product.family === slug)
@@ -104,7 +105,7 @@ function productSchema(cake, path) {
   }
 }
 
-function cakeFallback(cake, path) {
+function cakeFallback(cake) {
   const isLegacy = cake.schema === 'webpage-only'
   const image = imageFor(cake)
   const legacyActions = cake.slug === 'chocolate-pound-cake-and-cupcakes'
@@ -152,7 +153,7 @@ function cakePageConfig(cake, robots = 'index, follow') {
           breadcrumb(path, cake.name),
         ]
       : [productSchema(cake, path), breadcrumb(path, cake.name)],
-    fallbackHtml: cakeFallback(cake, path),
+    fallbackHtml: cakeFallback(cake),
   }
 }
 
@@ -457,7 +458,7 @@ function renderPage(template, path, config) {
 
 const template = await readFile(join(distDir, 'index.html'), 'utf8')
 const templateWithoutCatalog = removeHeadTag(template, /\s*<link\b[^>]*\bdata-au-catalog\b[^>]*>/g)
-const hogirlSeo = await getHogirlSeoDefinitions({ siteUrl, brand })
+const hogirlSeo = isAuMarket ? await getHogirlSeoDefinitions({ siteUrl, brand }) : null
 const portfolioPages = isAuMarket ? { '/portfolio': await getPortfolioSeoDefinition(siteUrl) } : {}
 const servicePages = isAuMarket ? await getServiceSeoDefinitions(siteUrl) : {}
 const seoBuildTime = new Date()
@@ -471,13 +472,22 @@ if (isAuMarket) {
 }
 if (isAuMarket) pages['/classes'] = classArchiveSeo(siteUrl)
 // Service hubs use the same rendered components and metadata as the live UI.
-const allPages = { ...pages, ...hogirlSeo.pages, ...portfolioPages, ...renewedPages, ...servicePages }
+const allPages = isAuMarket
+  ? { ...pages, ...hogirlSeo.pages, ...portfolioPages, ...renewedPages, ...servicePages }
+  : Object.fromEntries([...Object.keys(kr.pages), ...kr.privatePaths, ...kr.legacyPaths].map(path => {
+      const page = kr.pages[path]
+      return [path, {
+        title: page?.title ?? brand, description: page?.description ?? brand,
+        htmlLang: kr.language, noindex: !page, omitImage: true,
+        fallbackHtml: page ? `<main class="seo-fallback"><h1>${escapeHtml(page.title)}</h1><p>${escapeHtml(page.description)}</p></main>` : '',
+      }]
+    }))
 if (isAuMarket) for (const path of Object.keys(allPages)) {
  if (/^\/cakes\/(levain-cookies|fresh-strawberry-vanilla-cream-cake)$/.test(path)) allPages[path] = { title: 'Current menu | verygood chocolate', description: 'Explore our current menu.', noindex: true, fallbackHtml: '<main><h1>Explore our current menu</h1><a href="/cakes">Cake &amp; Bake</a></main>' }
 }
 for (const [path, config] of Object.entries(allPages)) {
   const outputPath = path === '/' ? join(distDir, 'index.html')
-    : config.output === 'directory' || Object.hasOwn(auPublicPages.standalonePages, path) ? join(distDir, path.slice(1), 'index.html')
+    : config.output === 'directory' || path === '/cakes/custom-cake' || (isAuMarket && Object.hasOwn(auPublicPages.standalonePages, path)) ? join(distDir, path.slice(1), 'index.html')
       : join(distDir, `${path.slice(1)}.html`)
   await mkdir(dirname(outputPath), { recursive: true })
   const usesCatalog = path !== '/' && Object.hasOwn(renewedPages, path)
@@ -485,14 +495,16 @@ for (const [path, config] of Object.entries(allPages)) {
   await writeFile(outputPath, rendered)
   // Vite resolves /path through path.html and /path/ through path/index.html.
   // Both use the same document and canonical URL, including without JavaScript.
-  if (config.extensionlessAlias) await writeFile(join(distDir, `${path.slice(1)}.html`), rendered)
+  if (config.extensionlessAlias || path === '/cakes/custom-cake') {
+    await writeFile(join(distDir, `${path.slice(1)}.html`), rendered)
+  }
 }
 
-const indexablePaths = [
+const indexablePaths = isAuMarket ? [
   ...new Set([
     '/',
     '/cakes',
-    ...(isAuMarket ? Object.keys(renewedPages) : cakeEntries.map((cake) => `/cakes/${cake.slug}`)),
+    ...Object.keys(renewedPages),
     ...Object.keys(auPublicPages.standalonePages),
     '/classes',
     '/reviews',
@@ -500,38 +512,29 @@ const indexablePaths = [
     ...Object.keys(portfolioPages),
     ...Object.keys(servicePages),
   ]),
-]
+] : Object.keys(kr.pages)
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${indexablePaths.filter(path => seoRobots(allPages[path] || {}) === 'index, follow').map((path) => `  <url><loc>${canonicalFor(path)}</loc></url>`).join('\n')}
 </urlset>
 `
 await writeFile(join(distDir, 'sitemap.xml'), sitemap)
-try {
-  await writeFile(join(process.cwd(), 'public', 'sitemap.xml'), sitemap)
-} catch (error) {
-  if (error?.code !== 'ENOENT') throw error
-}
 
-const serviceLlmsEntries = Object.entries(servicePages).map(([path, page]) =>
-  `- ${page.title.split('|')[0].trim()}: ${page.description} ${siteUrl}${path}`,
-)
 const llms = isAuMarket
-  ? renderRenewalLlms(siteUrl, [
-      '', '## Explore the atelier',
-      ...Object.values(homeV02.links).map(link => `- ${link.label}: ${link.description} ${new URL(link.href, siteUrl).href}`),
-      `- Journal RSS: ${siteUrl}${homeV02.links.journal.href}/feed.xml`,
-      ...(publishedStories.length ? ['', '## Journal articles', ...publishedStories
-        .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-        .map(story => `- ${story.title} — ${story.excerpt} ${siteUrl}/journal/${story.slug}`)] : []),
-      '', '## Services & enquiries', ...serviceLlmsEntries, ...hogirlSeo.llmsEntries,
-    ], seoBuildTime)
-  : renderAuLlms(auPublicPages, hogirlSeo.llmsEntries)
+  ? renderAuLlms(auPublicPages, hogirlSeo.llmsEntries, { stories: publishedStories, services: servicePages, now: seoBuildTime })
+  : [`# ${brand}`, '', ...indexablePaths.map(path =>
+      `- ${allPages[path].title}: ${allPages[path].description} ${canonicalFor(path)}`), ''].join('\n')
 await writeFile(join(distDir, 'llms.txt'), llms)
-try {
-  await writeFile(join(process.cwd(), 'public', 'llms.txt'), llms)
-} catch (error) {
-  if (error?.code !== 'ENOENT') throw error
+
+// Vite copies these public AU files into dist before this step. Keep the source files intact.
+if (!isAuMarket) {
+  const robots = await readFile(new URL('../public/robots.txt', import.meta.url), 'utf8')
+  await writeFile(join(distDir, 'robots.txt'), robots.replace(/^Sitemap:.*$/m, `Sitemap: ${siteUrl}/sitemap.xml`))
+  await writeFile(join(distDir, '404.html'), `<!doctype html>
+<html lang="${kr.language}"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, follow" /><title>페이지를 찾을 수 없습니다 | ${brand}</title></head>
+<body><main><h1>페이지를 찾을 수 없습니다</h1><a href="/">${brand} 홈으로 돌아가기</a></main></body></html>
+`)
 }
 
-console.log(`Generated ${Object.keys(allPages).length} route-specific SEO pages and ${indexablePaths.length} sitemap URLs.`)
+console.log(`Generated ${Object.keys(allPages).length} route-specific SEO pages and ${indexablePaths.length} sitemap URLs for ${market}.`)

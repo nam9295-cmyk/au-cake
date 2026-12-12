@@ -41,3 +41,15 @@ test('checking retains only a hidden inert previous account panel; lost sessions
   assert.match(pending,/private-a@example.test/)
   for(const status of ['guest','unavailable'])assert.doesNotMatch(render({status,previousIdentity:identity}),/private-a@example.test|Saved A|contact-a@example.test/)
 })
+
+test('member order item totals already include the discount in both languages',()=>{
+  const view=projectCustomerOrderDetail(fixtures.find(row=>row.$id==='a-renewal')!)
+  const order={...view,view:{...view.view,discountCents:500}}
+  for (const language of ['en','ko'] as const) {
+    const html=renderToStaticMarkup(<detail.CustomerOrderDetail detail={order as never} language={language} onClose={()=>{}}/>)
+    assert.match(html,language==='en'?/Discount already included in item totals/:/상품별 합계에 이미 반영된 할인/)
+    assert.match(html,/AUD 5\.00/)
+    assert.doesNotMatch(html,/−AUD 5\.00/)
+    assert.match(html,/82\.00/)
+  }
+})

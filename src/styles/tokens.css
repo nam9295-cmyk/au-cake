@@ -120,7 +120,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 0;
-  background-image: url('../assets/tiger-pattern-desktop.webp');
+  background-image: url('/redesign/tiger-pattern-desktop.webp');
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;

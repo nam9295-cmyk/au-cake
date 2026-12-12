@@ -53,14 +53,14 @@ async function waitForTargetQuantity(getter, version, {
     try {
       current = await getter()
     } catch (error) {
-      throw new Error(`Quantity PATCH accepted; postcheck request failed (${error.message})`)
+      throw new Error(`Quantity PATCH accepted; postcheck request failed (${error.message})`, { cause: error })
     }
     lastStatus = typeof current?.status === 'string' ? current.status : 'unknown'
     if (lastStatus === 'available') {
       try {
         if (planQuantityMigration(current, version).action !== 'noop') throw new Error('target max not observed')
       } catch (error) {
-        throw new Error(`Quantity PATCH accepted; postcheck schema drift (${error.message})`)
+        throw new Error(`Quantity PATCH accepted; postcheck schema drift (${error.message})`, { cause: error })
       }
       return current
     }

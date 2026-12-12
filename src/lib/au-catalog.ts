@@ -47,7 +47,6 @@ export function getAuChocolateCollectionCards(language: Language) {
 
 // Named slots keep Phase 1 placeholders easy to replace without changing layout.
 export const auEditorialImages = {
-  making: '/redesign/3906.jpg',
   craft: '/redesign/39538.jpg',
   celebration: '/redesign/53935.jpg',
   custom: '/products/custom-cake.webp',

@@ -2,12 +2,9 @@ import { OptionButton } from './components/ProductOptionControls'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import poundHeroImg from './assets/hero-cake-3.webp'
-import cupcakeHeroImg from './assets/cupcake-hero.webp'
 import paveHeroImg from './assets/hero-cake-2.webp'
-import paveCardImg from './assets/pave-cake-card.jpg'
 import paveSliceImg from './assets/chocolate-cake-slice.jpg'
 import paveSlicesImg from './assets/chocolate-cake-eight-slices.jpg'
-import cheesecakeHeroImg from './assets/basquecheesecake.webp'
 import lemonHeroImg from './assets/lemoncake.webp'
 import eiffelChocolateImg from './assets/eiffel-chocolate-card.jpg'
 import gateauBasicFinishImg from './assets/options/gateau-basic.webp'
@@ -96,15 +93,15 @@ const detailImages: Record<CakeDetailImageKey, string> = {
   'pound-hero': poundHeroImg,
   'cupcake-side': '/products/chocolate-cupcakes-sydney.webp',
   'cupcake-detail': '/products/details/chocolate-cupcakes-detail-01.webp',
-  'cupcake-hero': cupcakeHeroImg,
+  'cupcake-hero': '/redesign/cupcake-hero.webp',
   'pave-side': '/products/pave-chocolate-cake-sydney.webp',
   'pave-quick-view': '/products/details/pave-chocolate-cake-quick-view.webp',
   'pave-previous': '/products/details/pave-chocolate-cake-previous.webp',
   'pave-hero': paveHeroImg,
-  'pave-card': paveCardImg,
+  'pave-card': '/redesign/pave-cake-card.jpg',
   'pave-slice': paveSliceImg,
   'pave-slices': paveSlicesImg,
-  'cheesecake-hero': cheesecakeHeroImg,
+  'cheesecake-hero': '/redesign/basquecheesecake.webp',
   'cheesecake-side': '/products/chocolatiers-basque-cheesecake-sydney.webp',
   'cheesecake-quick-view': '/products/details/chocolatiers-basque-cheesecake-quick-view.webp',
   'cheesecake-previous': '/products/details/chocolatiers-basque-cheesecake-previous.webp',

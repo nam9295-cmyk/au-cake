@@ -14,7 +14,3 @@ export function getAuChocolatePreviews() {
     return { ...family, variants, name: first.name, packLabel: first.saleUnit, price: `AUD ${(first.unitPriceCents / 100).toFixed(2)}` }
   }) : []
 }
-
-export function getAuChocolatePreview(slug: string) {
-  return getAuChocolatePreviews().find((item) => item.slug === slug) || null
-}

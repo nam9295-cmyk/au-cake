@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { rolldown } from 'rolldown'
-import content from '../src/content/au-company-portfolio.json' with { type: 'json' }
+import portfolioSeo from '../src/content/au-portfolio-seo.json' with { type: 'json' }
 
 export async function getPortfolioSeoDefinition(siteUrl) {
   const directory = await mkdtemp(join(tmpdir(), 'au-portfolio-render-'))
@@ -16,15 +16,15 @@ export async function getPortfolioSeoDefinition(siteUrl) {
     try { await bundle.write({ file, format: 'esm', codeSplitting: false }) }
     finally { await bundle.close() }
     const { renderPortfolio } = await import(pathToFileURL(file).href)
-    const image = content.seo.image
+    const image = portfolioSeo.image
     return {
-      title: content.seo.title,
-      description: content.seo.description,
+      title: portfolioSeo.title,
+      description: portfolioSeo.description,
       robots: 'index, follow',
       output: 'directory',
       extensionlessAlias: true,
       image: `${siteUrl}${image.src}`, imageType: 'image/webp', imageWidth: image.width, imageHeight: image.height,
-      structuredData: [{ '@type': 'AboutPage', '@id': `${siteUrl}/portfolio#webpage`, name: content.seo.title, url: `${siteUrl}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${siteUrl}/#organization` } }],
+      structuredData: [{ '@type': 'AboutPage', '@id': `${siteUrl}/portfolio#webpage`, name: portfolioSeo.title, url: `${siteUrl}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${siteUrl}/#organization` } }],
       fallbackHtml: renderPortfolio(),
     }
   } finally { await rm(directory, { recursive: true, force: true }) }

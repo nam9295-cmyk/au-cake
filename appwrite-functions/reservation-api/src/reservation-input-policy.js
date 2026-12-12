@@ -78,8 +78,11 @@ export function isValidDateValue(value) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
+let sydneyDateFormatter
+let sydneyTimeFormatter
+
 export function zonedDateParts(date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  sydneyDateFormatter ??= new Intl.DateTimeFormat('en-CA', {
     timeZone: MARKET_TIMEZONE,
     year: 'numeric',
     month: '2-digit',
@@ -87,7 +90,8 @@ export function zonedDateParts(date) {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(date)
+  })
+  const parts = sydneyDateFormatter.formatToParts(date)
   const number = (type) => Number(parts.find((part) => part.type === type)?.value)
   return {
     year: number('year'),
@@ -110,13 +114,14 @@ export function addDaysToDateValue(dateValue, days) {
 }
 
 export function sydneyTimeCode(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-AU', {
+  sydneyTimeFormatter ??= new Intl.DateTimeFormat('en-AU', {
     timeZone: MARKET_TIMEZONE,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(date)
+  })
+  const parts = sydneyTimeFormatter.formatToParts(date)
   const value = (type) => parts.find((part) => part.type === type)?.value || '00'
   return `${value('hour')}${value('minute')}${value('second')}`
 }

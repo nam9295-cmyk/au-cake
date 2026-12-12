@@ -93,15 +93,13 @@ function optionalResourceId(env, key, fallback) {
 
 function endpoint(env) {
   const value = required(env, 'APPWRITE_ENDPOINT')
-  try {
-    const parsed = new URL(value)
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('unsupported protocol')
-    if (parsed.username || parsed.password) {
-      throw new Error('APPWRITE_ENDPOINT must not contain username/password userinfo.')
-    }
-  } catch (error) {
-    if (error instanceof Error && /userinfo/.test(error.message)) throw error
+  // Avoid passing a URL parser error (which contains the input) into deployment logs.
+  if (!URL.canParse(value) || !/^https?:/i.test(value)) {
     throw new Error('APPWRITE_ENDPOINT must be a valid HTTP(S) URL.')
+  }
+  const parsed = new URL(value)
+  if (parsed.username || parsed.password) {
+    throw new Error('APPWRITE_ENDPOINT must not contain username/password userinfo.')
   }
   return value
 }

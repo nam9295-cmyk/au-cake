@@ -103,7 +103,7 @@ async function restore({ activateDeployment, waitForActivation, verifyHealth }, 
     await activateDeployment(deploymentId)
     await confirmHealthyDeployment(waitForActivation, verifyHealth, deploymentId, phase)
   } catch (rollbackError) {
-    throw new AggregateError([originalError, rollbackError], `Reservation API rollout failed and deployment ${deploymentId} could not be restored`)
+    throw new AggregateError([originalError, rollbackError], `Reservation API rollout failed and deployment ${deploymentId} could not be restored`, { cause: rollbackError })
   }
   throw originalError
 }

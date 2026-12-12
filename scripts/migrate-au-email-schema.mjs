@@ -50,10 +50,6 @@ function endpoint(env) {
   return value
 }
 
-function targetKey(databaseId, collectionId, key) {
-  return `${databaseId}/${collectionId}/${key}`
-}
-
 function missing(error) {
   return error?.code === 404
 }

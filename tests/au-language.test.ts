@@ -7,7 +7,7 @@ import { AuRedesignHeader } from '../src/components/AuRedesignChrome'
 import AuBusinessServicePage from '../src/pages/AuBusinessServicePage'
 import KoreaCustomerStoriesPage from '../src/pages/KoreaCustomerStoriesPage'
 import { HomeCustomerStories } from '../src/components/CustomerStories'
-import { AuCategoryPage } from '../src/pages/AuCategoryPage'
+import { RenewalCollection } from '../src/pages/AuRenewalCatalog'
 import type { Language } from '../src/lib/i18n'
 
 function render(language: Language, child: ReactNode) {
@@ -21,9 +21,9 @@ test('shared header exposes the selected language and an accessible compact alte
     assert.match(html, new RegExp(`lang="${language}" aria-pressed="true"`))
     assert.match(html, /aria-label="Language \/ 언어"/)
     assert.match(html, language === 'en' ? /한국어로 보기/ : /영어로 보기/)
-    assert.match(html, /CART \[2\]/)
-    assert.match(html, /href="\/business\/events"/)
-    assert.match(html, /href="\/classes"/)
+    assert.match(html, language === 'en' ? /aria-label="Cart with 2 items"/ : /aria-label="장바구니 2개"/)
+    assert.match(html, /href="\/business"/)
+    assert.match(html, /href="https:\/\/www\.instagram\.com\/verygood_syd\/"/)
   }
 })
 test('service language changes copy without changing photographs, contact or destination links', () => {
@@ -50,9 +50,11 @@ test('Korean customer stories display preserved original reviews and localized a
   assert.match(render('ko', createElement(KoreaCustomerStoriesPage)), /후기 검색/)
 })
 test('AU category follows the existing language while keeping actual catalogue prices and routes', () => {
-  const en = render('en', createElement(AuCategoryPage, { category: 'cakes', language: 'en' }))
-  const ko = render('ko', createElement(AuCategoryPage, { category: 'cakes', language: 'ko' }))
-  assert.match(ko, /축하의 순간을 위해 주문 제작하는 수제 케이크/)
+  const en = render('en', createElement(RenewalCollection, { category: 'cakes' }))
+  const ko = render('ko', createElement(RenewalCollection, { category: 'cakes' }))
+  assert.match(en, /Pavé Whole Cake/)
+  assert.match(ko, /파베 홀케이크/)
+  assert.deepEqual(ko.match(/AUD [\d.]+/g), en.match(/AUD [\d.]+/g))
   assert.deepEqual([...en.matchAll(/href="([^"]+)"/g)].map(m => m[1]),
     [...ko.matchAll(/href="([^"]+)"/g)].map(m => m[1]))
 })

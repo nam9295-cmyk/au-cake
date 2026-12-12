@@ -15,6 +15,7 @@ export function useAlmondGiftSale(offsetMs = 0) {
       if (next !== undefined) timer = window.setTimeout(sync, Math.min(next - now.getTime(), 2147483647))
     }
     sync()
+    if (Date.now() + offsetMs >= Date.parse(ALMOND_SALE_END)) return
     window.addEventListener('pageshow', sync)
     document.addEventListener('visibilitychange', sync)
     return () => {

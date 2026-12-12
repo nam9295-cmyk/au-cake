@@ -6,13 +6,14 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import content from '../src/content/au-company-portfolio.json' with { type: 'json' }
+import portfolioSeo from '../src/content/au-portfolio-seo.json' with { type: 'json' }
 import postcss from 'postcss'
 
 const normalize = (value) => value.replace(/\s+/g, ' ').trim()
 const decode = (value) => value.replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 
 test('portfolio metadata agrees with visible editorial copy and every CSS rule stays page-scoped', async () => {
-  assert.match(content.seo.description, /digital invitations in beta/)
+  assert.match(portfolioSeo.description, /digital invitations in beta/)
   const css = postcss.parse(await readFile(new URL('../src/styles/company-portfolio.css', import.meta.url), 'utf8'))
   css.walkRules(rule => {
     for (const selector of rule.selectors) assert.ok(selector.startsWith('.company-portfolio'), `Unscoped selector: ${selector}`)
@@ -31,6 +32,9 @@ test('direct portfolio HTML offers the editorial shopping and enquiry paths with
     assert.equal(run.status, 0, run.stderr)
     const html = await readFile(join(directory, 'dist/portfolio/index.html'), 'utf8')
     assert.equal(await readFile(join(directory, 'dist/portfolio.html'), 'utf8'), html)
+    assert.ok(html.includes(portfolioSeo.title))
+    assert.ok(html.includes(portfolioSeo.description))
+    assert.ok(html.includes(portfolioSeo.image.src))
     const visible = normalize(decode(html.replace(/<[^>]+>/g, ' ')))
     for (const text of ['Cakes for gatherings.', 'Meet Jenny.', 'Something good', 'Practical pastry craft', 'Before the cake is cut', 'From our daily bakehouse.', 'Have something']) assert.ok(visible.includes(text), text)
     for (const id of [...content.boards.map(board => board.slug), 'business', 'about', 'invitations']) assert.ok(html.includes(`id="${id}"`), id)

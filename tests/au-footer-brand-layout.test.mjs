@@ -11,12 +11,12 @@ const footerEnd = chrome.indexOf('export function VanillaFreshCreamCakeSilhouett
 const footer = footerStart >= 0 && footerEnd > footerStart ? chrome.slice(footerStart, footerEnd) : ''
 
 test('the shared shell chooses a footer for public routes outside the self-contained AU home', () => {
-  assert.match(chrome, /import tigerImg from '\.\.\/assets\/tiger\.png'/)
+  assert.ok(readFileSync(new URL('../public/redesign/tiger.png', import.meta.url)).length > 0)
   assert.match(chrome, /import heartLogoImg from '\.\.\/assets\/heart_logo\.png'/)
   assert.match(app, /!isPrivatePage && !isAuHome && \(isAuRedesignPage \? <AuRedesignFooter \/> : <SiteFooter navigate=\{navigate\} language=\{language\} \/>\)/)
   assert.match(app, /const isAuRedesignPage = marketConfig\.market === 'AU'/)
   assert.match(footer, /<footer className="site-footer">/)
-  assert.match(footer, /className="site-footer-tiger" src=\{tigerImg\}/)
+  assert.match(footer, /className="site-footer-tiger" src="\/redesign\/tiger\.png"/)
   assert.match(footer, /className="site-footer-heart" src=\{heartLogoImg\}/)
   assert.match(footer, /Made to order by our chocolatier/)
   assert.match(footer, /Chocolate-first cakes made with chocolatier-grade couverture chocolate and finished by hand in Melrose Park\./)

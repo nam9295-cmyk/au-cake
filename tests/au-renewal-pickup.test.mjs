@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  hasRenewalPickupSlot,
   renewalPickupSlots,
   validateRenewalPickup,
 } from "../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
@@ -12,6 +13,54 @@ const cake = [{ offerId: "pave-cake" }],
   mochi = [{ offerId: "mochi" }],
   open = { preordersEnabled: true };
 const now = new Date("2026-10-18T23:00:00Z"); // Monday10:00 Sydney
+
+test("calendar and full time list agree with individual order validation at cutoffs and closures", () => {
+  const seasonal = [{ offerId: "halloween-meringue-3" }];
+  const mixed = [...cake, ...mochi];
+  for (const [date, instant, lines, policy = open] of [
+    ["2026-12-12", "2026-12-12T01:00Z", cake],
+    ["2026-12-13", "2026-12-12T08:59:59Z", cake],
+    ["2026-12-13", "2026-12-12T09:00Z", cake],
+    ["2026-12-14", "2026-12-13T10:00Z", mixed],
+    ["2026-12-14", "2026-12-13T10:00:00.001Z", mixed],
+    ["2026-12-23", "2026-12-12T01:00Z", cake, { closedDates: ["2026-12-23"] }],
+    ["2026-12-24", "2026-12-12T01:00Z", cake],
+    ["2026-12-25", "2026-12-12T01:00Z", cake, {
+      closedIntervals: { "2026-12-25": [{ start: "09:00", end: "20:00" }] },
+    }],
+    ["2026-10-17", "2026-10-16T00:00Z", mochi, { preordersEnabled: false }],
+    ["2026-11-01", "2026-10-31T02:00Z", seasonal],
+    ["2026-11-01", "2026-10-31T02:00:00.001Z", seasonal],
+    ["2027-04-04", "2027-04-02T23:00Z", mochi],
+    ["2027-10-03", "2027-10-01T23:00Z", [{ offerId: "cookie-six" }]],
+  ]) {
+    const at = new Date(instant);
+    const accepted = p.renewalServiceSlots(date).filter((time) => {
+      try {
+        validateRenewalPickup(lines, date, time, at, policy);
+        return true;
+      } catch (error) {
+        assert.match(error.message, /PICKUP_TIME_|PREORDER_NOT_OPEN|SEASONAL_PRODUCT_ENDED/);
+        return false;
+      }
+    });
+    assert.deepEqual(renewalPickupSlots(lines, date, at, policy), accepted, date);
+    assert.equal(hasRenewalPickupSlot(lines, date, at, policy), accepted.length > 0, date);
+  }
+});
+
+test("cached service windows keep closures and mutable results isolated between calls", () => {
+  const date = "2026-12-23";
+  const intervals = [{ start: "09:00", end: "21:00" }];
+  const policy = { closedIntervals: { [date]: intervals } };
+  p.renewalServiceSlots(date).splice(0);
+  assert.deepEqual(p.renewalServiceSlots(date, policy), ["21:00"]);
+  intervals[0].end = "21:15";
+  assert.equal(hasRenewalPickupSlot(cake, date, now, policy), false);
+  assert.equal(p.renewalServiceSlots(date).length, 49);
+  assert.equal(hasRenewalPickupSlot(cake, date, now), true);
+});
+
 for (const [date, close, count] of [
   ["2026-10-21", "20:00", 45],
   ["2026-10-23", "20:00", 45],

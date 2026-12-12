@@ -1,34 +1,18 @@
-function formatAud(value) {
-  return 'AUD ' + value.toFixed(2)
-}
+import { renderRenewalLlms } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import home from '../src/content/au-home-v02.json' with { type: 'json' }
 
-export function renderAuLlms(content, additionalEntries = []) {
-  const { site, home, classes, cakePages } = content
-  const cakes = Object.entries(cakePages).map(([slug, cake]) =>
-    '- ' + cake.name + ': ' + cake.description + ' ' + cake.priceSummary + ' '
-      + cake.optionSummary + ' ' + site.url + '/cakes/' + slug,
+export function renderAuLlms({ site }, hogirlEntries = [], { stories = [], services = {}, now = new Date() } = {}) {
+  const serviceLinks = Object.entries(services).map(([path, page]) =>
+    `- ${page.title.split('|')[0].trim()}: ${page.description} ${site.url}${path}`,
   )
-
-  return [
-    '# ' + site.brand + ' Sydney',
-    '',
-    '> ' + home.hero + ' ' + home.pickup,
-    '',
-    'Official AU website: ' + site.url,
-    'Primary service area: ' + site.pickupArea,
-    ...site.socialProfiles.map((url) => 'Official Instagram: ' + url),
-    '',
-    '## Cakes',
-    ...cakes,
-    '',
-    '## Kids cake classes',
-    '- ' + classes.intro,
-    '- Base course/package prices: ' + formatAud(classes.baseLowPrice)
-      + '–' + formatAud(classes.baseHighPrice).replace('AUD ', '') + '.',
-    '- ' + classes.packageSummary,
-    '- ' + classes.extensionSummary,
-    '- ' + site.url + '/classes',
-    ...(additionalEntries.length ? ['', '## HOGIRL', ...additionalEntries] : []),
-    '',
-  ].join('\n')
+  return renderRenewalLlms(site.url, [
+    '', '## Explore the atelier',
+    ...Object.values(home.links).map(link => `- ${link.label}: ${link.description} ${new URL(link.href, site.url).href}`),
+    `- Journal RSS: ${site.url}${home.links.journal.href}/feed.xml`,
+    ...(stories.length ? ['', '## Journal articles', ...[...stories]
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+      .map(story => `- ${story.title} — ${story.excerpt} ${site.url}/journal/${story.slug}`)] : []),
+    '', '## Services & enquiries', ...serviceLinks,
+    ...(hogirlEntries.length ? ['', '## HOGIRL', ...hogirlEntries] : []),
+  ], now)
 }

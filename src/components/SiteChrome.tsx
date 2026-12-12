@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { Menu, ShoppingBag, X } from 'lucide-react'
-import tigerImg from '../assets/tiger.png'
 import heartLogoImg from '../assets/heart_logo.png'
 import headerLogo from '../assets/header-logo.svg'
 import { type Page } from '../lib/app-routes'
@@ -380,7 +379,7 @@ export function SiteFooter({
 
   return (
     <footer className="site-footer">
-      <img className="site-footer-tiger" src={tigerImg} alt="" aria-hidden="true" />
+      <img className="site-footer-tiger" src="/redesign/tiger.png" alt="" aria-hidden="true" />
       <img className="site-footer-heart" src={heartLogoImg} alt="verygood chocolate" />
       <div ref={contentRef} className="site-footer-content">
         <p className="site-footer-service">{copy.service}</p>

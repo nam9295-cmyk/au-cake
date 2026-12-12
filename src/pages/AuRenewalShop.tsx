@@ -4,8 +4,7 @@ import type { StoreSettings } from '../lib/types'
 import AuRenewalBag from './AuRenewalBag'
 import AuRenewalCatalog from './AuRenewalCatalog'
 
-export { RenewalCollection } from './AuRenewalCatalog'
-
+// Synchronous entry for the isolated account tools and server-rendered UI tests.
 export function AuRenewalShop({ path, settings = DEFAULT_SETTINGS }: { path: string; settings?: StoreSettings }) {
   const route = normalizeAuShopPath(path)
   return isRenewalBagPath(route)

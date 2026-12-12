@@ -5,13 +5,14 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {AuRenewalShop} from '../src/pages/AuRenewalShop';
 import {HalloweenMeringueSection} from '../src/components/HalloweenMeringueSection';
 import {RENEWAL_CART_KEY} from '../src/lib/renewal-cart';
-import {CartProvider} from '../src/CartProvider';
+import {CartProvider,useCart} from '../src/CartProvider';
 import {AuLanguageContext} from '../src/lib/au-language';
+function Badge() { return <output>{useCart().itemCount}</output> }
 function render(path:string,language:'en'|'ko'='en',withMeringue=false) {
  const values = new Map(withMeringue ? [[RENEWAL_CART_KEY, JSON.stringify({version:1,lines:[{lineId:'test-meringue',offerId:'halloween-meringue-3',quantity:1},{lineId:'test-cake',offerId:'pave-cake',size:'6in',quantity:1}]})]] : []);
  const storage={get length(){return values.size},key:(i:number)=>[...values.keys()][i]??null,getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value)};
  Object.assign(globalThis,{window:{location:new URL(path,'http://localhost'),localStorage:storage},localStorage:storage});
- return renderToStaticMarkup(<AuLanguageContext.Provider value={{language,setLanguage(){}}}><CartProvider><AuRenewalShop path={path}/></CartProvider></AuLanguageContext.Provider>);
+ return renderToStaticMarkup(<AuLanguageContext.Provider value={{language,setLanguage(){}}}><CartProvider><Badge/><AuRenewalShop path={path}/></CartProvider></AuLanguageContext.Provider>);
 }
 test('meringue detail offers all four packs, per-piece amounts and final pickup in both languages',t=>{
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-10-28T00:00:00Z')});
@@ -44,6 +45,9 @@ test('expired cart retains both products and provides removal guidance instead o
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-02T00:00:00Z')});
  const html=render('/cart','en',true);
  assert.match(html,/Halloween orders have closed/);
+ assert.match(html,/<output>1<\/output>/);
+ t.mock.timers.setTime(Date.parse('2026-10-28T00:00:00Z'));
+ assert.match(render('/cart','en',true),/<output>2<\/output>/);
  assert.match(html,/Halloween Meringue Pops/);assert.match(html,/Pavé Whole Cake/);
  assert.match(html,/>Remove /);assert.match(html,/disabled=""[^>]*>Send request/);
 });

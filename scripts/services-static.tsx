@@ -12,7 +12,7 @@ export function renderServicePage(path: string) {
     <div className="app-shell au-redesign-shell">
       <AuRedesignHeader cartItemCount={0} />
       {path === '/custom-cakes' || path === '/business' ? (
-        <AuServiceLandingPage kind={path === '/custom-cakes' ? 'custom-cakes' : 'business'} />
+        <AuServiceLandingPage staticFallback kind={path === '/custom-cakes' ? 'custom-cakes' : 'business'} />
       ) : path === '/customer-stories/korea' ? (
         <KoreaCustomerStoriesPage />
       ) : (

@@ -7,6 +7,7 @@ export function useHalloweenAvailability() {
   useEffect(() => {
     const refresh = () => setAvailable(halloweenMeringueAvailable())
     const remaining = Date.parse(HALLOWEEN_ORDER_DEADLINE) - Date.now() + 1
+    if (remaining <= 0 && !available) return
     const timer = window.setTimeout(refresh, Math.max(0, Math.min(remaining, 2_147_483_647)))
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
@@ -15,6 +16,6 @@ export function useHalloweenAvailability() {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
+  }, [available])
   return available
 }

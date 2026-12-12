@@ -13,7 +13,7 @@
 
 @media (max-width: 767px) {
   .home-tiger-background {
-    background-image: url('../assets/tiger-pattern-mobile.webp');
+    background-image: url('/redesign/tiger-pattern-mobile.webp');
     opacity: 0.09;
   }
 }

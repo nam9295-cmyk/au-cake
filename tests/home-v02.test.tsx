@@ -115,22 +115,20 @@ test('Home membership agrees with the renewal catalogue',()=>{
 })
 
 // SSR-rendered card exercises bilingual markup; session lifecycle/Escape tested in Chrome.
-test('Home notice switches at the Sydney launch time and keeps bilingual campaign dismissals independent', async (t) => {
+test('Bouquet notice uses live prices and only reads the active session and Sydney day keys', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T20:46:42.999+11:00') })
-  const { MiniCakeLaunchNotice } = await import('../src/components/MiniCakeLaunchNotice')
+  const { HomeCampaignNotice } = await import('../src/components/HomeCampaignNotice')
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
   const originalLocal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const hiddenDays = new Map<string, string>()
   const seenDays = new Map<string, string>()
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => hiddenDays.get(key) } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-smore-bouquet-launch-hidden-day'); return hiddenDays.get(key) } } })
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => seenDays.get(key) } })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-smore-bouquet-launch-seen-v1'); return seenDays.get(key) } } })
   try {
-    hiddenDays.set('au-mini-cake-launch-hidden-day', '2026-11-28')
-    seenDays.set('au-mini-cake-launch-seen-v2', '2026-11-28')
     for (const language of ['en', 'ko'] as const) {
-      const html = renderToStaticMarkup(<MiniCakeLaunchNotice language={language} />)
+      const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
       const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1]
       assert.ok(titleId && html.includes(`<h2 id="${titleId}">`))
       for (const [count, price] of [[3, 15], [5, 22]]) {
@@ -144,60 +142,16 @@ test('Home notice switches at the Sydney launch time and keeps bilingual campaig
       assert.match(html, /<dialog/); assert.match(html, language === 'ko' ? /오늘 하루 안 보기/ : /Don&#x27;t show again today/)
     }
     hiddenDays.set('au-smore-bouquet-launch-hidden-day', '2026-11-28')
-    assert.equal(renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />), '')
+    assert.equal(renderToStaticMarkup(<HomeCampaignNotice language="en" />), '')
     hiddenDays.clear()
     seenDays.set('au-smore-bouquet-launch-seen-v1', '2026-11-28')
-    assert.equal(renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />), '')
+    assert.equal(renderToStaticMarkup(<HomeCampaignNotice language="en" />), '')
 
-    t.mock.timers.setTime(Date.parse('2026-11-28T20:46:43+11:00'))
-    const returning = renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />)
-    assert.match(returning, /data-campaign="almonds"/)
-    assert.doesNotMatch(returning, /data-campaign="bouquet"/)
-    seenDays.clear()
-    const stack = renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />)
-    const dialogs = [...stack.matchAll(/<dialog\b[\s\S]*?<\/dialog>/g)].map(([markup]) => markup)
-    assert.equal(dialogs.length, 2)
-    assert.match(dialogs[0], /data-campaign="bouquet"/)
-    assert.match(dialogs[1], /data-campaign="almonds"/)
-    const ids = [...stack.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
-    assert.equal(new Set(ids).size, ids.length)
-    for (const dialog of dialogs) {
-      for (const attribute of ['aria-labelledby', 'aria-describedby']) {
-        const reference = dialog.match(new RegExp(`${attribute}="([^"]+)"`))?.[1]
-        assert.ok(reference && dialog.includes(`id="${reference}"`))
-      }
-    }
-    // A previously dismissed bouquet announcement cannot suppress the new campaign.
-    hiddenDays.set('au-smore-bouquet-launch-hidden-day', '2026-11-28')
-    seenDays.set('au-smore-bouquet-launch-seen-v1', '2026-11-28')
-    for (const language of ['en', 'ko'] as const) {
-      const html = renderToStaticMarkup(<MiniCakeLaunchNotice language={language} />)
-      assert.match(html, /href="\/chocolates\/almond-chocoball\?offer=almond-triangle-gift-4x60g"/)
-      const giftTitle = language === 'ko' ? '아몬드 초콜릿 4박스' : '4 Boxes of Almond Chocolates'
-      const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1]
-      assert.ok(titleId && html.includes(`<h2 id="${titleId}">${giftTitle}</h2>`))
-      assert.match(html, language === 'ko' ? /블랙프라이데이 × 연말 얼리버드/ : /Black Friday × Holiday Early Bird/)
-      assert.match(html, /<s>AUD 50<\/s>/)
-      assert.match(html, /<strong>AUD 40<\/strong>/)
-      assert.match(html, language === 'ko' ? /20% 할인/ : /20% off/)
-      assert.match(html, language === 'ko' ? /12월 6일/ : /6 December/)
-      assert.match(html, /gift-unboxing-480\.webp 480w, \/products\/almond\/gift-unboxing-960\.webp 960w/)
-      assert.match(html, language === 'ko' ? /크림색 선물 상자의 뚜껑/ : /cream gift box lid/)
-      assert.doesNotMatch(html, /strawberry-popup/)
-    }
-    hiddenDays.set('au-almond-gift-2026-hidden-day', '2026-11-28')
-    assert.equal(renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />), '')
-    hiddenDays.delete('au-smore-bouquet-launch-hidden-day')
-    seenDays.delete('au-smore-bouquet-launch-seen-v1')
-    const bouquetOnly = renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />)
-    assert.match(bouquetOnly, /New: S’more Bouquet/)
-    assert.doesNotMatch(bouquetOnly, /Black Friday/)
-    t.mock.timers.setTime(Date.parse('2026-12-06T23:59:59+11:00'))
-    assert.match(renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />), /Black Friday/)
-    t.mock.timers.setTime(Date.parse('2026-12-07T00:00:00+11:00'))
-    const afterSale = renderToStaticMarkup(<MiniCakeLaunchNotice language="en" />)
-    assert.match(afterSale, /New: S’more Bouquet/)
-    assert.doesNotMatch(afterSale, /data-campaign="almonds"/)
+    t.mock.timers.setTime(Date.parse('2026-11-29T00:00:00+11:00'))
+    const nextDay = renderToStaticMarkup(<HomeCampaignNotice language="en" />)
+    assert.match(nextDay, /New: S’more Bouquet/)
+    assert.match(nextDay, /From AUD 5.50/)
+    assert.doesNotMatch(nextDay, /Black Friday|strawberry-popup/)
   } finally {
     if (originalLocal) Object.defineProperty(globalThis, 'localStorage', originalLocal)
     else Reflect.deleteProperty(globalThis, 'localStorage')

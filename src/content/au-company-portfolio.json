@@ -1161,10 +1161,5 @@
     "collection": "/cakes",
     "chocolates": "/chocolates",
     "custom": "/cakes/custom-cake"
-  },
-  "seo": {
-    "title": "Company Portfolio | verygood chocolate",
-    "description": "Handcrafted cakes and treats in Sydney, thoughtful café consulting, and digital invitations in beta.",
-    "image": { "src": "/portfolio/editorial/hero-wide.webp", "width": 1200, "height": 530 }
   }
 }

@@ -1,6 +1,6 @@
 import type { PublicReview } from './public-reviews.js'
 
-const DEMO_REVIEW_PHOTO_URL = new URL('../assets/demo-review-cake.webp', import.meta.url).href
+const DEMO_REVIEW_PHOTO_URL = '/redesign/hero-cake-2.webp'
 
 const DEMO_REVIEWS: readonly PublicReview[] = [
   {

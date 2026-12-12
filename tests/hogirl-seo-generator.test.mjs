@@ -45,6 +45,7 @@ async function generate({ fixture, mediaOrigin }) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      VITE_MARKET: 'AU',
       NODE_ENV: fixture ? 'test' : process.env.NODE_ENV,
       HOGIRL_TEST_FIXTURE: fixture ? '1' : '',
       HOGIRL_TEST_FIXTURE_ACK: fixture ? 'test-only' : '',

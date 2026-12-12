@@ -1,11 +1,9 @@
 import { renewalSeoPages, seoRobots, classArchiveSeo } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
-import portfolio from '../content/au-company-portfolio.json' with { type: 'json' }
+import portfolioSeo from '../content/au-portfolio-seo.json' with { type: 'json' }
 import homeV02 from '../content/au-home-v02.json' with { type: 'json' }
 import serviceRoutes from '../content/au-service-routes.json' with { type: 'json' }
 import serviceLandings from '../content/au-service-landings-seo.json' with { type: 'json' }
-import { getCakeDetailBySlug } from './cake-detail.js'
-import { getAuCakeCatalog } from './cake-catalog.js'
-import { getAuChocolatePreview } from './au-chocolate-preview.js'
+import { getKrSeoConfig } from './kr-seo.js'
 import { marketConfig } from './market.js'
 import {
   getPublicCakePage,
@@ -14,7 +12,6 @@ import {
   getPublicRoutePage,
   SITE_URL,
 } from './public-content.js'
-import type { PublicCakePage } from './public-content.js'
 
 const publicContent = getAuPublicContent()
 const brand = publicContent.site.brand
@@ -54,37 +51,6 @@ const organization: Record<string, unknown> = {
   },
 }
 
-const cakeListItems = getAuCakeCatalog().map((entry, index) => {
-  const detail = getCakeDetailBySlug(entry.slug, 'en')
-  return {
-    '@type': 'ListItem',
-    position: index + 1,
-    name: detail?.name || entry.slug,
-    url: `${SITE_URL}/cakes/${entry.slug}`,
-  }
-})
-
-const cakeItemList: Record<string, unknown> = {
-  '@type': 'ItemList',
-  '@id': `${SITE_URL}/cakes#item-list`,
-  name: `${publicContent.site.brand} Sydney cake catalogue`,
-  numberOfItems: cakeListItems.length,
-  itemListElement: cakeListItems,
-}
-
-const homeFaqPage: Record<string, unknown> = {
-  '@type': 'FAQPage',
-  '@id': `${SITE_URL}/#faq`,
-  mainEntity: publicContent.home.faq.map((item) => ({
-    '@type': 'Question',
-    name: item.question,
-    acceptedAnswer: {
-      '@type': 'Answer',
-      text: item.answer,
-    },
-  })),
-}
-
 function getBreadcrumbList(pathname: string, name: string): Record<string, unknown> {
   return {
     '@type': 'BreadcrumbList',
@@ -103,137 +69,44 @@ const publicSeo: Record<string, SeoConfig> = {
     description: page.description,
     canonical: `${SITE_URL}${path}`,
   }])),
-  '/': {
-    title: getPublicRoutePage('/')!.title,
-    description: marketConfig.market === 'AU' ? homeV02.description : getPublicRoutePage('/')!.description,
-    canonical: SITE_URL,
-    structuredData: [
-      organization,
-      {
-        '@type': 'WebSite',
-        '@id': `${SITE_URL}/#website`,
-        url: SITE_URL,
-        name: `${publicContent.site.brand} Sydney`,
-        publisher: { '@id': `${SITE_URL}/#organization` },
-        inLanguage: 'en-AU',
-      },
-      cakeItemList,
-      homeFaqPage,
-    ],
-  },
-  '/classes': {
-    title: getPublicRoutePage('/classes')!.title,
-    description: getPublicRoutePage('/classes')!.description,
-    canonical: `${SITE_URL}/classes`,
-    structuredData: [
-      organization,
-      {
-        '@type': 'Course',
-        '@id': `${SITE_URL}/classes#course`,
-        name: publicContent.classes.courseName,
-        description: publicContent.classes.courseDescription,
-        url: `${SITE_URL}/classes`,
-        provider: { '@id': `${SITE_URL}/#organization` },
-        educationalLevel: publicContent.classes.educationalLevel,
-        inLanguage: publicContent.site.language,
-        offers: {
-          '@type': 'AggregateOffer',
-          url: `${SITE_URL}/class-reserve`,
-          priceCurrency: 'AUD',
-          lowPrice: publicContent.classes.baseLowPrice,
-          highPrice: publicContent.classes.baseHighPrice,
-        },
-      },
-    ],
-  },
   '/reviews': {
     title: getPublicRoutePage('/reviews')!.title,
     description: getPublicRoutePage('/reviews')!.description,
     canonical: `${SITE_URL}/reviews`,
     structuredData: [organization],
   },
-  '/cakes': {
-    title: getPublicRoutePage('/cakes')!.title,
-    description: getPublicRoutePage('/cakes')!.description,
-    canonical: `${SITE_URL}/cakes`,
-    structuredData: [
-      organization,
-      {
-        '@type': 'CollectionPage',
-        '@id': `${SITE_URL}/cakes#collection`,
-        name: publicContent.catalogue.collectionName,
-        description: publicContent.catalogue.description,
-        url: `${SITE_URL}/cakes`,
-        mainEntity: `${SITE_URL}/cakes#item-list`,
-      },
-      cakeItemList,
-    ],
-  },
 }
 
-function productFromPublicPage(pathname: string, page: PublicCakePage, noindex = false): SeoConfig {
+// Only legacy pages have metadata outside the renewal catalogue. They never advertise offers.
+function getLegacyCakeSeo(pathname: string): SeoConfig | null {
+  const slug = /^\/cakes\/([a-z0-9-]+)$/.exec(pathname)?.[1]
+  if (!slug || !isLegacyCakePublicPage(slug)) return null
+  const page = getPublicCakePage(slug)
+  if (!page) return null
   const image = page.imagePath ? `${SITE_URL}${page.imagePath}` : undefined
   const imageAttributes = image
     ? { image, imageType: page.imageType, imageWidth: page.imageWidth, imageHeight: page.imageHeight }
     : {}
   const breadcrumb = getBreadcrumbList(pathname, page.name)
 
-  if (page.schema === 'webpage-only') {
-    return {
-      title: page.title,
-      description: page.description,
-      canonical: `${SITE_URL}${pathname}`,
-      ...(noindex ? { noindex: true } : {}),
-      ogType: 'website',
-      ...imageAttributes,
-      structuredData: [
-        {
-          '@type': 'WebPage',
-          '@id': `${SITE_URL}${pathname}#webpage`,
-          name: page.name,
-          description: page.description,
-          url: `${SITE_URL}${pathname}`,
-        },
-        breadcrumb,
-      ],
-    }
-  }
-
-  const product: Record<string, unknown> = {
-    '@type': 'Product',
-    '@id': `${SITE_URL}${pathname}#product`,
-    name: page.name,
-    description: page.description,
-    ...(image ? { image } : {}),
-    brand: { '@type': 'Brand', name: publicContent.site.brand },
-    category: 'Made-to-order cake',
-    offers: {
-      '@type': 'Offer',
-      url: `${SITE_URL}${pathname}`,
-      priceCurrency: 'AUD',
-      price: page.startingPrice,
-      ...('availability' in page && page.availability ? { availability: page.availability } : {}),
-      seller: { '@type': 'Organization', name: publicContent.site.brand, url: SITE_URL },
-    },
-  }
-
   return {
     title: page.title,
     description: page.description,
     canonical: `${SITE_URL}${pathname}`,
-    ...(noindex ? { noindex: true } : {}),
-    ogType: 'product',
-    ...(image ? {} : { omitImage: true }),
+    noindex: true,
+    ogType: 'website',
     ...imageAttributes,
-    structuredData: [product, breadcrumb],
+    structuredData: [
+      {
+        '@type': 'WebPage',
+        '@id': `${SITE_URL}${pathname}#webpage`,
+        name: page.name,
+        description: page.description,
+        url: `${SITE_URL}${pathname}`,
+      },
+      breadcrumb,
+    ],
   }
-}
-
-function getCakeDetailSeo(pathname: string): SeoConfig | null {
-  const match = /^\/cakes\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(pathname)
-  if (!match) return null
-  const page = getPublicCakePage(match[1])
-  return page ? productFromPublicPage(pathname, page, isLegacyCakePublicPage(match[1])) : null
 }
 
 const privateSeo: Record<string, SeoConfig> = {
@@ -305,40 +178,26 @@ function removeMeta(selector: string) {
 
 
 export function getSeoConfig(pathname: string): SeoConfig {
-  if (marketConfig.market === 'AU') {
-    pathname = pathname.split('?')[0].replace(/\.html$/, '').replace(/\/+$/, '') || '/'
-    if (pathname === '/classes') return classArchiveSeo(SITE_URL)
-  }
-  const service = marketConfig.market === 'AU' && serviceSeoPages.find(route => route.path === pathname.replace(/\/$/, ''))
+  if (marketConfig.market === 'KR') return getKrSeoConfig(pathname)
+  pathname = pathname.split('?')[0].replace(/\.html$/, '').replace(/\/+$/, '') || '/'
+  if (pathname === '/classes') return classArchiveSeo(SITE_URL)
+  const service = serviceSeoPages.find(route => route.path === pathname)
   if (service) return { title: service.title, description: service.description, canonical: `${SITE_URL}${service.path}`, structuredData: [{ '@type': 'WebPage', name: service.title, url: `${SITE_URL}${service.path}`, inLanguage: 'en-AU' }] }
-  const renewed = marketConfig.market === 'AU' && renewalSeoPages(SITE_URL, publicContent, homeV02)[pathname.replace(/\/$/, '') || '/']
+  const renewed = renewalSeoPages(SITE_URL, publicContent, homeV02)[pathname]
   if (renewed) return renewed
-  if (marketConfig.market === 'AU' && /^\/cakes\/(lemon-cake|fresh-strawberry-vanilla-cream-cake)$/.test(pathname)) return {title: 'Current menu | verygood chocolate', description: 'Explore our current menu.', canonical: `${SITE_URL}${pathname}`, noindex: true}
-  if (marketConfig.market === 'AU' && (pathname === '/portfolio' || pathname === '/portfolio/')) {
-    const image = portfolio.seo.image
+  if (pathname === '/cakes/fresh-strawberry-vanilla-cream-cake') return {title: 'Current menu | verygood chocolate', description: 'Explore our current menu.', canonical: `${SITE_URL}${pathname}`, noindex: true}
+  if (pathname === '/portfolio') {
+    const image = portfolioSeo.image
     return {
-      title: portfolio.seo.title, description: portfolio.seo.description,
+      title: portfolioSeo.title, description: portfolioSeo.description,
       canonical: `${SITE_URL}/portfolio`,
       image: `${SITE_URL}${image.src}`, imageType: 'image/webp', imageWidth: image.width, imageHeight: image.height,
-      structuredData: [{ '@type': 'AboutPage', '@id': `${SITE_URL}/portfolio#webpage`, name: portfolio.seo.title, url: `${SITE_URL}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${SITE_URL}/#organization` } }, organization],
+      structuredData: [{ '@type': 'AboutPage', '@id': `${SITE_URL}/portfolio#webpage`, name: portfolioSeo.title, url: `${SITE_URL}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${SITE_URL}/#organization` } }, organization],
     }
   }
-  const chocolateSlug = /^\/chocolates\/([a-z0-9-]+)$/.exec(pathname)?.[1]
-  const chocolate = chocolateSlug ? getAuChocolatePreview(chocolateSlug) : null
-  if (marketConfig.market === 'AU' && (pathname === '/chocolates' || chocolate)) {
-    return {
-      title: `${chocolate?.name || 'Chocolates'} | ${brand}`,
-      description: 'Explore the verygood chocolate collection, choose your pack and request Melrose Park pick-up.',
-      canonical: `${SITE_URL}${pathname}`,
-      noindex: true,
-      omitImage: true,
-    }
-  }
-  if (pathname === '/cakes/custom-cake/') return publicSeo['/cakes/custom-cake']
   if (publicSeo[pathname]) return publicSeo[pathname]
-  const cakeDetailSeo = getCakeDetailSeo(pathname)
+  const cakeDetailSeo = getLegacyCakeSeo(pathname)
   if (cakeDetailSeo) return cakeDetailSeo
-  if (pathname === '/review.html') return privateSeo['/review']
   if (privateSeo[pathname]) return privateSeo[pathname]
   if (pathname.startsWith('/admin')) {
     return {

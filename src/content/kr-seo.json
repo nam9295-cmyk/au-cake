@@ -1,0 +1,22 @@
+{
+  "url": "https://cake.verygood-chocolate.com",
+  "brand": "베리굿초콜릿",
+  "language": "ko-KR",
+  "pages": {
+    "/": { "title": "베리굿초콜릿 | 대구 케이크 예약", "description": "대구 수성구 베리굿초콜릿의 케이크를 살펴보고 매장 픽업을 예약하세요." },
+    "/cakes": { "title": "케이크 | 베리굿초콜릿", "description": "베리굿초콜릿의 케이크 종류와 예약 정보를 확인하세요." },
+    "/cakes/custom-cake": { "title": "맞춤 케이크 | 베리굿초콜릿", "description": "베리굿초콜릿 맞춤 케이크 문의 안내입니다." },
+    "/classes": { "title": "케이크 클래스 | 베리굿초콜릿", "description": "베리굿초콜릿의 케이크 클래스 안내입니다." },
+    "/reviews": { "title": "고객 후기 | 베리굿초콜릿", "description": "베리굿초콜릿을 이용한 고객의 후기를 확인하세요." }
+  },
+  "privatePaths": [
+    "/cart", "/reserve", "/complete", "/lookup", "/class-reserve", "/class-complete",
+    "/custom-cake/complete", "/calendar", "/review", "/admin", "/admin/login",
+    "/admin/reservations", "/admin/custom-cakes", "/admin/classes", "/admin/reviews"
+  ],
+  "legacyPaths": [
+    "/cakes/buttercream-cake", "/cakes/fresh-strawberry-chocolate-cream-cake",
+    "/cakes/chocolate-pound-cake-and-cupcakes", "/cakes/chocolatiers-basque-cheesecake",
+    "/cakes/vanilla-fresh-cream-cake"
+  ]
+}

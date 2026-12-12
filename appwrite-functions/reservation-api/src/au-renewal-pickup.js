@@ -12,13 +12,14 @@ import {
   addDaysToDateValue,
 } from "./reservation-input-policy.js";
 export const RENEWAL_PREORDER_DATE = "2026-10-16";
+export { sydneyDateValue };
 // D02 resolved: approved hours are fixed; activation flags do not redefine the schedule.
-export function validateRenewalPickup(
+function validatePickupTiming(
   lines,
   date,
   time,
   now,
-  { preordersEnabled = false, closedDates = [], closedIntervals = {} } = {},
+  { preordersEnabled = false } = {},
 ) {
   if (
     !isValidDateValue(date) ||
@@ -54,19 +55,30 @@ export function validateRenewalPickup(
     )
       fail("PICKUP_TIME_TOO_SOON");
   }
-  if (!isRenewalServiceTime(date, time, { closedDates, closedIntervals }))
+  return instant;
+}
+export function validateRenewalPickup(lines, date, time, now, policy = {}) {
+  const instant = validatePickupTiming(lines, date, time, now, policy);
+  if (!isRenewalServiceTime(date, time, policy))
     fail("PICKUP_TIME_UNAVAILABLE");
   return instant;
 }
-export function renewalPickupSlots(lines, date, now, policy = {}) {
-  const slots = [];
-  for (const time of renewalServiceSlots(date, policy)) {
+
+// Candidates already obey the schedule and closures. Do not rebuild the
+// entire day for each slot. Direct order submissions still check both rules.
+function meetsPickupTiming(lines, date, now, policy) {
+  return (time) => {
     try {
-      validateRenewalPickup(lines, date, time, now, policy);
-      slots.push(time);
+      validatePickupTiming(lines, date, time, now, policy);
+      return true;
     } catch {
-      /* unavailable slot */
+      return false;
     }
-  }
-  return slots;
+  };
+}
+export function hasRenewalPickupSlot(lines, date, now, policy = {}) {
+  return renewalServiceSlots(date, policy).some(meetsPickupTiming(lines, date, now, policy));
+}
+export function renewalPickupSlots(lines, date, now, policy = {}) {
+  return renewalServiceSlots(date, policy).filter(meetsPickupTiming(lines, date, now, policy));
 }

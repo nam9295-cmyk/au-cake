@@ -1,3 +1,4 @@
+import { mochiStartingPrice } from "./mochi-price";
 import { getCustomCakeMenuCards } from './custom-cake-menu';
 import { RENEWAL_CARDS } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 import { RENEWAL_OFFERS } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
@@ -36,7 +37,7 @@ export function getAuHomeCollections(language: Language) {
       href: card.href,
       price:
         card.id === "mochi"
-          ? (language === "ko" ? "개당 AUD 8.00부터" : "From AUD 8.00 each")
+          ? mochiStartingPrice(language)
           : RENEWAL_OFFERS[card.offers[0]].price === null ||
               RENEWAL_OFFERS[card.offers[0]].provisional
             ? ""

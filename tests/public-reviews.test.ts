@@ -108,7 +108,7 @@ test('demo fixtures require explicit dev demo mode and remain realistic with one
   assert.equal(fixtures.every((review: PublicReview) => review.rating === 5), true)
   assert.deepEqual(fixtures.map((review: PublicReview) => review.displayName), ['Amelia', 'Ruby'])
   assert.equal(new Set(fixtures.map((review: PublicReview) => review.id)).size, 2)
-  assert.equal(fixtures.filter((review: PublicReview) => review.hasPhoto && review.thumbnailUrl?.endsWith('/assets/demo-review-cake.webp') && review.photoUrl === review.thumbnailUrl).length, 1)
+  assert.equal(fixtures.filter((review: PublicReview) => review.hasPhoto && review.thumbnailUrl === '/redesign/hero-cake-2.webp' && review.photoUrl === review.thumbnailUrl).length, 1)
   assert.equal(fixtures.filter((review: PublicReview) => !review.hasPhoto && review.thumbnailUrl === null && review.photoUrl === null).length, 1)
 })
 

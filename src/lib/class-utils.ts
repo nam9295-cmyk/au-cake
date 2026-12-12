@@ -116,7 +116,19 @@ export function getClassCalendarMonthLabel(monthKey: string, locale = 'en-AU') {
     .format(parseClassCalendarMonth(monthKey))
 }
 
-export function getBookingCalendarMonthDays(monthKey: string, minDate: string, weekendsOnly: boolean): ClassCalendarDay[] {
+interface CalendarAvailability {
+  loading?: boolean
+  allowedWeekdays?: readonly number[]
+  maxDate?: string
+  isDateDisabled?: (date: string) => boolean
+}
+
+export function getBookingCalendarMonthDays(
+  monthKey: string,
+  minDate: string,
+  weekendsOnly: boolean,
+  { loading, allowedWeekdays, maxDate, isDateDisabled }: CalendarAvailability = {},
+): ClassCalendarDay[] {
   const month = parseClassCalendarMonth(monthKey)
   const gridStart = new Date(month)
   gridStart.setUTCDate(1 - month.getUTCDay())
@@ -125,14 +137,19 @@ export function getBookingCalendarMonthDays(monthKey: string, minDate: string, w
     const date = new Date(gridStart)
     date.setUTCDate(gridStart.getUTCDate() + index)
     const isoDate = date.toISOString().slice(0, 10)
-    const isWeekend = date.getUTCDay() === 0 || date.getUTCDay() === 6
+    const weekday = date.getUTCDay()
+    const isWeekend = weekday === 0 || weekday === 6
     const inCurrentMonth = isoDate.slice(0, 7) === monthKey
     return {
       isoDate,
       dayNumber: date.getUTCDate(),
       inCurrentMonth,
       isWeekend,
-      disabled: !inCurrentMonth || (weekendsOnly && !isWeekend) || isoDate < minDate,
+      // Only consult product availability for otherwise selectable dates.
+      disabled: !inCurrentMonth || (weekendsOnly && !isWeekend) || isoDate < minDate
+        || loading === true || (maxDate !== undefined && isoDate > maxDate)
+        || (allowedWeekdays !== undefined && !allowedWeekdays.includes(weekday))
+        || (isDateDisabled?.(isoDate) ?? false),
     }
   })
 }

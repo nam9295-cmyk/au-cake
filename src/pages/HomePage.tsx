@@ -2,7 +2,7 @@ import { PosterWall } from '../components/PosterWall'
 import { InvitationShowcase } from '../components/InvitationShowcase'
 import { HomeCollectionSection } from '../components/HomeCollectionSection'
 import { HalloweenMeringueSection } from '../components/HalloweenMeringueSection'
-import { MiniCakeLaunchNotice } from "../components/MiniCakeLaunchNotice"
+import { HomeCampaignNotice } from "../components/HomeCampaignNotice"
 import { renewalPickupCopy } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import { AU_PUBLIC_NAV } from '../lib/au-public-navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -135,7 +135,7 @@ function AuHomePage({
   return (
     <div className="home-redesign-wrap au-home-v02">
       <AuRedesignHeader cartItemCount={cartItemCount} home />
-      <MiniCakeLaunchNotice language={language} onVisibilityChange={setNoticeVisible} />
+      <HomeCampaignNotice language={language} onVisibilityChange={setNoticeVisible} />
       <section className="rd-hero" aria-labelledby="au-home-title">
         <AuHeroVideo enabled={!noticeVisible} />
         <div className="au-v02-hero-copy">

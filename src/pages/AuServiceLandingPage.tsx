@@ -11,7 +11,7 @@ import { useAuLanguage } from '../lib/au-language'
 
 const instagram = publicContent.site.socialProfiles.find((url) => url.startsWith('https://www.instagram.com/'))!
 
-export function AuServiceLandingPage({ kind }: { kind: 'custom-cakes' | 'business' }) {
+export function AuServiceLandingPage({ kind, staticFallback = false }: { kind: 'custom-cakes' | 'business'; staticFallback?: boolean }) {
   const { language, t } = useAuLanguage()
   const [search, setSearch] = useState(() => typeof window === 'undefined' ? '' : window.location.search)
   const [copied, setCopied] = useState(false)
@@ -50,15 +50,17 @@ export function AuServiceLandingPage({ kind }: { kind: 'custom-cakes' | 'busines
         <>
           <h1 id="service-title">{t('Custom Cakes', '커스텀 케이크')}</h1>
           <CustomCakeMenuCards collection />
-          {new URLSearchParams(search).get('service') === 'private-class' && <section id="private-class-enquiry" className="au-private-class-enquiry" aria-labelledby="private-class-title">
-            <h2 id="private-class-title" tabIndex={-1}>{className}</h2>
+          {(staticFallback || new URLSearchParams(search).get('service') === 'private-class') && <section id="private-class-enquiry" className="au-private-class-enquiry" aria-labelledby="private-class-title">
+            <h2 id="private-class-title" tabIndex={-1}>{staticFallback ? t('Private cake classes', '프라이빗 케이크 클래스') : className}</h2>
             <p>{t('Enquire for pricing', '수업료 문의')}</p>
             <p>{t('Contact us to discuss class details and availability.', '수업 내용과 가능 일정은 문의 후 안내합니다.')}</p>
-            <p>{enquiryText}</p>
-            <button className="au-service-button" type="button" onClick={async () => {
-              try { await navigator.clipboard.writeText(enquiryText); setCopied(true) } catch { setCopied(false) }
-            }}>{t('Copy enquiry text', '문의 문구 복사')}</button>
-            <span role="status">{copied ? t('Copied', '복사했습니다') : ''}</span>
+            {!staticFallback && <>
+              <p>{enquiryText}</p>
+              <button className="au-service-button" type="button" onClick={async () => {
+                try { await navigator.clipboard.writeText(enquiryText); setCopied(true) } catch { setCopied(false) }
+              }}>{t('Copy enquiry text', '문의 문구 복사')}</button>
+              <span role="status">{copied ? t('Copied', '복사했습니다') : ''}</span>
+            </>}
             <a className="au-service-text-link" href={instagram} target="_blank" rel="noreferrer">{t('Enquire on Instagram', '인스타그램으로 문의')}</a>
           </section>}
           <section className="au-service-classes" aria-labelledby="service-classes-title">

@@ -29,7 +29,6 @@ async (page) => {
   try {
     await probe.setViewportSize({ width: 390, height: 844 })
     await probe.emulateMedia({ reducedMotion: 'reduce' })
-    // This loading check opens the bouquet notice, even during seasonal campaigns.
     await probe.clock.setFixedTime(new Date('2026-11-28T12:00:00+11:00'))
     const releaseHome = await holdNextResource(homeModule)
     try {
@@ -37,10 +36,10 @@ async (page) => {
       await probe.waitForFunction(isLoading, undefined, { polling: 50 })
       check(await probe.evaluate(() => getComputedStyle(document.querySelector('#au-page-loading > span'), '::after').animationName === 'none'), 'Reduced motion still animates the line')
     } finally { releaseHome() }
-    await probe.locator('.mini-cake-launch-notice[open]').waitFor()
+    await probe.locator('.home-campaign-notice[open]').waitFor()
     check(!(await probe.evaluate(isLoading)), 'The ready home is covered')
     await probe.emulateMedia({ reducedMotion: 'no-preference' })
-    await probe.locator('.mini-cake-launch-photo').first().evaluate(img => img.decode())
+    await probe.locator('.home-campaign-photo').first().evaluate(img => img.decode())
     check(!videoRequests.length, 'Video requested behind the launch notice')
 
     // Hold the destination HTML long enough to catch an outgoing overlay on the open dialog.
@@ -51,7 +50,7 @@ async (page) => {
       }
       new MutationObserver(mark).observe(document.documentElement, { attributes: true })
     })
-    const shop = probe.locator('.mini-cake-launch-order[href$="offer=smore-bouquet-3"]')
+    const shop = probe.locator('.home-campaign-order[href$="offer=smore-bouquet-3"]')
     const destination = new URL(await shop.getAttribute('href'), origin)
     await probe.route(destination.href, async route => {
       await new Promise(resolve => setTimeout(resolve, 900))
@@ -119,9 +118,6 @@ async (page) => {
         check(await topNotice.evaluate(dialog => dialog.contains(document.activeElement)), 'Keyboard focus escaped the front announcement')
         check(await tab.locator('.rd-hero-photo-wrap video').count() === 0, 'Hero started while an announcement was still open')
       }
-      await checkFront('4 Boxes of Almond Chocolates')
-      check(await tab.locator('dialog[open][data-campaign="bouquet"]').count() === 1, 'The bouquet is missing from beneath the almond offer')
-      await topNotice.getByRole('button', { name: "Don't show again today" }).click()
       await checkFront('New: S’more Bouquet')
       await tab.keyboard.press('Escape')
       await topNotice.waitFor({ state: 'hidden' })
@@ -138,14 +134,20 @@ async (page) => {
       await bouquet.getByRole('link', { name: 'Shop 5 Sticks' }).click()
       await secondTab.waitForURL(url => url.pathname === '/cakes/smore-bouquet' && url.searchParams.get('offer') === 'smore-bouquet-5')
       await secondTab.locator('button.cake-detail-option[aria-pressed="true"]').filter({ hasText: '5 sticks' }).waitFor()
+      await secondTab.goto(origin)
+      await secondTab.locator('.rd-hero-photo-wrap video').waitFor({ state: 'attached' })
       await tab.clock.setFixedTime(new Date('2026-11-29T00:01:00+11:00'))
       await tab.goto(origin)
-      await checkFront('4 Boxes of Almond Chocolates')
-      await topNotice.getByRole('link', { name: 'Shop the gift set' }).click()
-      await tab.waitForURL(url => url.pathname === '/chocolates/almond-chocoball' && url.searchParams.get('offer') === 'almond-triangle-gift-4x60g')
-      await tab.goto(origin)
+      await checkFront('New: S’more Bouquet')
+      await topNotice.getByRole('button', { name: "Don't show again today" }).click()
+      await secondTab.clock.setFixedTime(new Date('2026-11-29T00:02:00+11:00'))
+      await secondTab.reload()
+      await secondTab.locator('.rd-hero-photo-wrap video').waitFor({ state: 'attached' })
+      check(await bouquet.count() === 0, 'Day dismissal did not carry across tabs')
+      await tab.clock.setFixedTime(new Date('2026-11-30T00:01:00+11:00'))
+      await tab.reload()
       await checkFront('New: S’more Bouquet')
     } finally { await seasonal.close() }
-    return { slowFirstHome: true, reducedMotion: true, popupVideoDeferred: true, seasonalPopupOrder: true, product: true, back: true, journal: true, returnHome: true, retry: true }
+    return { slowFirstHome: true, reducedMotion: true, popupVideoDeferred: true, bouquetDismissals: true, product: true, back: true, journal: true, returnHome: true, retry: true }
   } finally { await probe.close() }
 }

@@ -20,7 +20,6 @@ import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
-import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { renewalSelectionHref } from "../lib/renewal-cart";
 import { receiveReviewCoupon } from "../lib/review-coupon-client";
 
@@ -115,10 +114,11 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   const [availability, setAvailability] = useState<'checking' | 'failed' | 'checked'>(
     isAppwriteConfigured ? 'checking' : 'checked',
   );
-  const almondSale = useAlmondGiftSale(caps.serverOffsetMs);
-  const [pickupNow, setPickupNow] = useState(() => new Date());
+  // Read one clock per render, including a retry across a price or pickup cutoff.
+  const orderNow = currentOrderTime(caps.serverOffsetMs);
+  const [, setClockTick] = useState(0);
   useEffect(() => {
-    const refresh = () => setPickupNow(new Date());
+    const refresh = () => setClockTick(tick => tick + 1);
     const timer = window.setInterval(refresh, 30_000);
     window.addEventListener('focus', refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
@@ -149,7 +149,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     if (!formElement.current || lock.current || !cart.isCurrent()) throw Error('AUTH_DRAFT_UNAVAILABLE');
     const values = new FormData(formElement.current);
     return {version:1,kind:'renewal',cartOwner:cart.owner||'guest',flowId:crypto.randomUUID(),savedAt:Date.now(),returnTo:window.location.pathname === '/reserve' ? '/reserve' : '/cart',requestId:requestId.current,
-      form:{name:String(values.get('name')||''),phone:String(values.get('phone')||''),email:String(values.get('email')||''),date,time:renewalPickupSlots([...cart.renewalLines],date,new Date(),caps).includes(time)?time:'',note:String(values.get('note')||''),promo:String(values.get('promo')||''),privacy:values.get('privacy')==='on'},
+      form:{name:String(values.get('name')||''),phone:String(values.get('phone')||''),email:String(values.get('email')||''),date,time:renewalPickupSlots([...cart.renewalLines],date,currentOrderTime(caps.serverOffsetMs),caps).includes(time)?time:'',note:String(values.get('note')||''),promo:String(values.get('promo')||''),privacy:values.get('privacy')==='on'},
       dirtyFields:[...dirty.current],checkoutContext:{},cartSnapshot:[...cart.renewalLines],cartSignature:checkoutCartSignature('renewal',cart.owner||'guest')};
     }, () => setGuest(true));
   }, [registerCheckout, cart, date, time, result, caps]);
@@ -174,9 +174,11 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     return () => { cancelled = true; };
   }, [availability]);
   const lines = [...cart.renewalLines];
+  const hasSavedSelections = cart.lines.length > 0 || cart.mochiReselectionRequired ||
+    cart.almondReselectionLines.length > 0 || cart.paveReselectionLines.length > 0;
   let quote: ReturnType<typeof priceRenewalOrder> | null = null;
   try {
-    if (lines.length) quote = priceRenewalOrder(lines, { localPreview: true, now: currentOrderTime(caps.serverOffsetMs) });
+    if (lines.length) quote = priceRenewalOrder(lines, { localPreview: true, now: orderNow });
   } catch {
     /* keep invalid cart visible for correction */
   }
@@ -206,8 +208,8 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   const pickupPolicy = localPickupPreview
     ? { ...caps, enabled: true, preordersEnabled: true }
     : caps;
-  const slots = renewalPickupSlots(lines, date, pickupNow, pickupPolicy);
-  const seasonalClosed = lines.some(l => isHalloweenMeringue(l.offerId)) && !halloweenMeringueAvailable(pickupNow);
+  const slots = renewalPickupSlots(lines, date, orderNow, pickupPolicy);
+  const seasonalClosed = lines.some(l => isHalloweenMeringue(l.offerId)) && !halloweenMeringueAvailable(orderNow);
   const selectedTime = slots.includes(time) ? time : '';
   const provisional = quote?.lines.some((l) => l.priceStatus === "provisional");
   const newProducts = lines.some((l) => RENEWAL_OFFERS[l.offerId].newProduct);
@@ -217,13 +219,14 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     event.preventDefault();
     if (localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
     if (!cart.isCurrent() || lock.current || editingMochi !== null || cartChanged || (customer.enabled && !guest && customer.state.status === 'checking')) return;
-    if (giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(currentOrderTime(caps.serverOffsetMs))) {
-      setPickupNow(new Date());
+    const submitNow = currentOrderTime(caps.serverOffsetMs);
+    if (giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) {
+      setClockTick(tick => tick + 1);
       setError(giftPriceChanged);
       return;
     }
-    if (!renewalPickupSlots(lines, date, new Date(), caps).includes(time)) {
-      setPickupNow(new Date());
+    if (!renewalPickupSlots(lines, date, submitNow, caps).includes(time)) {
+      setClockTick(tick => tick + 1);
       setError(t('Please select an available pickup date and time.', '픽업 가능한 날짜와 시간을 선택해주세요.'));
       return;
     }
@@ -261,7 +264,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
       }
       if (e instanceof Error && e.message === "ALMOND_PRICE_CHANGED") {
         setAvailability('checking');
-        setPickupNow(new Date());
+        setClockTick(tick => tick + 1);
         setError(giftPriceChanged);
         return;
       }
@@ -335,7 +338,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
       )}
       {!lines.length ? (
         <div className="renewal-empty-bag">
-          <p>{t("Your bag is empty. Choose something you would like to enjoy.", "장바구니가 비어 있습니다. 원하는 상품을 골라 담아주세요.")}</p>
+          {!hasSavedSelections && <p>{t("Your bag is empty. Choose something you would like to enjoy.", "장바구니가 비어 있습니다. 원하는 상품을 골라 담아주세요.")}</p>}
           <a href="/cakes">{t("Explore the menu", "메뉴 보기")}</a>
         </div>
       ) : (
@@ -368,7 +371,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                               ? { ...l, quantity: n }
                               : l,
                           ),
-                          { localPreview: true },
+                          { localPreview: true, now: currentOrderTime(caps.serverOffsetMs) },
                         );
                         cart.updateRenewal(line.lineId, n);
                         requestId.current = crypto.randomUUID();
@@ -426,7 +429,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
               </li>
             ))}
           </ul>
-          {giftLine && cart.giftBoxAddedOnSale && !almondSale && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
+          {giftLine && cart.giftBoxAddedOnSale && !hasSaleGift && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
           {quote && <h2 className="au-mobile-price"><span className="au-mobile-price">{formatAudCents(quote.totalPriceCents)}</span></h2>}
           <form
             ref={formElement}
@@ -459,7 +462,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                 lines={lines}
                 policy={pickupPolicy}
                 language={language}
-                now={pickupNow}
+                now={orderNow}
                 onChange={(nextDate) => {
                   if (lock.current || !cart.isCurrent() || nextDate === date) return;
                   setDate(nextDate);

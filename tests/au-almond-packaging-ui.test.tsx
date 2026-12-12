@@ -142,6 +142,7 @@ test('retired 80g triangle drafts require review; mixed historical events keep t
   const href=renewalSelectionHref(retired,retired.lineId)!
   assert.match(href,/offer=almond-triangle-60g/)
   assert.match(render('/cart','en',store), /saved 80g triangle box/)
+  assert.doesNotMatch(render('/cart','en',store), /Your bag is empty/)
   assert.match(render(href,'en',store), /Update bag/)
   cart.mutate(cart.ticket(),{type:'renewal-replace',id:retired.lineId,lines:[{offerId:'almond-triangle-60g',lineId:'confirmed',quantity:1}]})
   assert.deepEqual(cart.getSnapshot().almondReselectionLines,[])

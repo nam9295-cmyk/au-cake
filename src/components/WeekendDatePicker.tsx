@@ -49,7 +49,7 @@ function BookingDatePicker({
   onChange,
   weekendsOnly,
   locale = 'en-AU',
-  isDateDisabled = () => false,
+  isDateDisabled,
   loading = false,
   allowedWeekdays,
   availabilityNote,
@@ -62,7 +62,10 @@ function BookingDatePicker({
   const [requestedMonth, setVisibleMonth] = useState(initialVisibleMonth || value.slice(0, 7) || minDate.slice(0, 7))
   const minimumMonth = minDate.slice(0, 7)
   const visibleMonth = requestedMonth < minimumMonth ? minimumMonth : requestedMonth
-  const days = getBookingCalendarMonthDays(visibleMonth, minDate, weekendsOnly)
+  const selectedLabel = formatSelectedDate(value, locale)
+  const days = open ? getBookingCalendarMonthDays(visibleMonth, minDate, weekendsOnly, {
+    loading, allowedWeekdays, maxDate, isDateDisabled,
+  }) : []
   const previousMonth = shiftClassCalendarMonth(visibleMonth, -1)
   const nextMonth = shiftClassCalendarMonth(visibleMonth, 1)
   const maximumMonth = maxDate?.slice(0, 7)
@@ -100,7 +103,7 @@ function BookingDatePicker({
         ref={triggerRef}
         type="button"
         className="weekend-date-trigger"
-        aria-label={`${label}. ${formatSelectedDate(value, locale)}`}
+        aria-label={`${label}. ${selectedLabel}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -109,8 +112,8 @@ function BookingDatePicker({
         }}
       >
         {value
-          ? <time dateTime={value}>{formatSelectedDate(value, locale)}</time>
-          : <span>{formatSelectedDate(value, locale)}</span>}
+          ? <time dateTime={value}>{selectedLabel}</time>
+          : <span>{selectedLabel}</span>}
         <span className="weekend-date-trigger-icon" aria-hidden="true">▾</span>
       </button>
 
@@ -143,11 +146,7 @@ function BookingDatePicker({
           </div>
           <div className="weekend-calendar-grid">
             {days.map((day) => {
-              const weekday = new Date(`${day.isoDate}T00:00:00.000Z`).getUTCDay()
-              const outsideAllowedWeekdays = allowedWeekdays !== undefined && !allowedWeekdays.includes(weekday)
-              const outsideMaximum = maxDate !== undefined && day.isoDate > maxDate
-              const externallyDisabled = loading || outsideAllowedWeekdays || outsideMaximum || isDateDisabled(day.isoDate)
-              const disabled = day.disabled || externallyDisabled
+              const { disabled } = day
               const availabilityLabel = disabled && day.inCurrentMonth
                 ? locale === 'ko-KR' ? ', 예약 불가' : ', unavailable'
                 : day.isWeekend ? locale === 'ko-KR' ? ', 주말' : ', weekend' : ''

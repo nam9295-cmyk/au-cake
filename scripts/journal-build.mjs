@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { rolldown } from 'rolldown'
 import postcss from 'postcss'
 import { loadEnv } from 'vite'
+import { seoMarket } from './seo-market.mjs'
 import { journalReading, readingHtml } from './journal-relations.mjs'
 import { inspectPackage, readPrepared, packageFile } from './journal-import.mjs'
 import content from '../src/content/au-public-pages.json' with { type: 'json' }
@@ -181,7 +182,7 @@ ${shell.footer}${analyticsPath ? analyticsConsent(entry?.locale) : ''}</div></bo
 }
 
 /** Production never reads private workspace. Validate everything before writing output. */
-export async function buildJournal({ outputDirectory, sourceDirectory = join(project, 'journal-source'), workspace = join(project, '.journal-workspace'), preview = false, market = process.env.VITE_MARKET, siteUrl = content.site.url }) {
+export async function buildJournal({ outputDirectory, sourceDirectory = join(project, 'journal-source'), workspace = join(project, '.journal-workspace'), preview = false, market = seoMarket().market, siteUrl = content.site.url }) {
   if (String(market).toUpperCase() !== 'AU') return { entries: [] }
   if (preview && resolve(outputDirectory).split('/').at(-1) === 'dist') throw new Error('Private previews must not be written to dist')
   const packages = []
@@ -277,7 +278,8 @@ export async function buildJournal({ outputDirectory, sourceDirectory = join(pro
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const preview = process.argv.includes('--preview')
   try {
-    const result = await buildJournal({ outputDirectory: resolve(preview ? '.journal-workspace/preview' : 'dist'), preview, market: process.env.VITE_MARKET })
-    console.log(`Journal: ${result.entries.length} ${preview ? 'private preview' : 'approved published'} articles; market ${process.env.VITE_MARKET || 'unset'}.`)
+    const { market, siteUrl } = seoMarket()
+    const result = await buildJournal({ outputDirectory: resolve(preview ? '.journal-workspace/preview' : 'dist'), preview, market, siteUrl })
+    console.log(`Journal: ${result.entries.length} ${preview ? 'private preview' : 'approved published'} articles; market ${market}.`)
   } catch (error) { console.error(`Journal build failed: ${error.message}`); process.exitCode = 1 }
 }

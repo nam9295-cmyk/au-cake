@@ -1,6 +1,6 @@
 import type { AdminReview } from './admin-reviews.js'
 
-export const adminReviewDemoPhotoUrl = new URL('../assets/demo-review-cake.webp', import.meta.url).href
+export const adminReviewDemoPhotoUrl = '/redesign/hero-cake-2.webp'
 
 const DEMO_REVIEWS: readonly AdminReview[] = [
   { id: 'demo-cake-published', sourceType: 'cake', rating: 5, body: 'The chocolate cake felt personal, beautifully finished, and made our family celebration extra special.', displayName: 'Amelia', hasPhoto: true, photoPublishConsent: true, publishConsent: true, moderationStatus: 'published', rewardPercent: 10, rewardCodeLast4: 'Q2MK', rewardStatus: 'active', rewardExpiresAt: '2026-09-17T00:00:00.000Z', rewardMessageAvailable: true, createdAt: '2026-07-17T04:30:00.000Z', updatedAt: '2026-07-17T05:00:00.000Z' },

@@ -1,6 +1,6 @@
 import { getCakeDetailBySlug } from './cake-detail.js'
 import { getHogirlRouteFromPath } from '../stories/hogirl/routes.js'
-import { getAuChocolatePreview } from './au-chocolate-preview.js'
+import { renewalCardForPath } from '../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import { marketConfig } from './market.js'
 import serviceRoutes from '../content/au-service-routes.json' with { type: 'json' }
 
@@ -64,11 +64,6 @@ export function pathForCake(slug: string): string {
   return `/cakes/${slug}`
 }
 
-export function getChocolateSlugFromPath(path: string): string | null {
-  const slug = /^\/chocolates\/([a-z0-9-]+)$/.exec(path)?.[1]
-  return slug && getAuChocolatePreview(slug) ? slug : null
-}
-
 export function getPageFromPath(path: string): Page {
   if(marketConfig.market==='AU'&&/^\/account\/?$/.test(path))return 'account'
   if(marketConfig.market==='AU'&&/^\/account\/auth\/callback\/?$/.test(path))return 'account-auth-callback'
@@ -80,7 +75,12 @@ export function getPageFromPath(path: string): Page {
   if (path === '/cart') return 'cart'
   if (path === '/cakes') return 'cakes'
   if (path === '/chocolates' && marketConfig.market === 'AU') return 'chocolates'
-  if (getChocolateSlugFromPath(path)) return 'chocolate-detail'
+  if (marketConfig.market === 'AU' && (path.startsWith('/cakes/') || path.startsWith('/chocolates/'))) {
+    const shopPath = normalizeAuShopPath(path)
+    if (shopPath === '/cakes/custom-cake') return 'custom-cake'
+    // All current offers, including the archived Halloween card, resolve before legacy cake URLs.
+    if (renewalCardForPath(shopPath)) return shopPath.startsWith('/chocolates/') ? 'chocolate-detail' : 'cake-detail'
+  }
   if (path === '/cakes/custom-cake' || path === '/cakes/custom-cake/' || path === '/custom-cake') return 'custom-cake'
   if (path === '/custom-cake/complete') return 'custom-cake-complete'
   if (getCakeSlugFromPath(path)) return 'cake-detail'
