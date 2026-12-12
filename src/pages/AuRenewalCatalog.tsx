@@ -58,7 +58,6 @@ import { mochiStartingPrice } from "../lib/mochi-price";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
-import { addRenewalLines } from "../lib/renewal-cart";
 const localPreview = import.meta.env.DEV;
 const labelFinish = (f: string, ko: boolean) => renewalFinishName(f, ko ? "ko" : "en");
 
@@ -166,7 +165,8 @@ function Product({ card }: { card: RenewalCard }) {
   const seasonalClosed = seasonal && !seasonalAvailable;
   const cart = useCart(),
     [error, setError] = useState(""),
-    [addedSelection, setAddedSelection] = useState("");
+    [saving, setSaving] = useState(false),
+    [saved, setSaved] = useState<{key:string; lines:readonly RenewalSelection[]} | null>(null);
   const params = new URLSearchParams(window.location.search);
   const editId = params.get("edit");
   const retiredAlmond = card.id === "almond" && cart.almondReselectionLines.find(line => line.lineId === editId);
@@ -266,7 +266,8 @@ function Product({ card }: { card: RenewalCard }) {
     reason = e instanceof Error ? e.message : "INVALID_SELECTION";
   }
   const selectionKey = JSON.stringify(selection);
-  const added = addedSelection === selectionKey;
+  const added = saved?.key === selectionKey && saved.lines === cart.renewalLines;
+  const saveLabel = saving ? t("Saving…", "저장 중…") : editId ? t("Update bag", "장바구니 수정") : t("Add to bag", "장바구니에 담기");
   function finishImage(id: string, f: string) {
     const photos = renewalPhotos(id === "brownie-loaf" ? id : id.startsWith("brownie-cupcakes-") ? "brownie-cupcakes" : "");
     if (photos.length) return renewalPhoto(photos[f === "basic" ? 0 : 2]);
@@ -324,11 +325,15 @@ function Product({ card }: { card: RenewalCard }) {
     if (id.includes("100g")) return t("Heart tin · 100g", "하트 통 · 100g");
     return `${o.pieces}${t(" pieces", "개")}`;
   };
-  function add() {
+  async function add() {
+    if (saving) return;
+    setSaved(null);
     if (seasonal && !halloweenMeringueAvailable()) {
       setError(t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다."));
       return;
     }
+    setSaving(true);
+    setError("");
     try {
       const ids = new Map(
         selection.map((l) => [l.lineId, crypto.randomUUID()]),
@@ -339,17 +344,16 @@ function Product({ card }: { card: RenewalCard }) {
         ...(l.parentLineId ? { parentLineId: ids.get(l.parentLineId)! } : {}),
       }));
       priceRenewalOrder(next, { localPreview });
+      const failed = t("Your bag could not be updated. Please try again.", "장바구니에 저장하지 못했습니다. 다시 시도해 주세요.");
       if (editId) {
         if (!editLine && !retiredAlmond) throw new Error("CART_ITEM_CHANGED");
-        cart.replaceRenewal(editId, next);
+        if (!cart.replaceRenewal(editId, next)) return setError(failed);
         window.location.replace("/cart");
-        return;
       } else {
-        addRenewalLines(cart.renewalLines, next);
-        cart.addRenewal(next);
+        const lines = await cart.addRenewal(next);
+        if (!lines) return setError(failed);
+        setSaved({key:selectionKey, lines});
       }
-      setAddedSelection(selectionKey);
-      setError("");
     } catch {
       setError(
         t(
@@ -357,6 +361,8 @@ function Product({ card }: { card: RenewalCard }) {
           "선택과 수량을 확인해주세요.",
         ),
       );
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -735,10 +741,10 @@ function Product({ card }: { card: RenewalCard }) {
           <button
             className="au-pave-order-button"
             type="button"
-            disabled={!quote || seasonalClosed}
+            disabled={saving || !quote || seasonalClosed}
             onClick={add}
           >
-            {editId ? t("Update bag", "장바구니 수정") : t("Add to bag", "장바구니에 담기")}
+            {saveLabel}
           </button>
           {added && (
             <p role="status">
@@ -771,11 +777,11 @@ function Product({ card }: { card: RenewalCard }) {
         </section>
       </div>
       <PurchaseBar
-        label={editId ? t("Update bag", "장바구니 수정") : undefined}
+        label={saveLabel}
         total={
           quote ? formatAudCents(quote.totalPriceCents) : t("Enquire", "문의해주세요")
         }
-        disabled={!quote || seasonalClosed}
+        disabled={saving || !quote || seasonalClosed}
         onAdd={add}
         added={added}
       />
@@ -817,8 +823,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
                 ...l,
                 lineId: crypto.randomUUID(),
               }));
-              addRenewalLines(cart.renewalLines, next);
-              cart.addRenewal(next);
+              return cart.addRenewal(next);
             }}
           />
           <AuPickupNotice language={language} driver />

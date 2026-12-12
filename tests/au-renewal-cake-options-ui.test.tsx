@@ -131,7 +131,7 @@ test('reselection links are provided only for cakes whose complete configuration
 import {replaceRenewalLines} from '../src/lib/renewal-cart'
 test('successful cake edit persists attached extras and leaves the consumed edit URL',()=>{
  let lines=[{lineId:'cake',offerId:'pave-cake',size:'6in',quantity:1},{lineId:'cream',offerId:'addon-cream',quantity:2,parentLineId:'cake'}],destination=''
- const cart={ready:true,owner:'guest',renewalLines:lines,replaceRenewal(id:string,next:typeof lines){lines=replaceRenewalLines(lines,id,next) as typeof lines;cart.renewalLines=lines}}
+ const cart={ready:true,owner:'guest',renewalLines:lines,replaceRenewal(id:string,next:typeof lines){lines=replaceRenewalLines(lines,id,next) as typeof lines;cart.renewalLines=lines;return true}}
  Object.assign(globalThis,{window:{location:{href:'https://example.test/cakes/pave-chocolate-cake?edit=cake&size=6in',search:'?edit=cake&size=6in',replace:(url:string)=>{destination=url}}}})
  const slots:unknown[]=[];let cursor=0
  const dispatcher={useContext(context:unknown){return context===AuLanguageContext?{language:'en',t:(en:string)=>en}:cart},useState(initial:unknown){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],(next:unknown)=>{slots[i]=typeof next==='function'?next(slots[i]):next}]},useEffect(){},useMemo(fn:()=>unknown){return fn()},useRef(initial:unknown){return {current:initial}}}

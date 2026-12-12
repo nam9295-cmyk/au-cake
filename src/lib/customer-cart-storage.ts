@@ -172,15 +172,43 @@ export function createCustomerCartStore({storage,owner:initialOwner,authFence=tr
  let value=snapshot()
  const publish=()=>{const next=snapshot();if(JSON.stringify(next)!==JSON.stringify(value)){value=next;for(const fn of listeners)fn()}}
  const valid=(ticket:CartTicket)=>ticket.owner!==null&&ticket.owner===owner&&ticket.epoch===epoch&&(!authFence||ticket.notice===text(storage,CUSTOMER_AUTH_NOTICE_KEY))
- const suspend=()=>{owner=null;epoch++;publish()}
+ // Only the first account lookup can accept an unowned add. A sign-in,
+ // sign-out or cross-tab auth change must never carry it to a new session.
+ const waiting=new Set<(ticket:CartTicket|null)=>void>()
+ function resume(ticket:CartTicket|null){
+  for(const resolve of waiting)resolve(ticket)
+  waiting.clear()
+ }
+ const suspend=()=>{owner=null;epoch++;resume(null);publish()}
  return {
   getSnapshot:()=>value,
   subscribe:(fn:()=>void)=>{listeners.add(fn);return ()=>{listeners.delete(fn)}},
   ticket:():CartTicket=>({owner,epoch,notice}),
-  selectOwner(next:CartOwner|null,fence=authFence){const now=text(storage,CUSTOMER_AUTH_NOTICE_KEY);if((next!==null&&next!==lastOwner)||now!==notice||fence!==authFence){epoch++;changedInAnotherTab=false}owner=next;if(next!==null)lastOwner=next;notice=now;authFence=fence;publish()},
+  selectOwner(next:CartOwner|null,fence=authFence,confirmed=true){
+   const now=text(storage,CUSTOMER_AUTH_NOTICE_KEY)
+   if((next!==null&&next!==lastOwner)||now!==notice||fence!==authFence){epoch++;changedInAnotherTab=false}
+   owner=next
+   if(next!==null)lastOwner=next
+   notice=now;authFence=fence;publish()
+   // The first signed-in restore can itself rotate the auth notice.
+   if(!confirmed)resume(null)
+   else if(next!==null)resume(this.ticket())
+  },
   suspend,
   isCurrent:valid,
   refresh:()=>{changedInAnotherTab=true;publish()},
+  async addRenewal(ticket:CartTicket,lines:RenewalSelection[]):Promise<readonly RenewalSelection[]|null>{
+   if(ticket.owner===null){
+    if(owner!==null||lastOwner!==null||epoch!==0||ticket.epoch!==epoch||ticket.notice!==text(storage,CUSTOMER_AUTH_NOTICE_KEY))return null
+    lines=structuredClone(lines)
+    const resolved=await new Promise<CartTicket|null>(resolve=>waiting.add(resolve))
+    if(!resolved)return null
+    ticket=resolved
+   }
+   // Replay on top of the current scoped log, never a pre-restore snapshot.
+   // The published lines also invalidate the confirmation on a later cart change.
+   return this.mutate(ticket,{type:'renewal-add',lines}) ? value.renewalLines : null
+  },
   mutate(ticket:CartTicket,input:CartAction):boolean {
    if(!valid(ticket)){if(authFence&&notice!==text(storage,CUSTOMER_AUTH_NOTICE_KEY))suspend();return false}
    const current=readCustomerCart(storage,owner!,known),id=crypto.randomUUID(),entries=records(storage,owner!,known)
@@ -213,8 +241,12 @@ export function createCustomerCartStore({storage,owner:initialOwner,authFence=tr
    if(!valid(ticket)){suspend();return false}
    const record:CartRecord={version:1,id,clock:Math.max(Date.now(),...entries.map(r=>r.clock+1)),action}
    const key=CART_EVENT_PREFIX+owner+':'+id
-   try{storage.setItem(key,JSON.stringify(record));known.add(key);storageError=false}catch{storageError=true;publish();return false}
-   changedInAnotherTab=false;publish();return true
+   try{
+    storage.setItem(key,JSON.stringify(record))
+    if((action.type==='renewal-add'||action.type==='renewal-replace')&&storage.getItem(key)!==JSON.stringify(record))throw Error('CART_SAVE_FAILED')
+    known.add(key);storageError=false
+   }catch{storageError=true;publish();return false}
+   changedInAnotherTab=false;publish();return valid(ticket)
   },
  }
 }

@@ -10,6 +10,56 @@ const chocolate={lineId:'chocolate',offerId:'pave-chocolate-100g',quantity:1}
 function memory(){const data=new Map<string,string>();return {data,get length(){return data.size},key:(i:number)=>[...data.keys()][i]??null,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)},removeItem:(k:string)=>{data.delete(k)}}}
 const create=(storage:ReturnType<typeof memory>,owner:string|null='guest')=>Reflect.get(cart,'createCustomerCartStore')({storage,owner,authFence:true})
 const mutate=(store:ReturnType<typeof create>,action:unknown)=>store.mutate(store.ticket(),action)
+
+for(const owner of ['guest','user:G'] as const){
+ test(`early cupcake add waits for ${owner}, merges with the latest bag once and survives reload`,async()=>{
+  const storage=memory()
+  const store=cart.createCustomerCartStore({storage,owner:null})
+  const cupcake={lineId:'order',offerId:'cupcake-dozen',finish:'chocolate-buttercream',quantity:1}
+  const pending=store.addRenewal(store.ticket(),[cupcake])
+  cupcake.quantity=3
+  store.selectOwner(null)
+  assert.equal(storage.length,0)
+  // Another tab updates the same bag while the first account request is pending.
+  const other=create(storage,owner)
+  mutate(other,{type:'renewal-add',lines:[cake,{...cupcake,lineId:'prior',quantity:1}]})
+  if(owner!=='guest')storage.setItem(CUSTOMER_AUTH_NOTICE_KEY,'initial-sign-in')
+  store.selectOwner(owner)
+  store.selectOwner(owner)
+  assert.equal(await pending,store.getSnapshot().renewalLines)
+  const restored=cart.readCustomerCart(storage,owner)
+  assert.deepEqual(restored.renewalLines.map(l=>[l.offerId,l.quantity,l.finish]),[
+   ['pave-cake',1,'basic'],['cupcake-dozen',2,'chocolate-buttercream'],
+  ])
+  assert.equal(cart.readCustomerCart(storage,owner==='guest'?'user:G':'guest').renewalLines.length,0)
+ })
+}
+
+test('pending AU adds cannot follow an explicit auth change, failed restore or stale ticket',async()=>{
+ for(const reason of ['auth-change','failed','switch-before-write','recheck']){
+  const storage=memory(),s=create(storage,reason==='recheck'?'guest':null)
+  s.selectOwner(null)
+  const pending=s.addRenewal(s.ticket(),[chocolate])
+  if(reason==='auth-change')s.suspend()
+  if(reason==='failed')s.selectOwner('guest',true,false)
+  s.selectOwner('user:G')
+  if(reason==='switch-before-write')s.selectOwner('user:H')
+  assert.equal(await pending,null,reason)
+  assert.equal(storage.length,0,reason)
+ }
+})
+
+test('failed and silently discarded AU saves produce no confirmation or cart changes',async()=>{
+ for(const throws of [false,true]){
+  const storage=memory(),s=create(storage,null)
+  const pending=s.addRenewal(s.ticket(),[chocolate])
+  storage.setItem=()=>{if(throws)throw Error('storage unavailable')}
+  s.selectOwner('guest')
+  assert.equal(await pending,null)
+  assert.equal(s.getSnapshot().storageError,true)
+  assert.equal(s.getSnapshot().renewalLines.length,0)
+ }
+})
 test('real cart storage restores G and H independently across logout, Guest and refresh',()=>{
  const storage=memory(),s=create(storage)
  s.selectOwner('user:G');mutate(s,{type:'renewal-add',lines:[cake]});assert.equal(s.getSnapshot().renewalLines.length,1)

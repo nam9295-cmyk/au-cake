@@ -397,10 +397,10 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                       disabled={busy}
                       onCancel={() => setEditingMochi(null)}
                       onSave={(next) => {
-                        if (lock.current) return;
-                        cart.replaceRenewal(line.lineId, next);
+                        if (lock.current || !cart.replaceRenewal(line.lineId, next)) return false;
                         requestId.current = crypto.randomUUID();
                         setEditingMochi(null);
+                        return true;
                       }}
                     />
                   ) : (

@@ -16,15 +16,18 @@ type CartContextValue={
  almondReselectionLines:readonly RenewalSelection[]
  paveReselectionLines:readonly RenewalSelection[];acknowledgePaveReselection:()=>void
  mochiReselectionRequired:boolean;acknowledgeMochiReselection:()=>void
- replaceRenewal:(id:string,lines:RenewalSelection[])=>void;renewalLines:readonly RenewalSelection[]
- addRenewal:(lines:RenewalSelection[])=>void;removeRenewal:(id:string)=>void;updateRenewal:(id:string,quantity:number)=>void
+ replaceRenewal:(id:string,lines:RenewalSelection[])=>boolean;renewalLines:readonly RenewalSelection[]
+ addRenewal:(lines:RenewalSelection[])=>Promise<readonly RenewalSelection[]|null>;removeRenewal:(id:string)=>void;updateRenewal:(id:string,quantity:number)=>void
  removeRenewalSubmitted:(lines:readonly RenewalSelection[])=>void;clearRenewal:()=>void
  lines:readonly CartLine[];itemCount:number;add:(selection:CakeDetailSelection)=>void
  update:(lineKey:string,quantity:number)=>void;remove:(lineKey:string)=>void;removeSubmitted:(lines:readonly CartLine[])=>void;clear:()=>void
 }
 const CartContext=createContext<CartContextValue|null>(null)
 function getBrowserStorage():CartStorage {
- if(typeof window!=='undefined')try{return window.localStorage}catch{/* use a separate in-memory cart per owner for this page */}
+ if(typeof window!=='undefined')try{return window.localStorage}catch{
+  // AU's View bag link loads another document. Memory cannot survive that trip.
+  if(marketConfig.market==='AU')return {getItem:()=>null,setItem:()=>{throw Error('CART_STORAGE_UNAVAILABLE')}}
+ }
  const data=new Map<string,string>()
  return {get length(){return data.size},key:i=>[...data.keys()][i]??null,getItem:k=>data.get(k)??null,setItem:(k,v)=>{data.set(k,v)}}
 }
@@ -32,7 +35,10 @@ export function CartProvider({children}:PropsWithChildren){
  const customer=useCustomerAccount(),owner=customerCartOwner(customer.state,customer.enabled)
  const [store]=useState(()=>createCustomerCartStore({storage:getBrowserStorage(),owner,authFence:customer.enabled}))
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot)
- useLayoutEffect(()=>{store.selectOwner(owner,customer.enabled)},[store,owner,customer.enabled,customer.state])
+ useLayoutEffect(()=>{
+  const status=customer.state.status
+  store.selectOwner(owner,customer.enabled,status==='checking'||(status!=='unavailable'&&owner!==null))
+ },[store,owner,customer.enabled,customer.state])
  useEffect(()=>{
   const changed=()=>{if(customer.enabled)store.suspend()}
   const stored=(event:StorageEvent)=>{if(event.key===CUSTOMER_AUTH_NOTICE_KEY)changed();else if(event.key===null||event.key.startsWith(CART_EVENT_PREFIX)||event.key.startsWith('verygood-au-'))store.refresh()}
@@ -41,7 +47,7 @@ export function CartProvider({children}:PropsWithChildren){
  },[store,customer.enabled])
  const ready=owner!==null&&snapshot.owner===owner&&snapshot.ready
  const ticket=useMemo(()=>({notice:store.ticket().notice,owner:snapshot.owner,epoch:snapshot.epoch}),[store,snapshot.epoch,snapshot.owner])
- const commit=useCallback((action:CartAction)=>{if(ready&&ticket.owner===owner)store.mutate(ticket,action)},[ready,ticket,owner,store])
+ const commit=useCallback((action:CartAction)=>ready&&ticket.owner===owner&&store.mutate(ticket,action),[ready,ticket,owner,store])
  const isCurrent=useCallback(()=>ready&&ticket.owner===owner&&store.isCurrent(ticket),[ready,ticket,owner,store])
  const checkoutOwner=customer.state.status==='checking'&&customer.state.previousIdentity?customerCartOwner({status:'authenticated',identity:customer.state.previousIdentity},customer.enabled)||'guest':owner||'guest'
  const lines=useMemo(()=>ready?snapshot.lines:[],[ready,snapshot.lines])
@@ -51,7 +57,11 @@ export function CartProvider({children}:PropsWithChildren){
  const remove=useCallback((key:string)=>commit({type:'legacy-remove',key}),[commit])
  const removeSubmitted=useCallback((submitted:readonly CartLine[])=>commit({type:'legacy-submitted',lines:submitted}),[commit])
  const clear=useCallback(()=>commit({type:'legacy-clear'}),[commit])
- const addRenewal=useCallback((incoming:RenewalSelection[])=>commit({type:'renewal-add',lines:incoming}),[commit])
+ const addRenewal=useCallback((incoming:RenewalSelection[])=>{
+  const initial=customer.state.status==='checking'&&!customer.state.previousIdentity&&ticket.owner===null
+  if(!ready&&!initial)return Promise.resolve(null)
+  return store.addRenewal(ticket,incoming)
+ },[customer.state,ready,store,ticket])
  const replaceRenewal=useCallback((id:string,incoming:RenewalSelection[])=>commit({type:'renewal-replace',id,lines:incoming}),[commit])
  const removeRenewal=useCallback((id:string)=>commit({type:'renewal-remove',id}),[commit])
  const updateRenewal=useCallback((id:string,quantity:number)=>commit({type:'renewal-update',id,quantity}),[commit])

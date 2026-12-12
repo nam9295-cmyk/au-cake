@@ -98,7 +98,7 @@ export function MochiBuilder({
   sticky = false,
 }: {
   initial?: RenewalSelection;
-  onSave: (lines: RenewalSelection[]) => void;
+  onSave: (lines: RenewalSelection[]) => boolean | Promise<readonly RenewalSelection[] | null>;
   onCancel?: () => void;
   disabled?: boolean;
   sticky?: boolean;
@@ -118,8 +118,12 @@ export function MochiBuilder({
   );
   const [converted, setConverted] = useState<RenewalSelection[]>([]);
   const [allocation, setAllocation] = useState<MochiCounts | null>(null);
+  const cart = useCart();
   const [error, setError] = useState(""),
-    [added, setAdded] = useState(false);
+    [saving, setSaving] = useState(false),
+    [saved, setSaved] = useState<readonly RenewalSelection[] | null>(null);
+  const added = saved === cart.renewalLines;
+  const savingLabel = t("Saving…", "저장 중…");
   const singles: RenewalSelection = {
     lineId,
     offerId: "mochi",
@@ -151,12 +155,16 @@ export function MochiBuilder({
     MOCHI_DISPLAY_FLAVOURS.filter((f) => counts[f.id])
       .map((f) => `${mochiFlavourName(f.id, language)} ${counts[f.id]}`)
       .join(" · ");
-  function save() {
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setSaved(null);
+    setError("");
     try {
       priceRenewalOrder(lines);
-      onSave(lines);
-      setAdded(true);
-      setError("");
+      const result = await onSave(lines);
+      if (!result) return setError(t("Your bag could not be updated. Please try again.", "장바구니에 저장하지 못했습니다. 다시 시도해 주세요."));
+      if (result !== true) setSaved(result);
     } catch {
       setError(
         t(
@@ -164,10 +172,12 @@ export function MochiBuilder({
           "수량과 구성을 확인해주세요.",
         ),
       );
+    } finally {
+      setSaving(false);
     }
   }
   return (
-    <fieldset className="mochi-builder" disabled={disabled}>
+    <fieldset className="mochi-builder" disabled={disabled || saving}>
       <legend>{t("Choose your mochi", "모찌 구성 선택")}</legend>
       <div
         className="mochi-modes"
@@ -178,7 +188,7 @@ export function MochiBuilder({
           active={mode === "gift-four"}
           onClick={() => {
             setMode("gift-four");
-            setAdded(false);
+            setSaved(null);
           }}
         >
           <strong>{t("4-piece gift box", "4구 선물박스")}</strong>
@@ -187,7 +197,7 @@ export function MochiBuilder({
           active={mode === "singles"}
           onClick={() => {
             setMode("singles");
-            setAdded(false);
+            setSaved(null);
           }}
         >
           <strong>{t("Singles", "단품 구매")}</strong>
@@ -206,7 +216,7 @@ export function MochiBuilder({
             box
             onChange={(counts) => {
               setGiftCounts(counts);
-              setAdded(false);
+              setSaved(null);
             }}
           />
           <p role="status">
@@ -219,7 +229,7 @@ export function MochiBuilder({
               value={quantity}
               onChange={(n) => {
                 setQuantity(n);
-                setAdded(false);
+                setSaved(null);
               }}
             />
           </div>
@@ -232,7 +242,7 @@ export function MochiBuilder({
             onChange={(counts) => {
               setSingleCounts(counts);
               setAllocation(null);
-              setAdded(false);
+              setSaved(null);
             }}
           />
           <p>
@@ -242,7 +252,7 @@ export function MochiBuilder({
             active={packaging}
             onClick={() => {
               setPackaging(!packaging);
-              setAdded(false);
+              setSaved(null);
             }}
           >
             <strong>{t("Individual packaging", "개별포장")}</strong>
@@ -266,7 +276,7 @@ export function MochiBuilder({
                 setSingleCounts(restored);
                 setConverted([]);
                 setAllocation(null);
-                setAdded(false);
+                setSaved(null);
               }}
             >
               {t(
@@ -336,7 +346,7 @@ export function MochiBuilder({
                       split.remaining?.flavourCounts || emptyCounts(),
                     );
                     setAllocation(null);
-                    setAdded(false);
+                    setSaved(null);
                     setError("");
                   } catch {
                     setError(
@@ -389,7 +399,7 @@ export function MochiBuilder({
         disabled={!quote || allocation !== null}
         onClick={save}
       >
-        {initial
+        {saving ? savingLabel : initial
           ? t("Save selection", "구성 저장")
           : t("Add this selection to bag", "이 구성으로 담기")}
       </button>
@@ -400,7 +410,8 @@ export function MochiBuilder({
               ? money(quote.totalPriceCents)
               : t("Choose your selection", "구성을 선택해주세요")
           }
-          disabled={disabled || !quote || allocation !== null}
+          label={saving ? savingLabel : undefined}
+          disabled={saving || disabled || !quote || allocation !== null}
           onAdd={save}
           added={added}
         />
@@ -424,7 +435,7 @@ export function MochiBuilder({
               setGiftCounts(emptyCounts());
               setQuantity(1);
               setMode("gift-four");
-              setAdded(false);
+              setSaved(null);
             }}
           >
             {t("Build a different box", "다른 구성 만들기")}
