@@ -156,13 +156,35 @@ test('admin preserves legacy cupcake count pricing for historical reservations',
     totalPrice: 60,
     totalPriceCents: 6000,
   }
-  const update = buildAdminReservationUpdate(legacy, { pickupTime: '13:30' })
+  const update = buildAdminReservationUpdate(legacy, { pickupDate: '2026-07-22', pickupTime: '13:30' })
 
   assert.equal(update.cupcakeFinish, undefined)
   assert.equal(update.vanillaCreamCount, 4)
   assert.equal(update.partyDecorationCount, 3)
   assert.equal(update.totalPrice, 60)
   assert.equal(update.totalPriceCents, 6000)
+})
+
+test('AU admin preserves only the original appointment and checks a complete date/time pair, even on partial updates', () => {
+  const original = { ...baseReservation, pickupDate: '2026-12-24', pickupTime: '12:40' }
+  for (const edits of [{ adminMemo: 'keep' }, { pickupDate: original.pickupDate, pickupTime: original.pickupTime }]) {
+    const result = buildAdminReservationUpdate(original, edits)
+    assert.equal(result.pickupDate, original.pickupDate)
+    assert.equal(result.pickupTime, original.pickupTime)
+  }
+  for (const edits of [
+    { pickupDate: '2026-12-23' }, { pickupTime: '12:45' }, { pickupDate: '' }, { pickupTime: '' },
+    { pickupDate: undefined }, { pickupTime: undefined }, { pickupDate: '2026-12-25', pickupTime: '20:15' },
+  ]) {
+    assert.throws(() => buildAdminReservationUpdate(original, edits), /PICKUP_TIME_UNAVAILABLE/)
+  }
+  const override = { pickupDate: '2026-12-24', pickupTime: '12:45' }
+  assert.throws(() => buildAdminReservationUpdate(original, override, { id: original.id, ...override }), /PICKUP_TIME_UNAVAILABLE/)
+  for (const [pickupDate, pickupTime] of [['2026-12-13', '09:00'], ['2026-12-17', '21:00'], ['2026-12-23', '21:00'], ['2026-12-25', '20:00']]) {
+    const result = buildAdminReservationUpdate(original, { pickupDate, pickupTime })
+    assert.equal(result.pickupDate, pickupDate)
+    assert.equal(result.pickupTime, pickupTime)
+  }
 })
 
 test('admin reservation edits normalise irrelevant options for selected product', () => {

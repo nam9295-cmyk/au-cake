@@ -1,6 +1,6 @@
 import { formatAudCents } from "../lib/utils";
 import { useHalloweenAvailability } from '../lib/use-halloween-availability';
-import { MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
+import { INDIVIDUAL_PACKAGING_COPY, MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
 import { renewalPhoto, renewalPhotos } from "../lib/renewal-photos";
 import { RenewalPhotoGallery, SixPackPhoto } from "../components/RenewalPhotoStory";
 import {
@@ -53,25 +53,13 @@ import {
   type RenewalSelection,
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
+import { RelatedJournal } from "../components/AuRedesignChrome";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 import { addRenewalLines } from "../lib/renewal-cart";
 const localPreview = import.meta.env.DEV;
 const labelFinish = (f: string, ko: boolean) => renewalFinishName(f, ko ? "ko" : "en");
-declare const __AU_JOURNAL_LINKS__: Record<string, { href: string; label: string }[]>;
-
-function RelatedJournal({ path }: { path: string }) {
-  const { t } = useAuLanguage();
-  const links = typeof __AU_JOURNAL_LINKS__ === "undefined" ? undefined : __AU_JOURNAL_LINKS__[path];
-  if (!links?.length) return null;
-  return (
-    <section className="au-related-reading">
-      <h2>{t("Related Journal", "관련 저널")}</h2>
-      <ul>{links.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
-    </section>
-  );
-}
 
 function cardPrice(card: RenewalCard, ko = false) {
   if (card.id === "mochi")
@@ -156,6 +144,18 @@ function packFromUrl(card: RenewalCard, query: URLSearchParams, fallback = card.
   return card.offers.includes(requested) ? requested : card.offers[0];
 }
 
+function cupcakePacks(card: RenewalCard, query: URLSearchParams, edit?: RenewalSelection) {
+  const selected = edit?.offerId || packFromUrl(card, query);
+  const finishes = RENEWAL_OFFERS[selected].finishes;
+  const finish = query.get("finish") || edit?.finish || "basic";
+  const quantity = restoreQuantity(selected, query.get("quantity") || edit?.quantity || 1);
+  return Object.fromEntries(card.offers.map(id => [id, {
+    quantity: id === selected ? quantity : 0,
+    finish: id === selected && finishes && Object.hasOwn(finishes, finish) ? finish : "basic",
+    packaging: id === selected && edit?.individualPackaging === true,
+  }]));
+}
+
 function Product({ card }: { card: RenewalCard }) {
   const { language, t } = useAuLanguage(),
     ko = language === "ko";
@@ -178,16 +178,7 @@ function Product({ card }: { card: RenewalCard }) {
   const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, params.get("quantity") || editLine?.quantity || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
-  const [packs, setPacks] = useState<
-    Record<string, { quantity: number; finish: string; packaging: boolean }>
-  >(() =>
-    Object.fromEntries(
-      card.offers.map((id, i) => [
-        id,
-        { quantity: i === 0 ? 1 : 0, finish: "basic", packaging: false },
-      ]),
-    ),
-  );
+  const [packs, setPacks] = useState(() => cupcakePacks(card, params, editLine));
   const [addons, setAddons] = useState<Record<string, number>>(() => Object.fromEntries(cart.renewalLines.filter(line => line.parentLineId === editId).map(line => [line.offerId, line.quantity])));
   const editorial = getCakeEditorialBySlug(
     card.href.split("?")[0].split("/").at(-1)!,
@@ -199,20 +190,28 @@ function Product({ card }: { card: RenewalCard }) {
   const wholeCake = ["pave-cake", "brownie-whole"].includes(offerId);
   useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set("offer", offerId);
+    // A single-offer URL cannot describe a mix of two different cupcake boxes.
+    const selected = isCup ? Object.keys(packs).filter(id => packs[id].quantity > 0) : [offerId];
+    if (selected.length === 1) {
+      const id = selected[0];
+      url.searchParams.set("offer", id);
+      url.searchParams.set("finish", isCup ? packs[id].finish : finish);
+      url.searchParams.set("quantity", String(isCup ? packs[id].quantity : quantity));
+    } else {
+      for (const key of ["offer", "finish", "quantity"]) url.searchParams.delete(key);
+    }
     if (p.sizes) url.searchParams.set("size", size);
     else url.searchParams.delete("size");
-    url.searchParams.set("finish", finish);
     if (p.chocolate || (offerId === "pound-cake" && finish === "extra-chocolate")) url.searchParams.set("chocolateType", chocolateType);
     else url.searchParams.delete("chocolateType");
     url.searchParams.delete("almondPackaging");
-    url.searchParams.set("quantity", String(quantity));
     window.history.replaceState(window.history.state, "", url);
-  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity]);
+  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, packs]);
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
-      const id = packFromUrl(card, query, initialOffer);
+      const id = packFromUrl(card, query, isCup ? card.offers[0] : initialOffer);
+      if (isCup) setPacks(cupcakePacks(card, query));
       setOffer(id);
       setSize(query.get("size") || Object.keys(RENEWAL_OFFERS[id].sizes || {})[0] || "6in");
       setFinish(query.get("finish") || "basic");
@@ -221,7 +220,7 @@ function Product({ card }: { card: RenewalCard }) {
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [card, initialOffer]);
+  }, [card, initialOffer, isCup]);
   let selection: RenewalSelection[] = [];
   if (isCup)
     selection = card.offers
@@ -557,7 +556,7 @@ function Product({ card }: { card: RenewalCard }) {
                 <p>{t("Lemon icing", "레몬 아이싱")} {p.pieces-chocolateIcingCount} · {t("Dark chocolate", "다크 초콜릿")} {chocolateIcingCount}</p>
                 <OptionButton active={lemonPackaging} onClick={()=>setLemonPackaging(!lemonPackaging)}>
                   <strong>{t("Individual packaging", "개별포장")}</strong>
-                  <span>{t("AUD 0.50 per piece · Free from AUD 100 of individually packaged cupcakes and lemon cakes", "개당 AUD 0.50 · 개별포장 컵케이크·레몬케이크 상품금액 AUD 100 이상 무료")}</span>
+                  <span>{INDIVIDUAL_PACKAGING_COPY[language]}</span>
                 </OptionButton>
               </fieldset>}
               {(wholeCake || p.finishes || p.cream) && (
@@ -637,14 +636,7 @@ function Product({ card }: { card: RenewalCard }) {
               />
             </>
           )}
-          {isCup && (
-            <p>
-              {t(
-                "AUD 0.50 per cupcake. Free when the selected, individually packed cupcakes total AUD 100 before coupons.",
-                "개별포장 개당 AUD 0.50. 포장을 선택한 컵케이크의 쿠폰 적용 전 상품액 합계 AUD 100 이상이면 포장비가 무료입니다.",
-              )}
-            </p>
-          )}
+          {isCup && <p>{INDIVIDUAL_PACKAGING_COPY[language]}</p>}
           {p.family === "cake" && (
             <fieldset className="au-pave-fieldset">
               <legend>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from 'react'
+import { useOptionalCart } from './CartProvider'
 import { appwriteConfig, functions } from './lib/appwrite'
 import { loadReviewInvite, removeReviewPhoto, submitCustomerReview, uploadReviewPhoto } from './lib/review-repository'
 import { createPreviewUrlController, prepareReviewPhotoUpload, ReviewPhotoError } from './lib/review-photo'
@@ -33,6 +34,7 @@ type PhotoStatus = 'idle' | 'selecting' | 'compressing' | 'uploading' | 'attache
 const demoMode = import.meta.env.DEV && isReviewDemoMode(import.meta.env.VITE_REVIEW_DEMO_MODE)
 
 export default function ReviewPage({ onOrderCake }: { onOrderCake: (couponCode: string, rewardPercent: 5 | 10) => void }) {
+  const cart = useOptionalCart()
   const [generationController] = useState(() => createReviewGenerationController())
   const [language, setLanguage] = useState<ReviewLanguage>('en')
   const [loadState, setLoadState] = useState<LoadState>({ kind: 'loading' })
@@ -327,9 +329,9 @@ export default function ReviewPage({ onOrderCake }: { onOrderCake: (couponCode: 
   }
 
   function orderAgain(event: MouseEvent<HTMLAnchorElement>) {
-    const binding = successBindingRef.current
-    if (!success || !binding || !generationController.isCurrent(binding)) return
     event.preventDefault()
+    const binding = successBindingRef.current
+    if (!success || !binding || !generationController.isCurrent(binding) || (cart && !cart.isCurrent())) return
     onOrderCake(success.couponCode, success.rewardPercent)
   }
 
@@ -467,7 +469,9 @@ export default function ReviewPage({ onOrderCake }: { onOrderCake: (couponCode: 
             <p>{copy.expires}: {formatCouponExpiry(success.couponExpiresAt, language)}</p>
             <p>{copy.rewardValidity}</p>
             <div className="review-ticket-actions">
-              <a className="review-primary" href="/reserve" onClick={orderAgain}>{copy.order}</a>
+              {cart && !cart.ready
+                ? <span role="status">{language === 'ko' ? '계정을 확인하고 있습니다…' : 'Checking your account…'}</span>
+                : <a className="review-primary" href="/reserve" onClick={orderAgain}>{copy.order}</a>}
               <a className="review-secondary" href="/">{copy.home}</a>
             </div>
           </section>

@@ -1,4 +1,4 @@
-import { familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
+import { FAMILY_WRITES_ENABLED, familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
 import { normalizeFamilyCustomRequest, buildFamilyCustomData, applyCustomFamilyDiscount } from './custom-cake-family.js'
 import { validateManualDiscountSelection } from './custom-cake-discount.js'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -147,6 +147,7 @@ export function createCustomCakeWorkflow({ repository, fingerprintKey, photos, c
     const row = await find(input.requestNumber)
     const initial = structuredClone(row.value)
     if (!transition(initial, action, input, actor, now().toISOString(), manualDiscountWritesEnabled)) return row.value.lookupResponse
+    if (!FAMILY_WRITES_ENABLED && row.value.request.familyPromoVersion === 1) cakeWireFail('CAPABILITY_UNAVAILABLE')
     try { return await repository.atomic(`mutation/${row.id}/${action}/${randomUUID()}`, async tx => {
       const snapshot = await tx.get('snapshots', row.id)
       if (!snapshot || snapshot.lookupResponse.requestNumber !== input.requestNumber) cakeWireFail('NOT_FOUND')

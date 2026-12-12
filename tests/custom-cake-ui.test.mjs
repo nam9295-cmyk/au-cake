@@ -10,6 +10,11 @@ import { CustomCakePhoto } from '../src/components/CustomCakePhoto'
 import { AdminCustomCakesSection } from '../src/components/AdminCustomCakesSection'
 import ReadOnlyCalendarPage from '../src/ReadOnlyCalendarPage'
 import { AdminDashboardPage } from '../src/AdminDashboardPage'
+import { ReservationDrawer } from '../src/ReservationDrawer'
+import { DEFAULT_SETTINGS } from '../src/lib/constants'
+import { toReservation } from '../src/lib/stored-order-reader'
+import { buildRenewalOrderData } from '../appwrite-functions/reservation-api/src/au-renewal-storage.js'
+import { row as manualRow } from './fixtures/manual-order.mjs'
 import { functions, account, databases } from '../src/lib/appwrite'
 import { parseCustomCakeCreateResponse, parseCustomCakeLookupResponse } from '../src/lib/custom-cake-client'
 
@@ -480,6 +485,79 @@ test('admin submits integer basis points with reason and previews manual total',
   await form.props.onSubmit({ preventDefault() {} }); await admin.flush()
   assert.deepEqual(calls.find(call => call.action === 'admin-update-custom-cake-quote').data.manualDiscount, { type: 'percentage', value: 1250, reason: 'Special customer discount' })
   admin.unmount()
+})
+
+test('AU drawer clears the Dec 23 closing time on a closed date and requires approval for a manual exception', async () => {
+  const renewal = buildRenewalOrderData({
+    contractVersion: 'au-renewal.2026-11.v3', customerName: 'Test Buyer', customerPhone: '0412345678',
+    customerEmail: 'buyer@example.com', pickupDate: '2026-12-23', pickupTime: '21:00', privacyConsent: true,
+    orderLines: [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }],
+  }, { now: new Date('2026-12-18T00:00:00Z'), reservationNumber: 'TEST' })
+  for (const doc of [{ ...renewal, $id: 'regular' }, { ...manualRow(), pickupDate: '2026-12-23', pickupTime: '21:00' }]) {
+    const reservation = toReservation(doc)
+    const saved = []
+    const page = mount(ReservationDrawer, { reservation, settings: DEFAULT_SETTINGS, onSave: async (...args) => saved.push(args) })
+    const input = type => page.find(node => node.type === 'input' && node.props.type === type)
+    const selector = () => page.find(node => node.type === 'select' && renderToStaticMarkup(node).includes('value=""'))
+    const save = () => page.find(node => node.type === 'button' && node.props.children === '예약 수정 저장')
+    const change = (node, value) => { node.props.onChange({ target: { value } }); page.render() }
+    assert.match(renderToStaticMarkup(selector()), /value="21:00"/)
+    assert.doesNotMatch(renderToStaticMarkup(selector()), /value="08:00"/)
+    change(input('date'), '2026-12-24')
+    assert.equal(selector().props.value, '')
+    assert.doesNotMatch(renderToStaticMarkup(selector()), /21:00|기존 승인 시각/)
+    assert.equal(save().props.disabled, true)
+    await save().props.onClick()
+    assert.equal(saved.length, 0)
+    if (reservation.manualOrder) {
+      change(selector(), 'exception')
+      change(input('time'), '21:05')
+      assert.equal(save().props.disabled, true)
+      input('checkbox').props.onChange({ target: { checked: true } })
+      page.render()
+      assert.equal(save().props.disabled, false)
+      change(input('time'), '21:10')
+      assert.equal(input('checkbox').props.checked, false)
+      assert.equal(save().props.disabled, true)
+      input('checkbox').props.onChange({ target: { checked: true } })
+      page.render()
+      await save().props.onClick()
+      assert.deepEqual(saved[0][2], { id: doc.$id, pickupDate: '2026-12-24', pickupTime: '21:10' })
+      assert.deepEqual(Object.keys(saved[0][1]).sort(), ['adminMemo', 'paymentStatus', 'pickupDate', 'pickupTime', 'status'])
+    } else {
+      assert.doesNotMatch(renderToStaticMarkup(selector()), /exception/)
+    }
+    change(input('date'), '2026-12-25')
+    assert.equal(selector().props.value, '')
+    assert.match(renderToStaticMarkup(selector()), /value="20:00"/)
+    assert.doesNotMatch(renderToStaticMarkup(selector()), /value="20:15"/)
+    change(selector(), '20:00')
+    assert.equal(save().props.disabled, false)
+    await save().props.onClick()
+    assert.equal(saved.at(-1)[1].pickupTime, '20:00')
+    assert.equal(saved.at(-1)[2], undefined)
+    page.unmount()
+  }
+})
+
+test('PIN calendar shows an aggregate warning and clears it on a clean refresh', async () => {
+  const previous = globalThis.localStorage
+  globalThis.localStorage = { getItem: () => 'pin-issued-token', removeItem() {}, setItem() {} }
+  try {
+    let count = 2
+    wire((_action, { month }) => ({ month, events: [], ...(count ? { reviewCount: count } : {}) }))
+    const page = mount(ReadOnlyCalendarPage)
+    await page.flush()
+    const html = renderToStaticMarkup(page.render())
+    assert.match(html, /2 records need admin review/)
+    assert.doesNotMatch(html, /No bookings on this day|pin-issued-token/)
+    count = 0
+    page.find(node => node.props?.['aria-label'] === 'Refresh calendar').props.onClick()
+    page.render()
+    await page.flush()
+    assert.doesNotMatch(renderToStaticMarkup(page.render()), /admin review/)
+    page.unmount()
+  } finally { if (previous === undefined) delete globalThis.localStorage; else globalThis.localStorage = previous }
 })
 
 test('PIN calendar loads production detail only on selection and displays free inputs as plain text', async () => {

@@ -56,7 +56,13 @@ function view(v:unknown):CustomerOrderView {
           if(s.offerId!==l.productId || !validateStoredLemonSelection(s,r.contractVersion)) invalid()
         } else keys(s,selectionKeys)
         if(s.almondPackaging !== undefined && s.almondPackaging !== "pouch" && s.almondPackaging !== "triangle-box") invalid()
-        if(s.flavourCounts) {
+        if(r.format==='renewal' && (s.offerId==='mochi' || l.productId==='mochi')) {
+          if(s.offerId!==l.productId || typeof r.contractVersion!=='string') invalid()
+          // The stored flavour set can contain Amande instead of Banana. Never reprice history.
+          try {
+            normalizeRenewalLines([s], { storedOnly:true, contractVersion:r.contractVersion })
+          } catch { invalid() }
+        } else if(s.flavourCounts) {
           const counts=object(s.flavourCounts); keys(counts,['strawberry','green_grape','mandarin','banana','butter_redbean','nama_chocolate'])
           if(Object.values(counts).some(n=>!Number.isSafeInteger(n)||Number(n)<0)) invalid()
         }

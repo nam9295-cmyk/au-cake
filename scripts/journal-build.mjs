@@ -105,6 +105,11 @@ function publicationDate(entry, article = false) {
 const pageSize = 6
 const firstPageSize = 1 + pageSize
 const indexPath = number => number === 1 ? '/journal' : `/journal/page/${number}`
+function indexDescription(stories, offset, total) {
+  if (total <= firstPageSize) return home.links.journal.description
+  if (stories.length === 1) return `Read “${stories[0].title}”, story ${offset + 1} of ${total} in the verygood Journal.`
+  return `Browse stories ${offset + 1}–${offset + stories.length} of ${total}, starting with “${stories[0].title}”.`
+}
 function storyCard(entry, featured = false) {
   const copy = `<h2>${escape(entry.title)}</h2>${publicationDate(entry)}<p>${escape(entry.excerpt)}</p>`
   return `<article class="journal-card${featured ? ' journal-featured' : ''}"><a href="/journal/${entry.slug}">${cover(entry, featured)}${featured ? '<div>' + copy + '</div>' : copy}</a></article>`
@@ -243,7 +248,7 @@ export async function buildJournal({ outputDirectory, sourceDirectory = join(pro
       await page(indexPath(number), documentHtml({
         number, pages, offset, listedEntries: preview ? [] : first ? publicEntries : stories,
         title: first ? 'Chocolate & Cake Journal | verygood chocolate' : `Journal — Page ${number} | verygood chocolate`,
-        description: home.links.journal.description, body, shell: renderChrome('en-AU'), shellCss: cssPath,
+        description: indexDescription(stories, offset, entries.length), body, shell: renderChrome('en-AU'), shellCss: cssPath,
         articleCss: indexCss, indexScript: first ? indexScript : undefined, analyticsPath, siteUrl, preview, isArticle: false,
       }))
     }

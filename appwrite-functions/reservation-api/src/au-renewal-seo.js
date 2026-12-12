@@ -1,5 +1,5 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
-import { renewalPickupCopy } from "./au-renewal-pickup-policy.js";
+import { RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
 import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
 import { RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -36,6 +36,10 @@ const summaries = {
   'gateau-cupcakes': 'Gâteau Cupcakes in six or twelve, with Basic, Vanilla Fresh Cream or Chocolate Buttercream finishes. Made for Sydney celebrations.',
   'brownie-cupcakes': 'Brownie Basque Cupcakes in six or twelve, with Basic or Vanilla Fresh Cream. Product introduction; reservations await price approval.',
 };
+export const INDIVIDUAL_PACKAGING_COPY = {
+  en: 'Individual packaging is AUD 0.50 per piece. Free when individually packaged cupcakes and lemon cakes total AUD 100 or more before discounts.',
+  ko: '개별포장은 개당 AUD 0.50입니다. 개별포장을 선택한 컵케이크와 레몬케이크의 할인 전 상품 금액 합계가 AUD 100 이상이면 포장비가 무료입니다.',
+};
 const mochiTerms = 'Choose exactly four pieces for each gift box: the price is the sum of the selected singles and box packaging is free. Order several identical boxes, different box selections, or mixed singles. Optional individual packaging for singles is AUD 0.50 per piece; no free gift box applies to singles.';
 export const MOCHI_PUBLIC_INFORMATION = {
   en: ['Original: 80g. Fruit and butter & red bean: at least 85g each; fruit weight varies.', 'Keep refrigerated. Best enjoyed on the day. Recommended refrigerated storage: up to 3 days.', 'Contains milk and soy. Made in a facility that also handles almonds, wheat, eggs, sesame and peanuts.'],
@@ -55,8 +59,29 @@ const lastGiftInstant = new Date(giftEnds.getTime() - 1);
 const sydneyDay = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' });
 const sydneyTime = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
 
+const pickupDayKey = new Intl.DateTimeFormat('sv-SE', { timeZone: RENEWAL_PICKUP_SCHEDULE.timezone });
+const pickupDayMonth = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long', timeZone: RENEWAL_PICKUP_SCHEDULE.timezone });
+function pickupClock(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  return (hour % 12 || 12) + (minute ? time.slice(2) : '') + (hour >= 12 ? 'pm' : 'am');
+}
+
+function publicPickup(now) {
+  const pickup = renewalPickupCopy('en');
+  const today = pickupDayKey.format(now);
+  const notices = RENEWAL_PICKUP_SCHEDULE.specialWindows
+    .filter(({ endDate }) => today <= endDate)
+    .map(({ startDate, endDate, open, close }) => {
+      const end = new Date(endDate);
+      const range = pickupDate.formatRange(new Date(startDate), end).replace(/\s*–\s*/g, '–');
+      end.setUTCDate(end.getUTCDate() + 1);
+      return `Holiday Extended Pickup Hours: ${range}, daily ${pickupClock(open)}–${pickupClock(close)} (Sydney time). Regular pickup hours resume from ${pickupDayMonth.format(end)}.`;
+    });
+  return { ...pickup, hours: [...notices, pickup.hours].join(' ') };
+}
+
 function publicPrice(choice, now) {
-  if (choice.id !== ALMOND_GIFT_BOX_ID || (now && now >= giftEnds)) return 'AUD ' + money(choice.price);
+  if (choice.id !== ALMOND_GIFT_BOX_ID || now >= giftEnds) return 'AUD ' + money(choice.price);
   return `Regular AUD ${money(choice.price)}. Early bird AUD ${money(ALMOND_GIFT_BOX_SALE_CENTS)} from ${sydneyDay.format(giftStarts)} at ${sydneyTime.format(giftStarts)} to ${sydneyDay.format(lastGiftInstant)} (Sydney), while promotional stock lasts`;
 }
 
@@ -109,7 +134,7 @@ function imageHtml(card, lazy) {
 }
 function cardFacts(card, lazy, now) {
   const choices=selections(card);
-  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id.includes('cupcakes')?'<p>Optional individual packaging AUD 0.50 per cupcake, waived when the eligible cupcake subtotal reaches AUD 100.</p>':''}`;
+  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
   const destinations = Object.values(links).map(({ label, href, description }) =>
@@ -125,7 +150,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const navLinks = RENEWAL_NAV.map(n => `<a href="${n.href}">${escape(n.en)}</a>`);
   if (home) navLinks.push(`<a href="${escape(home.links.journal.href)}">${escape(home.links.journal.label)}</a>`);
   const nav = navLinks.join(' · ');
-  const pickup=renewalPickupCopy('en');
+  const pickup = publicPickup(now);
   const categoryDescriptions={
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
@@ -191,7 +216,8 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   }
   return pages;
 }
-export function renderRenewalLlms(siteUrl, additionalEntries=[]) {
-  const pickup=renewalPickupCopy('en');
-  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup in Melrose Park, Sydney. ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...list.flatMap(c=>[`- ${c.en}: ${description(c)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()) {
+  const now = new Date(at);
+  const pickup = publicPickup(now);
+  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup in Melrose Park, Sydney. ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }

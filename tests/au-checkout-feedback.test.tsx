@@ -7,6 +7,57 @@ import { CartProvider } from '../src/CartProvider'
 import { AuLanguageContext } from '../src/lib/au-language'
 import { DEFAULT_SETTINGS } from '../src/lib/constants'
 import { RENEWAL_CART_KEY } from '../src/lib/renewal-cart'
+import { receiveReviewCoupon } from '../src/lib/review-coupon-client'
+
+function checkoutSession(t: import('node:test').TestContext) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const values = new Map<string, string>()
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'sessionStorage')
+  })
+  return values
+}
+
+test('review coupon passes in memory or waits in this tab until a promo field exists, then applies once', t => {
+  const values = checkoutSession(t)
+  const code = 'FOXKIWI7Q2MK'
+  assert.deepEqual(receiveReviewCoupon('guest', code, true), { consumed: true, code })
+  assert.equal(values.size, 0)
+  assert.equal(receiveReviewCoupon('guest', code, false).code, '')
+  assert.equal(values.size, 1)
+  assert.equal(receiveReviewCoupon('guest', '', false).code, '')
+  assert.equal(receiveReviewCoupon('guest', '', true).code, code)
+  assert.equal(values.size, 0)
+  assert.equal(receiveReviewCoupon('guest', '', true).code, '')
+})
+
+test('review handoffs cannot cross account owners or outlive a checkout, and invalid entries are discarded', t => {
+  const values = checkoutSession(t)
+  for (const owner of ['user:b', 'guest', 'user:a'] as const) {
+    receiveReviewCoupon('user:a', 'FOXKIWI7Q2MK', false, 0)
+    assert.equal(receiveReviewCoupon(owner, '', true, owner === 'user:a' ? 31 * 60000 : 1).code, '')
+    assert.equal(values.size, 0)
+  }
+  receiveReviewCoupon('guest', 'FOXKIWI7Q2MK', false)
+  values.set([...values.keys()][0], '{malformed')
+  assert.equal(receiveReviewCoupon('guest', '', true).code, '')
+  assert.equal(values.size, 0)
+  assert.equal(receiveReviewCoupon('guest', 'bad code', true).code, '')
+})
+
+test('blocked tab storage preserves the direct handoff and leaves an undelivered coupon in App memory', t => {
+  checkoutSession(t)
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw Error('storage blocked') } })
+  const code = 'FOXKIWI7Q2MK'
+  assert.deepEqual(receiveReviewCoupon('user:a', code, false), { consumed: false, code: '' })
+  assert.deepEqual(receiveReviewCoupon('user:a', code, true), { consumed: true, code })
+})
 
 function renderCheckout(language: 'en' | 'ko', path = '/reserve', origin = 'https://example.test') {
   const previous = { window: globalThis.window, localStorage: globalThis.localStorage }

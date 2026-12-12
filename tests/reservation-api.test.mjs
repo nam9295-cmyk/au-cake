@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import * as assert from 'node:assert/strict'
 import { AppwriteException } from './reservation-sdk.mjs'
+import { row as manualRow } from './fixtures/manual-order.mjs'
+import { createCustomCakeRepository, CUSTOM_CAKE_RESOURCE_KEYS } from '../appwrite-functions/reservation-api/src/custom-cake-persistence.js'
+import { scanCustomCakeSnapshots } from '../appwrite-functions/reservation-api/src/custom-cake-list.js'
 import {
   ReservationApiError,
   buildCakeReservation,
@@ -1702,7 +1705,106 @@ test('calendar API returns only sanitised events for the requested month', async
   assert.equal(JSON.stringify(result).includes('0412345678'), false)
 })
 
-test('calendar includes bounded paginated custom cake schedules without customer PII', async () => {
+test('PIN calendar independently paginates 201 cakes, 201 primary and 201 advanced appointments with tied dates', async () => {
+  const env = { CALENDAR_VIEW_PIN: '123456', CALENDAR_TOKEN_SECRET: 'a-calendar-test-secret-that-is-long-enough' }
+  const { token } = calendarLogin({ pin: env.CALENDAR_VIEW_PIN }, env, now)
+  const ids = Array.from({ length: 201 }, (_, i) => String(i).padStart(3, '0'))
+  const cakes = ids.map(id => ({
+    $id: 'cake-' + id, pickupDate: '2026-12-23', pickupTime: '21:00', productId: 'pound-cake', quantity: 1,
+  }))
+  const lessons = ids.map(id => ({
+    $id: 'lesson-' + id, classDate: '2026-12-01', classTime: '11:00', coursePlan: 'basic-advanced-package',
+    advancedClassDate: '2026-12-31', advancedClassTime: '13:00', status: 'Confirmed',
+  }))
+  const pages = { pickupDate: [], classDate: [], advancedClassDate: [] }
+  const databases = { async listDocuments({ queries, total }) {
+    assert.equal(total, false)
+    const query = method => queries.map(q => JSON.parse(q)).find(q => q.method === method)
+    const { attribute: field, values: [startDate] } = query('greaterThanEqual')
+    assert.equal(startDate, '2026-12-01')
+    assert.equal(query('lessThanEqual').attribute, field)
+    assert.deepEqual(query('lessThanEqual').values, ['2026-12-31'])
+    assert.equal(query('orderAsc').attribute, '$id')
+    const rows = field === 'pickupDate' ? cakes : lessons
+    const after = query('cursorAfter')?.values[0]
+    const start = after ? rows.findIndex(row => row.$id === after) + 1 : 0
+    if (after) assert.ok(start > 0)
+    pages[field].push(start)
+    return { documents: rows.slice(start, start + query('limit').values[0]) }
+  } }
+  const { events, reviewCount } = await listCalendarEvents(databases, { token, month: '2026-12' }, env, now)
+  for (const starts of Object.values(pages)) assert.deepEqual(starts, [0, 100, 200])
+  assert.equal(events.length, 603)
+  assert.equal(reviewCount ?? 0, 0)
+  assert.deepEqual(events.map(row => row.id), [
+    ...ids.map(id => 'class:lesson-' + id), ...ids.map(id => 'cake:cake-' + id),
+    ...ids.map(id => 'class:lesson-' + id + ':advanced'),
+  ])
+})
+
+test('PIN calendar isolates corrupt rows, counts each package once, and preserves manual and legacy appointments without leaking failures', async () => {
+  const env = { CALENDAR_VIEW_PIN: '123456', CALENDAR_TOKEN_SECRET: 'a-calendar-test-secret-that-is-long-enough', CUSTOM_CAKE_PERSISTENCE_ENABLED: 'true' }
+  const { token } = calendarLogin({ pin: env.CALENDAR_VIEW_PIN }, env, now)
+  const manual = { ...manualRow(), pickupDate: '2026-12-24', pickupTime: '12:40' }
+  const legacy = { $id: 'legacy', pickupDate: '2026-12-25', pickupTime: '20:00', productId: 'pound-cake', quantity: 1, orderLinesJson: null }
+  const databases = { async listDocuments({ collectionId }) {
+    if (collectionId === 'reservations') return { documents: [
+      { ...manual, $id: 'broken-manual', orderLinesJson: '{private' }, manual,
+      { ...legacy, $id: 'broken-legacy', orderLinesJson: '{private' }, legacy,
+      { ...legacy, $id: 'broken-envelope', orderLineCount: 2 },
+      { ...legacy, $id: 'broken-time', pickupTime: 'private@example.com' },
+    ] }
+    return { documents: [
+      { $id: 'lesson', classDate: '2026-12-10', classTime: '11:00', status: 'Cancelled' },
+      { $id: 'broken-package', classDate: '2026-12-10', classTime: '11:00', advancedClassDate: '2026-12-26', advancedClassTime: null },
+      { $id: 'broken-status', classDate: '2026-12-10', classTime: '11:00', status: 'private@example.com' },
+    ] }
+  } }
+  const repository = { async list() { return [
+    { id: 'broken-custom', value: { request: { contractVersion: 'custom-cake.v1' }, lookupResponse: { customer: 'private' } } },
+    { id: 'unrelated', value: { request: { contractVersion: 'cake-order.v2' } } },
+  ] } }
+  const result = await listCalendarEvents(databases, { token, month: '2026-12' }, env, now, repository)
+  assert.deepEqual(result.events.map(e => e.id), ['class:lesson', 'cake:synthetic-manual', 'cake:legacy'])
+  assert.equal(result.events[0].isCancelled, true)
+  assert.equal(result.events[1].time, '12:40')
+  assert.match(result.events[1].label, /Gâteau Cupcakes/)
+  assert.equal(result.reviewCount, 7)
+  assert.doesNotMatch(JSON.stringify(result), /private|broken|Synthetic Buyer|0412345678|INVALID_|orderLinesJson|adminMemo/)
+})
+
+test('PIN calendar isolates malformed stored snapshots without weakening strict repository reads or hiding transport errors', async () => {
+  const env = { CALENDAR_VIEW_PIN: '123456', CALENDAR_TOKEN_SECRET: 'a-calendar-test-secret-that-is-long-enough', CUSTOM_CAKE_PERSISTENCE_ENABLED: 'true' }
+  const { token } = calendarLogin({ pin: env.CALENDAR_VIEW_PIN }, env, now)
+  const request = { contractVersion: 'cake-order.v2', requestId: 'private-id' }
+  const malformedQuote = {
+    currency: 'AUD', pricingPolicyVersion: 'cake-order.2026-09.v2', pricedAt: '2026-12-01T00:00:00.000Z',
+    lines: [null], subtotalCents: 100,
+  }
+  const nested = {
+    format: 'custom-cake-storage.v1', historyCounts: { quoteHistory: 0, transitionAudit: 0, acceptanceHistory: 0 },
+    body: JSON.stringify({ request, creationResponse: { ...request, pricing: malformedQuote }, lookupResponse: request }),
+  }
+  const databases = { async listDocuments({ collectionId }) {
+    if (collectionId === 'snapshots') return { documents: [
+      { $id: 'private', schemaVersion: 1, payloadJson: '{private' },
+      { $id: 'private-nested', schemaVersion: 1, payloadJson: JSON.stringify(nested) },
+    ] }
+    return { documents: [] }
+  } }
+  const repository = createCustomCakeRepository(databases, {
+    enabled: true, databaseId: 'db', bucketId: 'bucket', ...Object.fromEntries(CUSTOM_CAKE_RESOURCE_KEYS.map(key => [key, key])),
+  })
+  await assert.rejects(repository.list('snapshots'), /PERSISTENCE_INVALID_RECORD/)
+  const input = { token, month: '2026-12' }
+  assert.deepEqual(await listCalendarEvents(databases, input, env, now, repository), { month: '2026-12', events: [], reviewCount: 2 })
+  databases.listDocuments = async () => { throw new Error('NETWORK_FAILED') }
+  await assert.rejects(listCalendarEvents(databases, input, env, now, repository), /NETWORK_FAILED/)
+  databases.listDocuments = async () => ({ documents: Array.from({ length: 100 }, (_, i) => ({ $id: 'same-page-' + i })) })
+  await assert.rejects(listCalendarEvents(databases, input, { ...env, CUSTOM_CAKE_PERSISTENCE_ENABLED: 'false' }, now), /CALENDAR_UNAVAILABLE/)
+})
+
+test('calendar includes custom cake schedules beyond 1,000 snapshots without customer PII or changing the admin list limit', async () => {
   const env = {
     CALENDAR_VIEW_PIN: '123456',
     CALENDAR_TOKEN_SECRET: 'a-calendar-test-secret-that-is-long-enough',
@@ -1722,21 +1824,25 @@ test('calendar includes bounded paginated custom cake schedules without customer
     pickup: { pickupDate, pickupTime: '12:30' },
     lines: [{ kind: 'custom-cake', tier: 'single', size: '6in', quantity: 1, designNote: 'Private design', figurineSource: 'shop', photoRefs: ['private-photo'] }],
   })
-  const firstPage = Array.from({ length: 100 }, (_, index) => ({
+  const earlierRows = Array.from({ length: 1000 }, (_, index) => ({
     id: `page-one-${String(index).padStart(3, '0')}`,
     value: { request: { contractVersion: 'custom-cake.v1' }, lookupResponse: lookup(`OUTSIDE-${index}`, 'requested', '2026-08-01') },
   }))
-  const secondPage = [
+  const finalPage = [
     ['CUSTOM-REQUESTED', 'requested'], ['CUSTOM-CONFIRMED', 'confirmed'], ['CUSTOM-CANCELLED', 'cancelled'],
   ].map(([requestNumber, status], index) => ({ id: `page-two-${index}`, value: { request: { contractVersion: 'custom-cake.v1' }, lookupResponse: lookup(requestNumber, status, '2026-07-26') } }))
+  const snapshots = [...earlierRows, ...finalPage]
   const cursors = []
   const repository = { async list(kind, options) {
     assert.equal(kind, 'snapshots'); cursors.push(options.cursor)
-    return options.cursor ? secondPage : firstPage
+    const start = options.cursor ? snapshots.findIndex(row => row.id === options.cursor) + 1 : 0
+    return snapshots.slice(start, start + options.limit)
   } }
 
   const result = await listCalendarEvents(databases, { token, month: '2026-07' }, env, now, repository)
-  assert.deepEqual(cursors, [undefined, 'page-one-099'])
+  assert.equal(cursors.length, 11)
+  assert.equal(cursors.at(-1), 'page-one-999')
+  assert.equal((await scanCustomCakeSnapshots(repository)).length, 1000)
   assert.deepEqual(result.events.filter(event => event.id.startsWith('custom-cake:')).map(event => [event.id, event.status, event.isCancelled]), [
     ['custom-cake:CUSTOM-REQUESTED', 'Requested', false],
     ['custom-cake:CUSTOM-CONFIRMED', 'Confirmed', false],

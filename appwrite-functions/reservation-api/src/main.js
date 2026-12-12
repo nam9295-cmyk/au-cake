@@ -1,7 +1,7 @@
 import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
 import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
-import { familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
+import { FAMILY_WRITES_ENABLED, familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
 import { canonicalRenewalRequest, buildRenewalOrderData, requireGiftCouponReader } from './au-renewal-storage.js'
 import { AppwriteException, Client, Databases, ID, Query, Storage, Users } from 'node-appwrite'
 import {
@@ -25,10 +25,8 @@ import {
 } from './business.js'
 import {
   createCalendarToken,
-  sanitizeCakeCalendarEvent,
-  sanitizeCustomCakeCalendarEvent,
+  projectCalendarMonth,
   sanitizeCustomCakeProductionDetail,
-  sanitizeClassCalendarEvents,
   secureTextEqual,
   verifyCalendarToken,
 } from './calendar-access.js'
@@ -684,6 +682,25 @@ export function calendarLogin(input, env = process.env, now = new Date()) {
   return { token: createCalendarToken(secret, now), expiresInDays: 30 }
 }
 
+async function listCalendarDocuments(databases, databaseId, collectionId, field, start, end) {
+  const pageSize = 100
+  const queries = [Query.greaterThanEqual(field, start), Query.lessThanEqual(field, end), Query.orderAsc('$id'), Query.limit(pageSize)]
+  const documents = []
+  const cursors = new Set()
+  let cursor
+  while (true) {
+    const result = await databases.listDocuments({
+      databaseId, collectionId, total: false,
+      queries: cursor ? [...queries, Query.cursorAfter(cursor)] : queries,
+    })
+    documents.push(...result.documents)
+    if (result.documents.length < pageSize) return documents
+    cursor = result.documents.at(-1)?.$id
+    if (!cursor || cursors.has(cursor)) throw new ReservationApiError('CALENDAR_UNAVAILABLE', 503)
+    cursors.add(cursor)
+  }
+}
+
 export async function listCalendarEvents(databases, input, env = process.env, now = new Date(), injectedCustomCakeRepository) {
   const { secret } = calendarConfig(env)
   if (!verifyCalendarToken(input?.token, secret, now)) throw new ReservationApiError('CALENDAR_UNAUTHORIZED', 401)
@@ -696,42 +713,15 @@ export async function listCalendarEvents(databases, input, env = process.env, no
   const endDate = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10)
 
   const customCakePromise = env.CUSTOM_CAKE_PERSISTENCE_ENABLED === 'true'
-    ? scanCustomCakeSnapshots(injectedCustomCakeRepository || createCustomCakeRepository(databases, resolveCustomCakePersistenceConfig(env)))
+    ? scanCustomCakeSnapshots(injectedCustomCakeRepository || createCustomCakeRepository(databases, resolveCustomCakePersistenceConfig(env)), { forCalendar: true })
     : Promise.resolve([])
-  const [cakeResult, primaryClassResult, advancedClassResult, customCakeRows] = await Promise.all([
-    databases.listDocuments({
-      databaseId: config.cakeDatabaseId,
-      collectionId: config.cakeReservationsId,
-      queries: [Query.greaterThanEqual('pickupDate', startDate), Query.lessThanEqual('pickupDate', endDate), Query.limit(200)],
-      total: false,
-    }),
-    databases.listDocuments({
-      databaseId: config.kidsDatabaseId,
-      collectionId: config.classReservationsId,
-      queries: [Query.greaterThanEqual('classDate', startDate), Query.lessThanEqual('classDate', endDate), Query.limit(200)],
-      total: false,
-    }),
-    databases.listDocuments({
-      databaseId: config.kidsDatabaseId,
-      collectionId: config.classReservationsId,
-      queries: [Query.greaterThanEqual('advancedClassDate', startDate), Query.lessThanEqual('advancedClassDate', endDate), Query.limit(200)],
-      total: false,
-    }),
+  const [cakes, primaryClasses, advancedClasses, customCakeRows] = await Promise.all([
+    listCalendarDocuments(databases, config.cakeDatabaseId, config.cakeReservationsId, 'pickupDate', startDate, endDate),
+    listCalendarDocuments(databases, config.kidsDatabaseId, config.classReservationsId, 'classDate', startDate, endDate),
+    listCalendarDocuments(databases, config.kidsDatabaseId, config.classReservationsId, 'advancedClassDate', startDate, endDate),
     customCakePromise,
   ])
-  const classDocuments = Array.from(new Map(
-    [...primaryClassResult.documents, ...advancedClassResult.documents].map((document) => [document.$id, document]),
-  ).values())
-  const events = [
-    ...cakeResult.documents.map(sanitizeCakeCalendarEvent),
-    ...classDocuments.flatMap(sanitizeClassCalendarEvents),
-    ...customCakeRows
-      .filter(row => row.value.request.contractVersion === 'custom-cake.v1')
-      .map(row => sanitizeCustomCakeCalendarEvent(row.value.lookupResponse)),
-  ]
-    .filter((event) => event.date >= startDate && event.date <= endDate)
-    .sort((left, right) => `${left.date} ${left.time} ${left.kind}`.localeCompare(`${right.date} ${right.time} ${right.kind}`))
-  return { month, events }
+  return projectCalendarMonth(month, cakes, [...primaryClasses, ...advancedClasses], customCakeRows)
 }
 
 /** Existing PIN token authorizes only this approved production projection. */
@@ -827,6 +817,8 @@ return async ({ req, res, log, error }) => {
       result = {
         contractVersion: RENEWAL_CONTRACT,
         serverNow: serverNow.toISOString(),
+        familyPromoReaderVersion: 1,
+        familyPromoWritesEnabled: FAMILY_WRITES_ENABLED,
         enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true',
         preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true',
         pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,

@@ -24,17 +24,23 @@ function safeCustomCakeLookup(value) {
   return structuredClone(value)
 }
 
-export async function scanCustomCakeSnapshots(repository) {
+export async function scanCustomCakeSnapshots(repository, { forCalendar = false } = {}) {
   const rows = []
+  const cursors = new Set()
   let cursor
-  for (let page = 0; page < CUSTOM_CAKE_LIST_MAX_PAGES; page++) {
+  // The admin recent-request list is bounded. The monthly calendar must find
+  // every appointment, including those beyond the first 1,000 snapshots.
+  for (let page = 0; forCalendar || page < CUSTOM_CAKE_LIST_MAX_PAGES; page++) {
     const batch = await repository.list('snapshots', {
       limit: CUSTOM_CAKE_LIST_PAGE_SIZE,
       ...(cursor ? { cursor } : {}),
+      ...(forCalendar ? { isolateInvalidSnapshots: true } : {}),
     })
     rows.push(...batch)
     if (batch.length < CUSTOM_CAKE_LIST_PAGE_SIZE) break
     cursor = batch.at(-1).id
+    if (forCalendar && (!cursor || cursors.has(cursor))) fail()
+    cursors.add(cursor)
   }
   return rows
 }

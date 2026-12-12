@@ -460,7 +460,8 @@ const templateWithoutCatalog = removeHeadTag(template, /\s*<link\b[^>]*\bdata-au
 const hogirlSeo = await getHogirlSeoDefinitions({ siteUrl, brand })
 const portfolioPages = isAuMarket ? { '/portfolio': await getPortfolioSeoDefinition(siteUrl) } : {}
 const servicePages = isAuMarket ? await getServiceSeoDefinitions(siteUrl) : {}
-const renewedPages = isAuMarket ? renewalSeoPages(siteUrl, auPublicPages, homeV02) : {}
+const seoBuildTime = new Date()
+const renewedPages = isAuMarket ? renewalSeoPages(siteUrl, auPublicPages, homeV02, seoBuildTime) : {}
 const publishedStories = isAuMarket ? publishedJournalEntries() : []
 if (isAuMarket) {
   for (const [path, links] of Object.entries(storefrontReading(publishedStories))) {
@@ -524,7 +525,7 @@ const llms = isAuMarket
         .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
         .map(story => `- ${story.title} — ${story.excerpt} ${siteUrl}/journal/${story.slug}`)] : []),
       '', '## Services & enquiries', ...serviceLlmsEntries, ...hogirlSeo.llmsEntries,
-    ])
+    ], seoBuildTime)
   : renderAuLlms(auPublicPages, hogirlSeo.llmsEntries)
 await writeFile(join(distDir, 'llms.txt'), llms)
 try {

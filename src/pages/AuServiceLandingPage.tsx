@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { CustomCakeMenuCards } from '../components/CustomCakeMenuCards'
+import { RelatedJournal } from '../components/AuRedesignChrome'
 import { CUSTOM_CAKE_MENU, getCustomCakeInitialTier } from '../lib/custom-cake-menu'
 import { ArrowUpRight } from 'lucide-react'
 import services from '../content/au-business-services.json'
@@ -129,6 +130,7 @@ export function AuServiceLandingPage({ kind }: { kind: 'custom-cakes' | 'busines
           <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </section>
+      <RelatedJournal path={`/${kind}`} />
     </main>
   )
 }

@@ -131,6 +131,9 @@ export function AdminDashboardPage({ navigate }: { navigate: (page: Page) => voi
   const [authorized, setAuthorized] = useState(false)
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [classReservations, setClassReservations] = useState<ClassReservation[]>([])
+  const [cakeReviewCount, setCakeReviewCount] = useState(0)
+  const [classReviewCount, setClassReviewCount] = useState(0)
+  const [scheduleError, setScheduleError] = useState(false)
   const [customCakeEvents, setCustomCakeEvents] = useState<CustomCakeDashboardEvent[]>([])
   const [selected, setSelected] = useState<Reservation | null>(null)
   const [selectedClass, setSelectedClass] = useState<ClassReservation | null>(null)
@@ -149,18 +152,19 @@ export function AdminDashboardPage({ navigate }: { navigate: (page: Page) => voi
 
   useEffect(() => {
     if (authorized) {
-      listReservations().then(setReservations)
-      listClassReservations().then(setClassReservations)
+      listReservations(undefined, setCakeReviewCount).then(setReservations).catch(() => setScheduleError(true))
+      listClassReservations(undefined, setClassReviewCount).then(setClassReservations).catch(() => setScheduleError(true))
       getSettings().then(setSettings)
       getCakeWireRepository()
         .then((repository) => repository.listCustomCakeRequests())
         .then((response) => setCustomCakeEvents(buildCustomCakeDashboardEvents(response.requests)))
-        .catch(() => setCustomCakeEvents([]))
+        .catch(() => setScheduleError(true))
     }
   }, [authorized])
 
-  async function saveReservation(id: string, updates: Parameters<typeof updateReservation>[1]) {
-    const saved = await updateReservation(id, updates)
+  async function saveReservation(...args: Parameters<typeof updateReservation>) {
+    const saved = await updateReservation(...args)
+    const id = saved.id
     setReservations((current) => current.map((item) => (item.id === id ? saved : item)))
     setSelected((current) => (current?.id === id ? saved : current))
   }
@@ -209,6 +213,10 @@ export function AdminDashboardPage({ navigate }: { navigate: (page: Page) => voi
           </button>
         </div>
       </div>
+      {scheduleError && <p className="notice-line" role="alert">일부 예약 목록을 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.</p>}
+      {(cakeReviewCount + classReviewCount > 0) && (
+        <p className="notice-line" role="alert">확인 필요 · 전체 예약 중 케이크 {cakeReviewCount}건, 클래스 {classReviewCount}건을 읽을 수 없어 통계와 달력에서 제외했습니다.</p>
+      )}
       <section className="stat-grid">
         {stats.map((stat) => (
           <article className="stat-card" key={stat.label}>

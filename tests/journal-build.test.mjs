@@ -162,6 +162,7 @@ test('static index partitions stories, preserves global positions and emits enha
     }
   }
   const { entries } = await build()
+  const descriptions = new Set()
   for (const [page, offset, count] of [[1, 0, 7], [2, 7, 6], [3, 13, 1]]) {
     const path = page === 1 ? '/journal' : '/journal/page/' + page
     const html = await read(path + '.html')
@@ -174,8 +175,15 @@ test('static index partitions stories, preserves global positions and emits enha
     const cards = [...html.matchAll(/<article class="journal-card[^"]*"><a href="\/journal\/([^"]+)"/g)]
     assert.deepEqual(cards.map(c => c[1]), entries.slice(offset, offset + count).map(e => e.slug))
     const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)/)[1])
+    const range = count === 1 ? '14' : `${offset + 1}–${offset + count}`
+    assert.ok(schema.description.includes(`${range} of 14`))
+    assert.ok(schema.description.includes(entries[offset].title))
+    assert.ok(html.includes(`name="description" content="${schema.description}"`))
+    assert.ok(html.includes(`property="og:description" content="${schema.description}"`))
+    descriptions.add(schema.description)
     assert.deepEqual(schema.mainEntity.itemListElement.map(item => item.position), Array.from({ length: page === 1 ? 14 : count }, (_, i) => offset + i + 1))
   }
+  assert.equal(descriptions.size, 3)
   assert.doesNotMatch(await read('sitemap.xml'), /\/journal\/page\//)
   assert.doesNotMatch(await read('journal/story-1.html'), /journal-assets\/index-/)
 })

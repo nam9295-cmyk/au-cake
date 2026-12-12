@@ -64,13 +64,14 @@ test('restored lemon SEO has exactly the approved September pack prices; cookies
  assert.deepEqual(p.structuredData.find(s=>s['@type']==='Product').offers.map(o=>o.price),['36.00','45.00','65.00','85.00']);
 });
 
-test('six almond packs have distinct links and the gift price has no gaps at the Sydney sale boundaries', () => {
-  const origin = 'https://example.test';
-  const path = '/chocolates/almond-chocoball';
+const origin = 'https://example.test';
+const path = '/chocolates/almond-chocoball';
+const schedule = /Regular AUD 50\.00.*Early bird AUD 40\.00.*28 Nov 2026 at 8:46\s*pm.*6 Dec 2026/i;
+test('before the almond promotion, HTML and llms announce the same schedule and date-bound prices', () => {
   const before = new Date('2026-11-28T00:00:00+11:00');
   const productPage = seo.renewalSeoPages(origin, content, home, before)[path];
   assert.match(productPage.description, /80g pouches.*60g triangle boxes/);
-  const schedule = /Regular AUD 50\.00.*Early bird AUD 40\.00.*28 Nov 2026 at 8:46\s*pm.*6 Dec 2026/i;
+  assert.match(seo.renderRenewalLlms(origin, [], before), schedule);
   assert.match(productPage.fallbackHtml, schedule);
   const offers = productPage.structuredData.find(s => s['@type'] === 'Product').offers;
   assert.equal(new Set(offers.map(o => o.url)).size, 6);
@@ -83,10 +84,45 @@ test('six almond packs have distinct links and the gift price has no gaps at the
     const active = gift.filter(o => (!o.validFrom || Date.parse(o.validFrom) <= at) && (!o.validThrough || at <= Date.parse(o.validThrough)));
     assert.deepEqual(active.map(o => o.price), [expected], time);
   }
+});
+
+test('during the almond promotion, both formats retain the regular price and the closing date', () => {
+  for (const at of ['2026-11-28T20:46:43+11:00', '2026-12-06T23:59:59.999+11:00']) {
+    assert.match(seo.renewalSeoPages(origin, content, home, at)[path].fallbackHtml, schedule);
+    assert.match(seo.renderRenewalLlms(origin, [], at), schedule);
+  }
+});
+
+test('after the promotion the only four-box price in HTML, schema and llms is AUD 50', () => {
   const after = new Date('2026-12-07T00:00:00+11:00');
   const latest = seo.renewalSeoPages(origin, content, home, after)[path];
-  assert.doesNotMatch(latest.fallbackHtml, /Early bird/);
-  assert.match(seo.renderRenewalLlms(origin), schedule);
+  const offers = latest.structuredData.find(s => s['@type'] === 'Product').offers;
+  assert.deepEqual(offers.filter(o => o.url.endsWith('?offer=almond-triangle-gift-4x60g')).map(o => o.price), ['50.00']);
+  for (const text of [latest.fallbackHtml, seo.renderRenewalLlms(origin, [], after)]) {
+    assert.doesNotMatch(text, /Early bird|Gift Box of 4[^<\n]*AUD 40\.00/i);
+    assert.match(text, /Gift Box of 4[^<\n]*AUD 50\.00/);
+  }
+});
+
+test('holiday pickup rolls off both static formats at Sydney midnight after 23 December', () => {
+  for (const [at, show] of [
+    ['2026-12-12T09:00:00+11:00', true], ['2026-12-23T12:59:59.999Z', true],
+    ['2026-12-23T13:00:00Z', false], ['2026-12-25T09:00:00+11:00', false],
+  ]) {
+    const rendered = seo.renewalSeoPages(origin, content, home, at);
+    for (const text of [rendered['/'].fallbackHtml, rendered[path].fallbackHtml, seo.renderRenewalLlms(origin, [], at)]) {
+      assert.equal(text.includes('13–23 December 2026, daily 9am–9pm (Sydney time). Regular pickup hours resume from 24 December.'), show, at);
+      assert.equal(text.includes('Holiday Extended Pickup Hours'), show, at);
+      assert.match(text, /Friday 09:00–20:00/);
+    }
+  }
+});
+
+test('cupcake and lemon packaging describes the combined pre-discount threshold', () => {
+  for (const text of [pages['/cakes/chocolate-cupcakes'].fallbackHtml, pages['/cakes/lemon-cake'].fallbackHtml, seo.renderRenewalLlms(origin)]) {
+    assert.ok(text.includes(seo.INDIVIDUAL_PACKAGING_COPY.en));
+    assert.doesNotMatch(text, /eligible cupcake subtotal/);
+  }
 });
 
 test('S’more Bouquet has four year-round offers and belongs to Small Bites', () => {

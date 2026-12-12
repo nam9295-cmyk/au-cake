@@ -2,17 +2,17 @@ import { parseCalendarProductionDetail } from './calendar-production'
 import {publishCustomerAuthChange} from './customer-account-config'
 import { AppwriteException, ExecutionMethod, ID, OAuthProvider, Query, type Models } from 'appwrite'
 import { isChocolateProductId } from '../../appwrite-functions/reservation-api/src/chocolate-products.js'
-import { marketConfig } from './market'
+import { marketConfig, RESERVATION_STATUSES } from './market'
 import { account, appwriteConfig, databases, functions, isAppwriteConfigured } from './appwrite'
 import { MARKET } from './market'
 import { normalizeAuDailyLimitText } from './legacy-settings'
 import { DEFAULT_CUPCAKE_FINISH, DEFAULT_PRODUCT_ID, DEFAULT_SETTINGS, MAX_RESERVATION_QUANTITY, applyPromoDiscount, getProductById, getValidPromoCode, toCurrencyCents, getReservationPrice, normalizeCakeSize, normalizeChocolateIcingCount, normalizeCupcakeFinish, normalizeCupcakeFinishCounts, normalizeVanillaCakeFlavor, normalizeVanillaCakePointColor, normalizeVanillaCakeSheet, normalizeReservationChocolateType, normalizePoundAddon } from './constants'
 import { isBrownieCheesecakeProduct, normalizeBrownieCreamOption } from './brownie-cream'
-import { CLASS_TYPE_ID, calculateClassPricing, filterClassReservationsForAdmin, generateClassReservationNumber, getClassDurationMinutes, type CakePickupOpening, type ClassBookedSlot } from './class-utils'
+import { CLASS_STATUS_OPTIONS, CLASS_TYPE_ID, calculateClassPricing, filterClassReservationsForAdmin, generateClassReservationNumber, getClassDurationMinutes, type CakePickupOpening, type ClassBookedSlot } from './class-utils'
 import type { CakeOrderRequest, CakeOrderReservation, CacaoPercent, ClassPaymentStatus, ClassReservation, ClassReservationFilters, ClassReservationInput, ClassReservationStatus, PaymentStatus, ProductId, PublicReservation, Reservation, ReservationFilters, ReservationInput, ReservationStatus, StoreSettings } from './types'
 import { generateReservationNumber, isCakePickupServiceTime, isPickupTimeAllowed, isValidPhone, normalizePhone, PICKUP_TIME_TOO_SOON_ERROR, PICKUP_TIME_UNAVAILABLE_ERROR, todayInputValue } from './utils'
 import { buildCakeOrderRequest, buildCakeReservationRequest, normalizeReviewCouponCode, parseCakeOrderResult, parseCakeReservationResult, parseReservationApiCapabilities } from './review-coupon-client'
-import { assertReservationRepricingAllowed } from './admin-reservation-edit'
+import { assertAdminPickupAllowed, assertReservationRepricingAllowed, isAppointment, type ManualPickupApproval } from './admin-reservation-edit'
 import { toReservation, toPublicReservation, type AppwriteReservationDocument } from './stored-order-reader'
 import { normalizeLocalStoredReservation as normalizeReservation } from './stored-order-reader'
 export { toReservation } from './stored-order-reader'
@@ -78,6 +78,7 @@ export type ReadOnlyCalendarEvent = {
 export type ReadOnlyCalendarResult = {
   month: string
   events: ReadOnlyCalendarEvent[]
+  reviewCount?: number
 }
 
 function shouldUseReservationApi(scope: 'lookup' | 'all') {
@@ -152,7 +153,12 @@ export async function loginReadOnlyCalendar(pin: string) {
 
 export async function getReadOnlyCalendarEvents(token: string, month: string) {
   if (!isAppwriteConfigured) throw new Error('CALENDAR_UNAVAILABLE')
-  return executeReservationApi<ReadOnlyCalendarResult>('calendar-events', { token, month })
+  const result = await executeReservationApi<ReadOnlyCalendarResult>('calendar-events', { token, month })
+  const reviewCount = result?.reviewCount ?? 0
+  if (result?.month !== month || !Array.isArray(result.events) || !Number.isSafeInteger(reviewCount) || reviewCount < 0) {
+    throw new Error('RESERVATION_API_INVALID_RESPONSE')
+  }
+  return { month, events: result.events, reviewCount }
 }
 
 export async function getCalendarProductionDetail(token: string, eventId: string) {
@@ -613,24 +619,42 @@ export async function createReservation(input: ReservationInput, options?: Custo
   return { ...reservation, promotionKind: discountCents > 0 ? 'static' : 'none' }
 }
 
-export function toReservationList(documents: AppwriteReservationDocument[]): Reservation[] {
-  const reservations: Reservation[] = []
+type ReportReviewCount = (count: number) => void
+
+// Isolate rows only on admin list reads. Lookups and updates must still reject invalid stored data.
+function readAdminRows<T, R>(documents: T[], read: (document: T) => R, report?: ReportReviewCount): R[] {
+  const rows: R[] = []
   for (const document of documents) {
     try {
-      reservations.push(toReservation(document))
-    } catch (error) {
-      if (!(error instanceof Error) || error.message !== 'INVALID_STORED_ORDER') throw error
+      rows.push(read(document))
+    } catch {
+      // A failed row contributes only to the review count below.
     }
   }
-  return reservations
+  report?.(documents.length - rows.length)
+  return rows
 }
 
-export async function listReservations(filters?: ReservationFilters): Promise<Reservation[]> {
+function checkCakeRow(row: Reservation) {
+  if (!row.id || !isAppointment(row.pickupDate, row.pickupTime) || (row.status && !RESERVATION_STATUSES.includes(row.status))
+    || [row.customerName, row.customerPhone, row.reservationNumber, row.createdAt].some(field => typeof field !== 'string')) {
+    throw new Error('INVALID_STORED_ORDER')
+  }
+  return row
+}
+
+export function toReservationList(documents: AppwriteReservationDocument[], report?: ReportReviewCount): Reservation[] {
+  return readAdminRows(documents, document => checkCakeRow(toReservation(document)), report)
+}
+
+export async function listReservations(filters?: ReservationFilters, report?: ReportReviewCount): Promise<Reservation[]> {
   if (!isAppwriteConfigured) {
-    return applyLocalFilters(readLocalReservations(), filters).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const documents = JSON.parse(localStorage.getItem(LOCAL_RESERVATIONS_KEY) || '[]') as Reservation[]
+    const rows = readAdminRows(documents, row => checkCakeRow(normalizeReservation(row)), report)
+    return applyLocalFilters(rows, filters).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
-  const queries = [Query.orderDesc('createdAt')]
+  const queries = [Query.orderAsc('$id')]
   if (filters?.pickupDate) queries.push(Query.equal('pickupDate', filters.pickupDate))
   if (filters?.status) queries.push(Query.equal('status', filters.status))
   if (filters?.paymentStatus) queries.push(Query.equal('paymentStatus', filters.paymentStatus))
@@ -641,13 +665,13 @@ export async function listReservations(filters?: ReservationFilters): Promise<Re
     appwriteConfig.reservationsCollectionId,
     queries,
   )
-  return applyLocalFilters(toReservationList(documents as unknown as AppwriteReservationDocument[]), {
+  return applyLocalFilters(toReservationList(documents as unknown as AppwriteReservationDocument[], report), {
     pickupDate: '',
     status: '',
     paymentStatus: '',
     cacaoPercent: '',
     search: filters?.search || '',
-  })
+  }).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
 
 export async function getReservationByNumber(reservationNumber: string, phone: string): Promise<PublicReservation | null> {
@@ -724,8 +748,10 @@ function snapshotReservationUpdate(updates: ReservationUpdate): ReservationUpdat
 export async function updateReservation(
   id: string,
   updates: ReservationUpdate,
+  approval?: ManualPickupApproval,
 ): Promise<Reservation> {
   const updateSnapshot = snapshotReservationUpdate(updates)
+  const approvalSnapshot = approval && { ...approval }
   const nextUpdates = { ...updateSnapshot, updatedAt: new Date().toISOString() }
 
   if (!isAppwriteConfigured) {
@@ -733,6 +759,7 @@ export async function updateReservation(
     const index = reservations.findIndex((reservation) => reservation.id === id)
     if (index < 0) throw new Error('예약을 찾을 수 없습니다.')
     assertReservationRepricingAllowed(reservations[index], updateSnapshot)
+    assertAdminPickupAllowed(reservations[index], updateSnapshot, approvalSnapshot)
     reservations[index] = { ...reservations[index], ...nextUpdates }
     writeLocalReservations(reservations)
     return reservations[index]
@@ -743,7 +770,9 @@ export async function updateReservation(
     appwriteConfig.reservationsCollectionId,
     id,
   )
-  assertReservationRepricingAllowed(toReservation(currentDocument as unknown as AppwriteReservationDocument), updateSnapshot)
+  const current = toReservation(currentDocument as unknown as AppwriteReservationDocument)
+  assertReservationRepricingAllowed(current, updateSnapshot)
+  assertAdminPickupAllowed(current, updateSnapshot, approvalSnapshot)
 
   const document = await databases.updateDocument(
     appwriteConfig.databaseId,
@@ -873,12 +902,27 @@ export async function createClassReservation(input: ClassReservationInput): Prom
   }
 }
 
-export async function listClassReservations(filters?: ClassReservationFilters): Promise<ClassReservation[]> {
+function readAdminClassRow(document: AppwriteClassReservationDocument) {
+  const row = toClassReservation(document)
+  const hasAdvanced = row.coursePlan === 'basic-advanced-package' || row.advancedClassDate || row.advancedClassTime
+  if (!row.id || !isAppointment(row.classDate, row.classTime)
+    || (row.status && !CLASS_STATUS_OPTIONS.includes(row.status))
+    || (row.coursePlan && !['basic', 'advanced', 'basic-advanced-package'].includes(row.coursePlan))
+    || (hasAdvanced && !isAppointment(row.advancedClassDate || '', row.advancedClassTime || ''))
+    || [row.parentName, row.parentPhone, row.childName, row.reservationNumber, row.createdAt].some(field => typeof field !== 'string')) {
+    throw new Error('INVALID_STORED_CLASS')
+  }
+  return row
+}
+
+export async function listClassReservations(filters?: ClassReservationFilters, report?: ReportReviewCount): Promise<ClassReservation[]> {
   if (!isAppwriteConfigured) {
-    return filterClassReservationsForAdmin(readLocalClassReservations(), filters).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const documents = JSON.parse(localStorage.getItem(LOCAL_CLASS_RESERVATIONS_KEY) || '[]') as ClassReservation[]
+    const rows = readAdminRows(documents, row => readAdminClassRow({ ...row, $id: row.id }), report)
+    return filterClassReservationsForAdmin(rows, filters).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
-  const baseQueries = [Query.orderDesc('createdAt')]
+  const baseQueries = [Query.orderAsc('$id')]
   if (filters?.status) baseQueries.push(Query.equal('status', filters.status))
   if (filters?.paymentStatus) baseQueries.push(Query.equal('paymentStatus', filters.paymentStatus))
 
@@ -900,11 +944,12 @@ export async function listClassReservations(filters?: ClassReservationFilters): 
       appwriteConfig.classReservationsCollectionId,
       baseQueries,
     )]
+  // Deduplicate a package's two sessions, but count each unreadable row without an ID.
   const documents = Array.from(new Map(
-    documentGroups.flat().map((document) => [document.$id, document]),
+    documentGroups.flat().map((document, index) => [(document && document.$id) || index, document]),
   ).values())
   return filterClassReservationsForAdmin(
-    documents.map((document) => toClassReservation(document as unknown as AppwriteClassReservationDocument)),
+    readAdminRows(documents as unknown as AppwriteClassReservationDocument[], readAdminClassRow, report),
     filters,
   ).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }

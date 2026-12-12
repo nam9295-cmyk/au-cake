@@ -3,6 +3,7 @@ import assets from '../content/au-service-assets.json'
 import publicContent from '../content/au-public-pages.json'
 import koreanCopy from '../content/au-service-copy.ko.json'
 import { useAuLanguage } from '../lib/au-language'
+import { RelatedJournal } from '../components/AuRedesignChrome'
 
 type Card = { title: string; body: string; image?: string; href?: string }
 type Section = {
@@ -153,6 +154,7 @@ export default function AuBusinessServicePage({ slug }: { slug: string }) {
         <a href="/classes">{t('Classes', '클래스')}</a>
         <a href="/portfolio">{t('Our portfolio', '포트폴리오')}</a>
       </nav>
+      <RelatedJournal path={`/business/${page.slug}`} />
     </main>
   )
 }

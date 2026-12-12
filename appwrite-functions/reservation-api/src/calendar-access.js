@@ -1,7 +1,7 @@
 import { isManualOrderDocument, readManualOrder, manualOrderSummary } from './manual-order.js'
 import { renewalLineSummary, isRenewalContract } from './au-renewal.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { formatCakeSizeLabel, parseStoredOrderLines } from './business.js'
+import { formatCakeSizeLabel, isValidDateValue, parseStoredOrderLines } from './business.js'
 import { getChocolateProduct } from './chocolate-products.js'
 
 const customCakeStatuses = { requested: 'Requested', quoted: 'Quoted', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' }
@@ -128,14 +128,17 @@ function cakeLineLabel(document, lines = []) {
   return `${label}${options.length ? ` · ${options.join(' · ')}` : ''} ×${count}`
 }
 
-function cakeLabel(document) {
+function cakeLabel(document, strict) {
   if (isManualOrderDocument(document)) return manualOrderSummary(readManualOrder(document))
   try {
     const stored = parseStoredOrderLines(document)
+    if (strict && !stored && [document.orderLineCount, document.orderItemCount, document.discountBasisCents].some(value => value != null)) {
+      throw new Error('INVALID_STORED_ORDER')
+    }
     const lines = stored?.lines || [document]
     return lines.map((line, index) => `${lines.length > 1 && isRenewalContract(line?.policyVersion) ? `${index + 1}. ` : ''}${cakeLineLabel(line, lines)}`).join(' / ')
   } catch (caught) {
-    if (caught?.code === 'INVALID_STORED_ORDER') return cakeLineLabel(document)
+    if (!strict && caught?.code === 'INVALID_STORED_ORDER') return cakeLineLabel(document)
     throw caught
   }
 }
@@ -147,16 +150,16 @@ function cakeStatus(status) {
     픽업완료: 'Completed',
     취소: 'Cancelled',
   }
-  return labels[status] || 'Requested'
+  return Object.hasOwn(labels, status) ? labels[status] : 'Requested'
 }
 
-export function sanitizeCakeCalendarEvent(document) {
+export function sanitizeCakeCalendarEvent(document, { strict = false } = {}) {
   return {
     id: `cake:${document.$id}`,
     kind: 'cake',
     date: document.pickupDate,
     time: document.pickupTime,
-    label: cakeLabel(document),
+    label: cakeLabel(document, strict),
     status: cakeStatus(document.status),
     isCancelled: document.status === '취소',
   }
@@ -199,6 +202,10 @@ function safeClassPricing(document) {
 }
 
 export function sanitizeClassCalendarEvent(document) {
+  if ((document.status && !['Requested', 'Confirmed', 'Completed', 'Cancelled'].includes(document.status))
+    || (document.coursePlan && !['basic', 'advanced', 'basic-advanced-package'].includes(document.coursePlan))) {
+    throw new Error('INVALID_CALENDAR_CLASS')
+  }
   return {
     id: `class:${document.$id}`,
     kind: 'class',
@@ -220,7 +227,7 @@ export function sanitizeClassCalendarEvent(document) {
 
 export function sanitizeClassCalendarEvents(document) {
   const primary = sanitizeClassCalendarEvent(document)
-  if (!document.advancedClassDate || !document.advancedClassTime) return [primary]
+  if (!document.advancedClassDate && !document.advancedClassTime && document.coursePlan !== 'basic-advanced-package') return [primary]
   return [primary, {
     id: `class:${document.$id}:advanced`,
     kind: 'class',
@@ -234,6 +241,50 @@ export function sanitizeClassCalendarEvents(document) {
     status: document.status || 'Requested',
     isCancelled: document.status === 'Cancelled',
   }]
+}
+
+// Queries can overlap for package classes. Count each unreadable booking once,
+// and expose only a count, never a raw document, error, or failed booking ID.
+export function projectCalendarMonth(month, cakes, classes, customCakeRows) {
+  const events = []
+  let reviewCount = 0
+  function collect(rows, project) {
+    for (const row of rows) {
+      try {
+        const entries = project(row)
+        if (entries.some(event => !isValidDateValue(event.date)
+          || typeof event.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time))) {
+          throw new Error('INVALID_CALENDAR_APPOINTMENT')
+        }
+        for (const event of entries) if (event.date.startsWith(month + '-')) events.push(event)
+      } catch {
+        reviewCount++
+      }
+    }
+  }
+  const seenClasses = new Set()
+  collect(cakes, row => {
+    if (typeof row?.$id !== 'string' || !row.$id || typeof row.productId !== 'string' || !row.productId
+      || (row.status && !['예약신청', '예약확정', '픽업완료', '취소'].includes(row.status))
+      || (row.quantity != null && (!Number.isSafeInteger(row.quantity) || row.quantity < 1))) throw new Error('INVALID_CALENDAR_CAKE')
+    return [sanitizeCakeCalendarEvent(row, { strict: true })]
+  })
+  collect(classes, row => {
+    if (typeof row?.$id !== 'string' || !row.$id) throw new Error('INVALID_CALENDAR_CLASS')
+    if (seenClasses.has(row.$id)) return []
+    seenClasses.add(row.$id)
+    return sanitizeClassCalendarEvents(row)
+  })
+  collect(customCakeRows, row => {
+    const version = row?.value?.request?.contractVersion
+    if (version === 'cake-order.v2') return []
+    if (version !== 'custom-cake.v1') throw new Error('INVALID_CUSTOM_CAKE_CALENDAR_SNAPSHOT')
+    const snapshot = row.value.lookupResponse
+    if (isValidDateValue(snapshot?.pickup?.pickupDate) && !snapshot.pickup.pickupDate.startsWith(month + '-')) return []
+    return [sanitizeCustomCakeCalendarEvent(snapshot)]
+  })
+  events.sort((left, right) => `${left.date} ${left.time} ${left.kind}`.localeCompare(`${right.date} ${right.time} ${right.kind}`))
+  return { month, events, ...(reviewCount ? { reviewCount } : {}) }
 }
 
 /** Explicit production projection. Never return or spread a stored request. */

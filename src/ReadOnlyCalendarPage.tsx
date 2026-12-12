@@ -52,6 +52,8 @@ export default function ReadOnlyCalendarPage() {
   const [month, setMonth] = useState(today.slice(0, 7))
   const [selectedDate, setSelectedDate] = useState(today)
   const [events, setEvents] = useState<ReadOnlyCalendarEvent[]>([])
+  const [reviewCount, setReviewCount] = useState(0)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [loading, setLoading] = useState(Boolean(token))
   const [error, setError] = useState('')
   const [detail, setDetail] = useState<CalendarProductionDetail | null>(null)
@@ -90,24 +92,26 @@ export default function ReadOnlyCalendarPage() {
       localStorage.removeItem(TOKEN_KEY)
       setToken('')
       setEvents([])
+      setReviewCount(0)
       setError('Session expired. Please enter the PIN again.')
     } else {
       setError('Could not load the calendar. Please try again.')
     }
   }, [clearDetail, setToken, setEvents, setError])
 
-  async function refreshEvents(activeToken: string, activeMonth: string) {
+  function refreshMonth(delta = 0) {
     clearDetail()
     setLoading(true)
+    setEvents([])
+    setReviewCount(0)
     setError('')
-    try {
-      const result = await getReadOnlyCalendarEvents(activeToken, activeMonth)
-      setEvents(result.events)
-    } catch (caught) {
-      handleLoadError(caught)
-    } finally {
-      setLoading(false)
+    if (!delta) {
+      setRefreshKey(key => key + 1)
+      return
     }
+    const next = shiftCalendarMonth(month, delta)
+    setMonth(next)
+    setSelectedDate(today.startsWith(next) ? today : next + '-01')
   }
 
   useEffect(() => {
@@ -115,7 +119,9 @@ export default function ReadOnlyCalendarPage() {
     let cancelled = false
     getReadOnlyCalendarEvents(token, month)
       .then((result) => {
-        if (!cancelled) setEvents(result.events)
+        if (cancelled) return
+        setEvents(result.events)
+        setReviewCount(result.reviewCount)
       })
       .catch((caught: unknown) => {
         if (!cancelled) handleLoadError(caught)
@@ -124,7 +130,7 @@ export default function ReadOnlyCalendarPage() {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [month, token, handleLoadError])
+  }, [month, token, handleLoadError, refreshKey])
 
   async function submitPin(event: FormEvent) {
     event.preventDefault()
@@ -149,14 +155,20 @@ export default function ReadOnlyCalendarPage() {
     clearDetail()
     localStorage.removeItem(TOKEN_KEY)
     setToken('')
+    setLoading(false)
     setEvents([])
+    setReviewCount(0)
     setError('')
   }
 
   const days = useMemo(() => getCalendarGridDays(month, today), [month, today])
   const eventsByDate = useMemo(() => {
     const grouped = new Map<string, ReadOnlyCalendarEvent[]>()
-    for (const event of events) grouped.set(event.date, [...(grouped.get(event.date) || []), event])
+    for (const event of events) {
+      const day = grouped.get(event.date)
+      if (day) day.push(event)
+      else grouped.set(event.date, [event])
+    }
     return grouped
   }, [events])
   const selectedEvents = eventsByDate.get(selectedDate) || []
@@ -201,10 +213,15 @@ export default function ReadOnlyCalendarPage() {
 
       <section className="readonly-calendar-panel" aria-label="Booking calendar">
         <div className="readonly-calendar-toolbar">
-          <button type="button" onClick={() => { clearDetail(); setMonth(shiftCalendarMonth(month, -1)) }} aria-label="Previous month"><ChevronLeft /></button>
+          <button type="button" onClick={() => refreshMonth(-1)} aria-label="Previous month"><ChevronLeft /></button>
           <strong>{monthLabel(month)}</strong>
-          <button type="button" onClick={() => { clearDetail(); setMonth(shiftCalendarMonth(month, 1)) }} aria-label="Next month"><ChevronRight /></button>
+          <button type="button" onClick={() => refreshMonth(1)} aria-label="Next month"><ChevronRight /></button>
         </div>
+        {reviewCount > 0 && (
+          <p className="readonly-calendar-error" role="alert">
+            {reviewCount} {reviewCount === 1 ? 'record needs' : 'records need'} admin review. This schedule may be incomplete.
+          </p>
+        )}
         <div className="readonly-calendar-weekdays" aria-hidden="true">
           {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
         </div>
@@ -242,10 +259,10 @@ export default function ReadOnlyCalendarPage() {
       <section className="readonly-calendar-agenda" aria-live="polite">
         <div className="readonly-calendar-agenda-heading">
           <div><span>{selectedDate}</span><strong>{selectedEvents.filter((event) => !event.isCancelled).length} booking{selectedEvents.filter((event) => !event.isCancelled).length === 1 ? '' : 's'}</strong></div>
-          <button type="button" onClick={() => void refreshEvents(token, month)} disabled={loading} aria-label="Refresh calendar"><RefreshCw size={17} className={loading ? 'is-spinning' : ''} /></button>
+          <button type="button" onClick={() => refreshMonth()} disabled={loading} aria-label="Refresh calendar"><RefreshCw size={17} className={loading ? 'is-spinning' : ''} /></button>
         </div>
         {error && <p className="readonly-calendar-error" role="alert">{error}</p>}
-        {!loading && selectedEvents.length === 0 && <p className="readonly-calendar-empty">No bookings on this day.</p>}
+        {!loading && !error && selectedEvents.length === 0 && <p className="readonly-calendar-empty">{reviewCount ? 'No readable bookings on this day.' : 'No bookings on this day.'}</p>}
         <div className="readonly-calendar-event-list">
           {selectedEvents.map((event) => (
             <article key={event.id} className={`${event.kind}${event.isCancelled ? ' is-cancelled' : ''}`}>

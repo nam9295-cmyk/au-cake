@@ -38,7 +38,9 @@ async function shop() {
   const get = h.sdk.getDocument
   h.sdk.getDocument = async p => { try { return await get(p) } catch (e) { if (e.code === 404) throw new AppwriteException('missing', 404, 'document_not_found'); throw e } }
   const caps = ok(await h.call('get-cake-wire-capabilities'))
-  assert.deepEqual([caps.cakeOrderV2, caps.customCakeV1, caps.legacyNewSubmissions, ok(await h.call('renewal-health')).enabled], [true, true, 'compat', true])
+  const health = ok(await h.call('renewal-health'))
+  assert.deepEqual([caps.cakeOrderV2, caps.customCakeV1, caps.legacyNewSubmissions, health.enabled], [true, true, 'compat', true])
+  assert.deepEqual([health.familyPromoReaderVersion, health.familyPromoWritesEnabled], [1, true])
   return h
 }
 const writes = h => h.sdk.calls.filter(([op]) => ['create', 'update'].includes(op)).length

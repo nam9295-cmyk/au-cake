@@ -1,4 +1,3 @@
-import { isRenewalContract } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import { AuPickupNotice } from './components/AuPickupNotice'
 import { renewalServiceSlots } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import { useState } from 'react'
@@ -6,7 +5,7 @@ import { Clipboard } from 'lucide-react'
 import { OrderDetailRows } from './components/ProductDetailRows'
 import { ReviewInviteButton } from './ReviewInviteButton'
 import { BookingConfirmationEmailButton } from './BookingConfirmationEmailButton'
-import { buildAdminReservationUpdate } from './lib/admin-reservation-edit'
+import { buildAdminReservationUpdate, isAdminPickupAllowed, isAppointment } from './lib/admin-reservation-edit'
 import { formatAdminOrderQuantity } from './lib/order-lines'
 import {
   CAKE_SIZE_OPTIONS,
@@ -50,7 +49,7 @@ export function ReservationDrawer({
 }: {
   reservation: Reservation
   onClose: () => void
-  onSave: (id: string, updates: Parameters<typeof updateReservation>[1]) => Promise<void>
+  onSave: (...args: Parameters<typeof updateReservation>) => Promise<void>
   onCopy: (reservation: Reservation) => Promise<void>
   settings: StoreSettings
 }) {
@@ -65,6 +64,9 @@ export function ReservationDrawer({
   const [quantity, setQuantity] = useState(reservation.quantity)
   const [pickupDate, setPickupDate] = useState(reservation.pickupDate)
   const [pickupTime, setPickupTime] = useState(reservation.pickupTime)
+  const [manualTime, setManualTime] = useState(false)
+  const [approved, setApproved] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [cacaoPercent, setCacaoPercent] = useState<CacaoPercent>(reservation.cacaoPercent)
   const [status, setStatus] = useState(reservation.status)
   const [paymentStatus, setPaymentStatus] = useState(reservation.paymentStatus)
@@ -83,7 +85,7 @@ export function ReservationDrawer({
     ? '리뷰'
     : reservation.promotionKind === 'manual-coupon' ? '쿠폰' : '프로모션'
 
-  const draftUpdate = buildAdminReservationUpdate(reservation, isVersionedOrder ? {pickupDate,pickupTime,status,paymentStatus,adminMemo:memo} : {
+  const edits = isVersionedOrder ? { status, paymentStatus, adminMemo: memo } : {
     productId,
     cakeSize,
     chocolateType,
@@ -93,21 +95,49 @@ export function ReservationDrawer({
     vanillaCreamCount,
     partyDecorationCount,
     quantity,
-    pickupDate,
-    pickupTime,
     cacaoPercent,
     status,
     paymentStatus,
     adminMemo: memo,
-  })
-  const draftReservation: Reservation = { ...reservation, ...draftUpdate }
+  }
+  // Keep the price preview available while selecting a new appointment.
+  const draftUpdate = buildAdminReservationUpdate(reservation, edits)
+  const draftReservation: Reservation = { ...reservation, ...draftUpdate, pickupDate, pickupTime }
   const selectedProduct = getProductById(draftReservation.productId)
-  const isRenewalOrder = 'contractVersion' in reservation && isRenewalContract(reservation.contractVersion)
-  const timeOptions = isRenewalOrder ? renewalServiceSlots(pickupDate) : timeOptionsForDate(pickupDate, settings)
-  const displayedTimeOptions = timeOptions.includes(pickupTime) ? timeOptions : [pickupTime, ...timeOptions].filter(Boolean)
+  const isAu = marketConfig.market === 'AU'
+  const timeOptions = isAu ? renewalServiceSlots(pickupDate) : timeOptionsForDate(pickupDate, settings)
+  const originalTime = !isAu ? pickupTime : pickupDate === reservation.pickupDate ? reservation.pickupTime : ''
+  const needsApproval = manualTime && !isAdminPickupAllowed(reservation, draftReservation)
+  const approval = needsApproval && approved ? { id: reservation.id, pickupDate, pickupTime } : undefined
+  const canSave = !isAu || (Boolean(pickupDate && pickupTime) && isAdminPickupAllowed(reservation, draftReservation, approval))
+
+  function changeDate(date: string) {
+    setPickupDate(date)
+    setManualTime(false)
+    setApproved(false)
+    setSaveError('')
+    if (!isAdminPickupAllowed(reservation, { pickupDate: date, pickupTime })) setPickupTime('')
+  }
+
+  function changeTime(time: string) {
+    setPickupTime(time)
+    setApproved(false)
+    setSaveError('')
+  }
 
   async function saveAll() {
-    await onSave(reservation.id, draftUpdate)
+    if (!canSave) return
+    setSaveError('')
+    try {
+      const update = buildAdminReservationUpdate(reservation, { ...edits, pickupDate, pickupTime }, approval)
+      await onSave(reservation.id, update, approval)
+      setManualTime(false)
+      setApproved(false)
+    } catch (error) {
+      setSaveError(error instanceof Error && error.message === 'PICKUP_TIME_UNAVAILABLE'
+        ? '픽업 날짜와 시간을 다시 확인해 주세요.'
+        : '예약을 저장하지 못했습니다. 새로고침 후 다시 시도해 주세요.')
+    }
   }
 
   return (
@@ -278,15 +308,36 @@ export function ReservationDrawer({
             </fieldset>}
             <label>
               픽업 날짜
-              {isRenewalOrder && <AuPickupNotice language="ko" driver />}
-              <input type="date" value={pickupDate} onChange={(event) => setPickupDate(event.target.value)} />
+              {isAu && <AuPickupNotice language="ko" driver />}
+              <input type="date" value={pickupDate} onChange={(event) => changeDate(event.target.value)} />
             </label>
             <label>
               픽업 시간
-              <select value={pickupTime} onChange={(event) => setPickupTime(event.target.value)}>
-                {displayedTimeOptions.map((time) => <option value={time} key={time}>{time}{isRenewalOrder && !timeOptions.includes(time) ? ' (기존 승인 시각)' : ''}</option>)}
+              <select value={manualTime ? 'exception' : pickupTime} onChange={(event) => {
+                const exception = event.target.value === 'exception'
+                setManualTime(exception)
+                changeTime(exception ? '' : event.target.value)
+              }}>
+                {isAu && <option value="" disabled>{timeOptions.length ? '시간 선택' : '일반 픽업 불가'}</option>}
+                {originalTime && !timeOptions.includes(originalTime) && (
+                  <option value={originalTime}>{originalTime}{isAu ? ' (기존 승인 시각)' : ''}</option>
+                )}
+                {timeOptions.map((time) => <option value={time} key={time}>{time}</option>)}
+                {isAu && isManualOrder && pickupDate && <option value="exception">예외 시각 직접 입력</option>}
               </select>
             </label>
+            {manualTime && (
+              <label>
+                예외 픽업 시각
+                <input type="time" value={pickupTime} onChange={(event) => changeTime(event.target.value)} />
+              </label>
+            )}
+            {needsApproval && isAppointment(pickupDate, pickupTime) && (
+              <label className="admin-pickup-approval">
+                <input type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} />
+                {pickupDate} {pickupTime} 예외 픽업 승인
+              </label>
+            )}
             <label>
               예약상태
               <select value={status} onChange={(event) => setStatus(event.target.value as Reservation['status'])}>
@@ -300,6 +351,8 @@ export function ReservationDrawer({
               </select>
             </label>
           </div>
+          {isAu && !pickupTime && <p role="status" className="notice-line">픽업 가능한 날짜와 시간을 선택해 주세요.</p>}
+          {saveError && <p role="alert" className="notice-line">{saveError}</p>}
           <div className="admin-edit-price-row">
             <span>수정 후 금액</span>
             <strong>{formatCurrency(draftReservation.totalPrice)}</strong>
@@ -321,14 +374,14 @@ export function ReservationDrawer({
           recipientEmail={reservation.customerEmail}
         />}
         <div className="button-row">
-          {!isManualOrder && <button className="secondary-button" type="button" onClick={() => onCopy(draftReservation)}>
+          {!isManualOrder && <button className="secondary-button" type="button" disabled={!canSave} onClick={() => onCopy(draftReservation)}>
             <Clipboard size={16} /> 확정 문자 복사
           </button>}
-          <button className="primary-button" type="button" onClick={saveAll}>
+          <button className="primary-button" type="button" disabled={!canSave} onClick={saveAll}>
             예약 수정 저장
           </button>
         </div>
-        {!isManualOrder && <div className="sms-preview">
+        {!isManualOrder && canSave && <div className="sms-preview">
           <pre>{buildSmsMessage(draftReservation, settings)}</pre>
         </div>}
       </aside>

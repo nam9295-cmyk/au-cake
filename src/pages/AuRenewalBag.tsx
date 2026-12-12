@@ -22,6 +22,7 @@ import { almondPacks } from "../lib/almond-packs";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
 import { renewalSelectionHref } from "../lib/renewal-cart";
+import { receiveReviewCoupon } from "../lib/review-coupon-client";
 
 function currentOrderTime(serverOffsetMs: number) {
   return new Date(Date.now() + serverOffsetMs);
@@ -80,7 +81,13 @@ function displaySummary(
       part.startsWith("AUD ") ? <span className="au-mobile-price" key={index}>{part}</span> : part);
 }
 
-function Bag({ settings }: { settings: StoreSettings }) {
+type BagProps = {
+  settings: StoreSettings;
+  initialPromoCode?: string;
+  onInitialPromoConsumed?: () => void;
+};
+
+function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagProps) {
   const customer = useCustomerAccount();
   const cart = useCart();
   const localPickupPreview = !isAppwriteConfigured && typeof window !== 'undefined' &&
@@ -105,6 +112,9 @@ function Bag({ settings }: { settings: StoreSettings }) {
     weekendApproved: true,
     serverOffsetMs: 0,
   });
+  const [availability, setAvailability] = useState<'checking' | 'failed' | 'checked'>(
+    isAppwriteConfigured ? 'checking' : 'checked',
+  );
   const almondSale = useAlmondGiftSale(caps.serverOffsetMs);
   const [pickupNow, setPickupNow] = useState(() => new Date());
   useEffect(() => {
@@ -144,11 +154,25 @@ function Bag({ settings }: { settings: StoreSettings }) {
     }, () => setGuest(true));
   }, [registerCheckout, cart, date, time, result, caps]);
   useEffect(() => {
-    if (!isAppwriteConfigured) return;
-    renewalCapabilities()
-      .then(setCaps)
-      .catch(() => {});
-  }, []);
+    if (availability === 'failed') {
+      const retry = () => setAvailability('checking');
+      const onVisible = () => { if (document.visibilityState === 'visible') retry(); };
+      window.addEventListener('focus', retry);
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        window.removeEventListener('focus', retry);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
+    }
+    if (availability !== 'checking') return;
+    let cancelled = false;
+    renewalCapabilities().then(next => {
+      if (cancelled) return;
+      setCaps(next);
+      setAvailability('checked');
+    }).catch(() => { if (!cancelled) setAvailability('failed'); });
+    return () => { cancelled = true; };
+  }, [availability]);
   const lines = [...cart.renewalLines];
   let quote: ReturnType<typeof priceRenewalOrder> | null = null;
   try {
@@ -160,6 +184,22 @@ function Bag({ settings }: { settings: StoreSettings }) {
   const hasSaleGift = giftLine?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
   const onlySaleGifts = hasSaleGift && lines.every(line => line.offerId === ALMOND_GIFT_BOX_ID);
   const mustRemoveCode = onlySaleGifts && extras.promo !== '';
+  const hasPromoField = lines.length > 0 && (!onlySaleGifts || mustRemoveCode);
+  useEffect(() => {
+    const owner = cart.owner;
+    if (!owner || !cart.ready || result) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || !cart.isCurrent()) return;
+      const pending = receiveReviewCoupon(owner, initialPromoCode, hasPromoField);
+      if (pending.code && !extras.promo && !dirty.current.has('promo')) {
+        setExtras(current => current.promo ? current : { ...current, promo: pending.code });
+        requestId.current = crypto.randomUUID();
+      }
+      if (initialPromoCode && pending.consumed) onInitialPromoConsumed?.();
+    });
+    return () => { cancelled = true; };
+  }, [cart, initialPromoCode, hasPromoField, extras.promo, result, onInitialPromoConsumed]);
   const giftPriceChanged = t("The gift box price has changed. Review your updated total before sending your request.", "선물 박스 가격이 변경되었습니다. 새 주문 합계를 확인한 뒤 예약 요청을 보내주세요.");
   // A disconnected loopback preview can demonstrate the existing pickup rules,
   // but never grants reservation capability or reaches the submission transport.
@@ -171,16 +211,18 @@ function Bag({ settings }: { settings: StoreSettings }) {
   const selectedTime = slots.includes(time) ? time : '';
   const provisional = quote?.lines.some((l) => l.priceStatus === "provisional");
   const newProducts = lines.some((l) => RENEWAL_OFFERS[l.offerId].newProduct);
+  const openForRequests = availability === 'checked' && caps.enabled &&
+    (!newProducts || caps.preordersEnabled) && !provisional;
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (localPickupPreview) return;
+    if (localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
     if (!cart.isCurrent() || lock.current || editingMochi !== null || cartChanged || (customer.enabled && !guest && customer.state.status === 'checking')) return;
     if (giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(currentOrderTime(caps.serverOffsetMs))) {
       setPickupNow(new Date());
       setError(giftPriceChanged);
       return;
     }
-    if (!caps.enabled || !renewalPickupSlots(lines, date, new Date(), caps).includes(time)) {
+    if (!renewalPickupSlots(lines, date, new Date(), caps).includes(time)) {
       setPickupNow(new Date());
       setError(t('Please select an available pickup date and time.', '픽업 가능한 날짜와 시간을 선택해주세요.'));
       return;
@@ -209,8 +251,16 @@ function Bag({ settings }: { settings: StoreSettings }) {
       setResult(response);
       cart.removeRenewalSubmitted(lines);
     } catch (e) {
+      if (e instanceof Error && e.cause === "RENEWAL_REQUESTS_CLOSED") {
+        setCaps(current => ({ ...current, enabled: false }));
+        return;
+      }
+      if (e instanceof Error && e.message === 'RENEWAL_CHECK_FAILED') {
+        setAvailability('failed');
+        return;
+      }
       if (e instanceof Error && e.message === "ALMOND_PRICE_CHANGED") {
-        await renewalCapabilities().then(setCaps).catch(() => {});
+        setAvailability('checking');
         setPickupNow(new Date());
         setError(giftPriceChanged);
         return;
@@ -450,9 +500,9 @@ function Bag({ settings }: { settings: StoreSettings }) {
                 )}
               </p>}
               {hasSaleGift && <AlmondGiftCouponNotice id="almond-gift-coupon-note" removeCode={mustRemoveCode} />}
-              {(!onlySaleGifts || mustRemoveCode) && <label>
+              {hasPromoField && <label>
                 {t("Promo code", "쿠폰 코드")}
-                <input name="promo" maxLength={80} value={extras.promo}
+                <input name="promo" maxLength={80} value={extras.promo} autoComplete="off" autoCapitalize="characters" spellCheck={false}
                   aria-describedby={hasSaleGift ? "almond-gift-coupon-note" : undefined}
                   aria-invalid={mustRemoveCode || undefined} pattern={mustRemoveCode ? "" : undefined}
                   onChange={event=>setExtras(current=>({...current,promo:event.target.value}))} />
@@ -473,9 +523,17 @@ function Bag({ settings }: { settings: StoreSettings }) {
                   'Local preview: you can select a pickup date and time. Reservations cannot be sent.',
                   '미리보기에서는 날짜와 시간만 선택할 수 있으며, 예약은 전송되지 않습니다.',
                 )}</p>
-              ) : (!caps.enabled ||
-                (newProducts && !caps.preordersEnabled) ||
-                provisional) && (
+              ) : availability === 'checking' ? (
+                <p role="status">{t("Checking online availability…", "온라인 예약 가능 여부를 확인하고 있습니다…")}</p>
+              ) : availability === 'failed' ? (
+                <div>
+                  <p role="alert">{t(
+                    "We couldn’t connect to check availability. Your bag is saved. Please try again.",
+                    "서버에 연결할 수 없어 예약 가능 여부를 확인하지 못했습니다. 장바구니는 보관됩니다. 다시 시도해주세요.",
+                  )}</p>
+                  <button type="button" onClick={() => setAvailability('checking')}>{t("Try again", "다시 시도")}</button>
+                </div>
+              ) : !openForRequests && (
                 <p role="status">
                   {t(
                     "Online requests for this selection are not open yet. Your bag is saved.",
@@ -490,10 +548,9 @@ function Bag({ settings }: { settings: StoreSettings }) {
                 localPickupPreview || busy ||
                 cartChanged ||
                 (customer.enabled && !guest && customer.state.status === 'checking') ||
-                !caps.enabled ||
+                !openForRequests ||
                 editingMochi !== null ||
-                !!provisional ||
-                (newProducts && !caps.preordersEnabled) ||
+                mustRemoveCode ||
                 !quote ||
                 !slots.includes(time)
               }
@@ -509,7 +566,7 @@ function Bag({ settings }: { settings: StoreSettings }) {
     </main>
   );
 }
-export default function AuRenewalBag({ settings }: { settings: StoreSettings }) {
+export default function AuRenewalBag(props: BagProps) {
   const cart = useCart();
-  return <Bag key={cart.checkoutOwner} settings={settings} />;
+  return <Bag key={cart.checkoutOwner} {...props} />;
 }

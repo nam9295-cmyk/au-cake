@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict'
 import { buildCakeReservation } from '../appwrite-functions/reservation-api/src/business.js'
 import { buildAdminReservationUpdate } from '../src/lib/admin-reservation-edit.js'
 import { databases } from '../src/lib/appwrite.js'
-import { toReservation, updateReservation } from '../src/lib/repository.js'
+import { listClassReservations, listReservations, toReservation, updateReservation } from '../src/lib/repository.js'
 
 import { buildManualOrderData } from '../appwrite-functions/reservation-api/src/manual-order.js'
 
@@ -38,6 +38,55 @@ test('manual hydration → operational builder → real repository preserves amo
     await assert.rejects(updateReservation(stored.$id, invalid), /MANUAL_ORDER_EDIT_UNAVAILABLE/)
   }
   assert.equal(writes, 1)
+
+  const exception = { pickupDate: '2026-12-24', pickupTime: '21:05' }
+  const approval = { id: stored.$id, ...exception }
+  for (const invalid of [undefined, { ...approval, id: 'another-id' }, { ...approval, pickupTime: '21:00' }, { ...approval, pickupDate: '2026-12-25' }]) {
+    assert.throws(() => buildAdminReservationUpdate(hydrated, exception, invalid), /PICKUP_TIME_UNAVAILABLE/)
+    await assert.rejects(updateReservation(stored.$id, exception, invalid), /PICKUP_TIME_UNAVAILABLE/)
+  }
+  for (const invalid of [{ ...exception, pickupTime: '25:00' }, { ...exception, pickupDate: '2026-02-29' }]) {
+    await assert.rejects(updateReservation(stored.$id, invalid, { id: stored.$id, ...invalid }), /PICKUP_TIME_UNAVAILABLE/)
+  }
+  assert.equal(writes, 1)
+  const result = await updateReservation(stored.$id, buildAdminReservationUpdate(hydrated, exception, approval), approval)
+  assert.equal(writes, 2)
+  assert.deepEqual(Object.keys(payload).sort(), ['pickupDate', 'pickupTime', 'updatedAt'])
+  assert.equal(result.pickupTime, '21:05')
+  assert.equal(result.totalPriceCents, 5000)
+  assert.deepEqual(result.manualOrder, hydrated.manualOrder)
+})
+
+test('admin cake and class lists retain valid rows while reporting count-only warnings, cleared on refresh', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('NETWORK_FORBIDDEN') })
+  const cake = {
+    $id: 'ok', reservationNumber: 'OK', customerName: 'Synthetic', customerPhone: '', productId: 'pound-cake',
+    pickupDate: '2026-12-24', pickupTime: '11:35', quantity: 1,
+  }
+  const lesson = {
+    $id: 'class', reservationNumber: 'CLASS', parentName: 'Synthetic', parentPhone: '', childName: 'Synthetic',
+    classDate: '2026-12-23', classTime: '11:00', coursePlan: 'basic-advanced-package',
+    advancedClassDate: '2026-12-24', advancedClassTime: '11:00',
+  }
+  const reports: number[] = []
+  const report = (count: number) => { reports.push(count) }
+  let includeInvalid = true
+  t.mock.method(databases, 'listDocuments', async ({ collectionId, queries }) => {
+    assert.ok(queries.some((query: string) => JSON.parse(query).attribute === '$id'))
+    if (!includeInvalid) return { documents: [cake] }
+    if (collectionId === 'reservations') return { documents: [
+      { ...cake, $id: 'invalid', orderLinesJson: '{private' }, cake, { ...cake, $id: 'bad-time', pickupTime: 'PRIVATE' },
+    ] }
+    return { documents: [
+      lesson, { ...lesson, $id: 'bad', advancedClassTime: null },
+      { ...lesson, $id: 'bad-plan', coursePlan: 'private' }, { ...lesson, $id: 'bad-status', status: 'private' },
+    ] }
+  })
+  assert.deepEqual((await listReservations(undefined, report)).map(row => row.id), ['ok'])
+  assert.deepEqual((await listClassReservations({ classDate: lesson.classDate, status: '', paymentStatus: '', search: '' }, report)).map(row => row.id), ['class'])
+  includeInvalid = false
+  await listReservations(undefined, report)
+  assert.deepEqual(reports, [2, 3, 0])
 })
 
 for (const lineCount of [1, 2]) {
@@ -70,6 +119,12 @@ for (const lineCount of [1, 2]) {
         payload = data as Record<string, unknown>
         return { ...stored, ...payload }
       })
+      const invalid = { pickupDate: '2026-12-24', pickupTime: '21:00' }
+      await assert.rejects(updateReservation(stored.$id, invalid, { id: stored.$id, ...invalid }), /PICKUP_TIME_UNAVAILABLE/)
+      // An old approved time from a stale drawer is invalid against the fresh SDK read.
+      const stale = { ...reservation, ...invalid }
+      await assert.rejects(updateReservation(stored.$id, buildAdminReservationUpdate(stale, { adminMemo: 'stale' })), /PICKUP_TIME_UNAVAILABLE/)
+      assert.equal(writes, 0)
       const changes = [
         { pickupDate: '2026-10-25' }, { pickupTime: '13:00' },
         { status: '예약확정' as const }, { paymentStatus: '입금확인' as const },

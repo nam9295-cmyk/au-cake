@@ -7,6 +7,7 @@ import {CartProvider} from '../src/CartProvider'
 import {AuLanguageContext} from '../src/lib/au-language'
 import {inspectRenewalCart, RENEWAL_CART_KEY, addRenewalLines} from '../src/lib/renewal-cart'
 import {readCustomerCart, CART_EVENT_PREFIX} from '../src/lib/customer-cart-storage'
+import {renewalSeoPages} from '../appwrite-functions/reservation-api/src/au-renewal-seo'
 const milk={lineId:'old',offerId:'pave-cake',size:'8in',quantity:1,chocolateType:'milk'}
 const good={lineId:'good',offerId:'brownie-whole',size:'6in',quantity:1}
 function storage(values:Record<string,string>={}) {
@@ -18,6 +19,32 @@ function render(path:string,language:'en'|'ko'='en',lines:unknown[]=[]) {
  Object.assign(globalThis,{window:{location:new URL(path,'https://example.test'),localStorage:store},localStorage:store})
  return renderToStaticMarkup(<AuLanguageContext.Provider value={{language,setLanguage(){}}}><CartProvider><AuRenewalShop path={path.split('?')[0]}/></CartProvider></AuLanguageContext.Provider>)
 }
+test('all six Gâteau cupcake schema links restore the selected box, finish and payable total', () => {
+ const entry=renewalSeoPages('https://example.test')['/cakes/chocolate-cupcakes']
+ const offers=entry.structuredData.find(s=>s['@type']==='Product')!.offers as {url:string;price:string}[]
+ assert.deepEqual(offers.map(o=>o.price), ['31.00','36.00','41.00','55.00','64.00','73.00'])
+ for(const [i,offer] of offers.entries()) {
+  const url=new URL(offer.url)
+  const html=render(url.pathname+url.search)
+  const selected=html.match(/renewal-cup-pack is-selected">([\s\S]*?)<\/fieldset>/g) ?? []
+  assert.equal(selected.length,1,offer.url)
+  assert.ok(selected[0].includes((i<3?'6':'12')+' cupcakes per box'),offer.url)
+  const active=selected[0].match(/aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/)?.[1]
+  assert.ok(active?.includes(['Basic','Vanilla Fresh Cream','Chocolate Buttercream'][i%3]),offer.url)
+  assert.ok(html.includes('<strong><span class="au-mobile-price">AUD '+offer.price+'</span></strong>'),offer.url)
+ }
+})
+test('cupcake links restore quantity and reject foreign or invalid options', () => {
+ const base='/cakes/chocolate-cupcakes?'
+ assert.match(render(base+'offer=cupcake-dozen&finish=vanilla-fresh-cream&quantity=2'),/au-mobile-price">AUD 128\.00<\/span><\/strong>/)
+ assert.match(render(base+'offer=pave-cake&finish=constructor&quantity=-1'),/au-mobile-price">AUD 31\.00<\/span><\/strong>/)
+})
+test('cupcakes and lemon cake show the same before-discount packaging rule in both languages', () => {
+ for(const path of ['/cakes/chocolate-cupcakes','/cakes/lemon-cake']) {
+  assert.match(render(path), /cupcakes and lemon cakes total AUD 100 or more before discounts/)
+  assert.match(render(path,'ko'), /컵케이크와 레몬케이크의 할인 전 상품 금액 합계가 AUD 100 이상/)
+ }
+})
 for(const language of ['en','ko'] as const) test(`whole cakes start mini, expose exclusive decorations and correct totals (${language})`,()=>{
  for(const [path,total] of [['/cakes/pave-chocolate-cake','45.00'],['/cakes/brownie-cheesecake','49.00']]) {
   const html=render(path,language)

@@ -38,12 +38,13 @@ const initialClassFilters: ClassReservationFilters = {
 export function AdminClassesPage({ navigate }: { navigate: (page: Page) => void }) {
   const [authorized, setAuthorized] = useState(false)
   const [reservations, setReservations] = useState<ClassReservation[]>([])
+  const [reviewCount, setReviewCount] = useState(0)
   const [filters, setFilters] = useState<ClassReservationFilters>(initialClassFilters)
   const [selected, setSelected] = useState<ClassReservation | null>(null)
   const [toast, setToast] = useState('')
 
   async function refresh(nextFilters = filters) {
-    setReservations(await listClassReservations(nextFilters))
+    setReservations(await listClassReservations(nextFilters, setReviewCount))
   }
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function AdminClassesPage({ navigate }: { navigate: (page: Page) => void 
   }, [navigate])
 
   useEffect(() => {
-    if (authorized) listClassReservations(initialClassFilters).then(setReservations)
+    if (authorized) listClassReservations(initialClassFilters, setReviewCount).then(setReservations)
   }, [authorized])
 
   async function updateFilters(nextFilters: ClassReservationFilters) {
@@ -114,6 +115,7 @@ export function AdminClassesPage({ navigate }: { navigate: (page: Page) => void 
           <span id="class-admin-title">Admin / Class Reservations</span>
         </div>
 
+        {reviewCount > 0 && <p className="notice-line" role="alert">확인 필요 · 클래스 예약 {reviewCount}건을 읽을 수 없어 목록과 엑셀에서 제외했습니다.</p>}
         <div className="class-admin-summary-row">
           <div className="class-admin-stats" aria-label="Class reservation summary">
             {stats.map((stat) => (

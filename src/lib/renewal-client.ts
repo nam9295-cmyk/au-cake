@@ -5,7 +5,7 @@ import { ALMOND_GIFT_BOX_ID, RENEWAL_CONTRACT } from "../../appwrite-functions/r
 import { bookingPromoFields } from './booking-promo';
 import { MARKET } from './market';
 export async function renewalCapabilities() {
-  return executeReservationApi(
+  const check = executeReservationApi(
     "renewal-health",
     undefined,
     (value: unknown) => {
@@ -29,6 +29,15 @@ export async function renewalCapabilities() {
       };
     },
   );
+  // Bound only the read-only check. Never time out or retry an order write here.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([check, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("RENEWAL_CHECK_FAILED")), 10_000);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 type Receipt = { reservationNumber: string; pickupDate: string; pickupTime: string;
   subtotalCents: number; discountCents: number; individualPackagingFeeCents: number; totalPriceCents: number }
@@ -38,8 +47,11 @@ function parseReceipt(value: unknown): Receipt {
   return row as Receipt;
 }
 export async function createRenewalOrder<T extends {promoCode?: string; orderLines?: ReadonlyArray<{offerId: string}>}>(input: T, options?: CustomerOrderTransport) {
-  const caps = await renewalCapabilities();
-  if (!caps.enabled) throw new Error("RENEWAL_UNAVAILABLE");
+  const caps = await renewalCapabilities().catch(error => {
+    if (error instanceof Error && /UNSUPPORTED_CONTRACT|RENEWAL_UNAVAILABLE/.test(error.message)) throw error;
+    throw new Error("RENEWAL_CHECK_FAILED");
+  });
+  if (!caps.enabled) throw new Error("RENEWAL_UNAVAILABLE", { cause: "RENEWAL_REQUESTS_CLOSED" });
   const promo = input.promoCode === undefined ? undefined : bookingPromoFields(input.promoCode, MARKET);
   // A retry can return a saved sale receipt even after the bag shows the regular price.
   const readsGiftReceipt = promo?.familyPromoVersion === 1 && input.orderLines?.some(line => line.offerId === ALMOND_GIFT_BOX_ID);

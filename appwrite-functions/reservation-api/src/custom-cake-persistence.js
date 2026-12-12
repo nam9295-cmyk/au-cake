@@ -191,7 +191,7 @@ export function createCustomCakeRepository(databases, config = {}) {
     if (!document || document.schemaVersion !== 1 || typeof document.payloadJson !== 'string' || Buffer.byteLength(document.payloadJson) > CUSTOM_CAKE_RECORD_LIMIT) fail('PERSISTENCE_INVALID_RECORD')
     let envelope
     try { envelope = JSON.parse(document.payloadJson) } catch { fail('PERSISTENCE_INVALID_RECORD') }
-    if (envelope.format !== 'custom-cake-storage.v1') fail('PERSISTENCE_INVALID_RECORD')
+    if (envelope?.format !== 'custom-cake-storage.v1') fail('PERSISTENCE_INVALID_RECORD')
     let body = envelope.body
     if (envelope.chunks) {
       if (!Array.isArray(envelope.chunks) || !envelope.chunks.length) fail('PERSISTENCE_INVALID_RECORD')
@@ -207,6 +207,7 @@ export function createCustomCakeRepository(databases, config = {}) {
     let value
     try { value = JSON.parse(body) } catch { fail('PERSISTENCE_INVALID_RECORD') }
     if (kind === 'snapshots') {
+      if (!value?.request || !value.lookupResponse || typeof value.lookupResponse !== 'object') fail('PERSISTENCE_INVALID_RECORD')
       for (const field of historyFields) {
         const count = envelope.historyCounts?.[field]
         if (!Number.isSafeInteger(count) || count < 0) fail('PERSISTENCE_INVALID_RECORD')
@@ -220,7 +221,14 @@ export function createCustomCakeRepository(databases, config = {}) {
         else value[field] = history
       }
     }
-    return decodeCustomCakeRecord(kind, { ...document, payloadJson: JSON.stringify(value) })
+    // Only the synchronous decoder is inside this guard. A malformed nested
+    // value can cause a type error, but SDK or history read failures must surface.
+    try {
+      return decodeCustomCakeRecord(kind, { ...document, payloadJson: JSON.stringify(value) })
+    } catch (error) {
+      if (kind === 'snapshots' && (error instanceof TypeError || error instanceof RangeError)) fail('PERSISTENCE_INVALID_RECORD')
+      throw error
+    }
   }
   async function get(kind, id, transactionId) {
     const document = await raw(kind, id, transactionId)
@@ -296,7 +304,7 @@ export function createCustomCakeRepository(databases, config = {}) {
       if (!resourceId.test(transactionId || '')) fail('PERSISTENCE_INVALID_RECORD')
       return unit(transactionId)
     },
-    async list(kind, { lookupKey, state, dueBefore, cursor, limit = 100 } = {}) {
+    async list(kind, { lookupKey, state, dueBefore, cursor, limit = 100, isolateInvalidSnapshots = false } = {}) {
       if (!CUSTOM_CAKE_RESOURCE_KEYS.includes(kind) || !Number.isInteger(limit) || limit < 1 || limit > 100 || (dueBefore && !instant(dueBefore))) fail('PERSISTENCE_INVALID_RECORD')
       const queries = [Query.limit(limit), Query.orderAsc('$id')]
       if (lookupKey !== undefined) queries.push(Query.equal('lookupKey', lookupKey))
@@ -304,7 +312,16 @@ export function createCustomCakeRepository(databases, config = {}) {
       if (dueBefore !== undefined) queries.push(Query.lessThanEqual('dueAt', dueBefore))
       if (cursor !== undefined) queries.push(Query.cursorAfter(cursor))
       const result = await databases.listDocuments({ databaseId: config.databaseId, collectionId: config[kind], queries, total: false })
-      return Promise.all(result.documents.map(async document => ({ id: document.$id, value: await hydrate(kind, document.$id, document) })))
+      return Promise.all(result.documents.map(async document => {
+        try {
+          return { id: document?.$id, value: await hydrate(kind, document?.$id, document) }
+        } catch (error) {
+          if (!isolateInvalidSnapshots || kind !== 'snapshots'
+            || !['PERSISTENCE_INVALID_RECORD', 'PERSISTENCE_SENSITIVE_RECORD'].includes(error?.code)) throw error
+          // Preserve the page length and cursor. Only the PIN calendar accepts this marker.
+          return { id: document?.$id, value: null }
+        }
+      }))
     },
     findReplay: async identity => replay(await get('claims', identity.requestId), identity),
     async atomic(operationId, work) {

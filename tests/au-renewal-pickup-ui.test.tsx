@@ -13,7 +13,7 @@ import {
   renewalPickupCopy,
   RENEWAL_PICKUP_POLICY_VERSION,
 } from "../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
-import { renewalCapabilities } from "../src/lib/renewal-client";
+import { createRenewalOrder, renewalCapabilities } from "../src/lib/renewal-client";
 import { functions } from "../src/lib/appwrite";
 
 test("AU public copy and common notice match the approved calendar in both languages", () => {
@@ -105,6 +105,32 @@ test("frontend refuses capabilities from a server with a different pickup policy
   } finally {
     functions.createExecution = original;
   }
+});
+
+test("checkout distinguishes a timed-out health check, an API failure and a confirmed closure without writing", async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls: string[] = [];
+  let mode = 'timeout';
+  t.mock.method(functions, 'createExecution', async ({ body }: { body: string }) => {
+    calls.push(JSON.parse(body).action);
+    if (mode === 'timeout') return new Promise(() => {});
+    if (mode === 'offline') throw Error('connection failed');
+    return {
+      responseStatusCode: 200,
+      responseBody: JSON.stringify({ ok: true, result: {
+        contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+        enabled: false, preordersEnabled: false, weekendApproved: true,
+      } }),
+    };
+  });
+  const timedOut = assert.rejects(createRenewalOrder({}), /RENEWAL_CHECK_FAILED/);
+  t.mock.timers.tick(10_000);
+  await timedOut;
+  mode = 'offline';
+  await assert.rejects(createRenewalOrder({}), /RENEWAL_CHECK_FAILED/);
+  mode = 'closed';
+  await assert.rejects(createRenewalOrder({}), { message: "RENEWAL_UNAVAILABLE", cause: "RENEWAL_REQUESTS_CLOSED" });
+  assert.deepEqual(calls, ['renewal-health', 'renewal-health', 'renewal-health']);
 });
 
 test('Mochi lookup details show per-box contents separately from total pieces without irrelevant finish', () => {

@@ -1,4 +1,5 @@
-import { renewalPickupCopy } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
+import { RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
+import { getSydneyDateValue } from '../lib/class-campaign'
 import { AU_PUBLIC_NAV } from '../lib/au-public-navigation'
 import { type MouseEvent, type ReactNode } from 'react'
 import { AuNavigation } from './AuNavigation'
@@ -9,14 +10,31 @@ export function AuRedesignHeader({ cartItemCount, home = false }: { cartItemCoun
 }
 
 export function AuRedesignFooter() {
-  const { t } = useAuLanguage()
-  const pickup = renewalPickupCopy('en')
+  const { t, language } = useAuLanguage()
+  const today = getSydneyDateValue()
+  const notices = RENEWAL_PICKUP_SCHEDULE.specialWindows
+    .filter(({ endDate }) => today <= endDate)
+    .map(({ notice }) => notice[language])
   return <footer className="au-redesign-footer">
     <a className="au-redesign-wordmark" href="/">VERYGOOD / AU-CAKE</a>
     <nav aria-label="Footer navigation">{AU_PUBLIC_NAV.map(link => <a key={link.href} href={link.href}>{t(link.en,link.ko)}</a>)}<a href="/lookup">{t('ORDER LOOKUP', '주문 조회')}</a><a href="/reviews">{t('REVIEWS', '후기')}</a><a href="/classes">{t('CLASSES', '클래스')}</a></nav>
-    <small className="au-footer-pickup">{t(pickup.hours,renewalPickupCopy('ko').hours)}</small>
+    <small className="au-footer-pickup">{[...notices, renewalPickupCopy(language).hours].join(' ')}</small>
     <small>© 2026 VERYGOOD. Sydney, Australia.</small>
   </footer>
+}
+
+declare const __AU_JOURNAL_LINKS__: Record<string, { href: string; label: string }[]>
+
+export function RelatedJournal({ path }: { path: string }) {
+  const { t } = useAuLanguage()
+  const links = typeof __AU_JOURNAL_LINKS__ === 'undefined' ? undefined : __AU_JOURNAL_LINKS__[path]
+  if (!links?.length) return null
+  return (
+    <section className="au-related-reading">
+      <h2>{t('Related Journal', '관련 저널')}</h2>
+      <ul>{links.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
+    </section>
+  )
 }
 
 export function AuProductCard({ slug, href, name, image, imageAlt, description, price, unavailable, onOpen }: {

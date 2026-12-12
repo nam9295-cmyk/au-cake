@@ -1,4 +1,6 @@
 import { isManualOrderDocument, assertManualOrderEditAllowed } from '../../appwrite-functions/reservation-api/src/manual-order.js'
+import { isRenewalServiceTime } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
+import { MARKET } from './market.js'
 import {
   DEFAULT_CAKE_SIZE,
   DEFAULT_CHOCOLATE_TYPE,
@@ -66,6 +68,32 @@ export type AdminReservationUpdate = Partial<Pick<Reservation,
   | 'paymentStatus'
   | 'adminMemo'
 >> & Partial<Pick<Reservation, 'totalPrice' | 'totalPriceCents'>>
+
+// This approval is scoped to one manual appointment and never stored with the order.
+export type ManualPickupApproval = Readonly<Pick<Reservation, 'id' | 'pickupDate' | 'pickupTime'>>
+
+export function isAppointment(date: string, time: string) {
+  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date
+    && typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+}
+
+export function isAdminPickupAllowed(
+  reservation: Reservation,
+  { pickupDate, pickupTime }: Pick<Reservation, 'pickupDate' | 'pickupTime'>,
+  approval?: ManualPickupApproval,
+) {
+  if (MARKET !== 'AU') return true
+  if (pickupDate === reservation.pickupDate && pickupTime === reservation.pickupTime) return true
+  return isRenewalServiceTime(pickupDate, pickupTime)
+    || (approval !== undefined && approval.id === reservation.id && approval.pickupDate === pickupDate
+      && approval.pickupTime === pickupTime && isManualOrderDocument(reservation) && isAppointment(pickupDate, pickupTime))
+}
+
+export function assertAdminPickupAllowed(reservation: Reservation, edits: AdminReservationEditInput, approval?: ManualPickupApproval) {
+  const appointment = { pickupDate: reservation.pickupDate, pickupTime: reservation.pickupTime, ...edits }
+  if (!isAdminPickupAllowed(reservation, appointment, approval)) throw new Error('PICKUP_TIME_UNAVAILABLE')
+}
 
 const REVIEW_COUPON_PRICE_FIELDS = [
   'productId',
@@ -185,8 +213,10 @@ function reservationPromoKind(reservation: Reservation): ReservationPromoKind | 
 export function buildAdminReservationUpdate(
   reservation: Reservation,
   edits: AdminReservationEditInput,
+  approval?: ManualPickupApproval,
 ): AdminReservationUpdate {
   assertReservationRepricingAllowed(reservation, edits)
+  assertAdminPickupAllowed(reservation, edits, approval)
   if (isManualOrderDocument(reservation)) return { ...edits }
   const orderLineCount = Number((reservation as Reservation & { orderLineCount?: number }).orderLineCount || 1)
   const hasVersionedOrder = Array.isArray(reservation.orderLines)

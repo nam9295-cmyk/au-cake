@@ -83,13 +83,14 @@ export function AdminReservationsPage({
   })
   const [authorized, setAuthorized] = useState(false)
   const [reservations, setReservations] = useState<Reservation[]>([])
+  const [reviewCount, setReviewCount] = useState(0)
   const [filters, setFilters] = useState<ReservationFilters>(initialFilters)
   const [selected, setSelected] = useState<Reservation | null>(null)
   const [toast, setToast] = useState('')
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS)
 
   async function refresh(nextFilters = filters) {
-    setReservations(await listReservations(nextFilters))
+    setReservations(await listReservations(nextFilters, setReviewCount))
   }
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export function AdminReservationsPage({
 
   useEffect(() => {
     if (authorized) {
-      listReservations(initialFilters).then(setReservations)
+      listReservations(initialFilters, setReviewCount).then(setReservations)
       getSettings().then(setSettings)
     }
   }, [authorized])
@@ -111,8 +112,9 @@ export function AdminReservationsPage({
     await refresh(nextFilters)
   }
 
-  async function saveReservation(id: string, updates: Parameters<typeof updateReservation>[1]) {
-    const saved = await updateReservation(id, updates)
+  async function saveReservation(...args: Parameters<typeof updateReservation>) {
+    const saved = await updateReservation(...args)
+    const id = saved.id
     setReservations((current) => current.map((item) => (item.id === id ? saved : item)))
     setSelected((current) => (current?.id === id ? saved : current))
   }
@@ -174,6 +176,7 @@ export function AdminReservationsPage({
             </button>
           </div>
 
+          {reviewCount > 0 && <p className="notice-line" role="alert">확인 필요 · 케이크 예약 {reviewCount}건을 읽을 수 없어 목록과 엑셀에서 제외했습니다.</p>}
           <section className="filters">
         <label>
           <CalendarDays size={16} />

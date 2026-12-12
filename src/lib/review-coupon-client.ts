@@ -150,6 +150,31 @@ export function createReviewCouponHandoff(): ReviewCouponHandoff {
   }
 }
 
+const pendingKey = 'verygood-au-pending-review-v1'
+const maxAge = 30 * 60 * 1000 // Same lifetime as a checkout draft.
+
+// Keep a direct handoff in memory. Only a bag without a promo field needs
+// to carry the reward across the full document navigation through the menu.
+export function receiveReviewCoupon(owner: 'guest' | `user:${string}`, incoming: string, hasField: boolean, now = Date.now()) {
+  const direct = normalizeReviewCouponCode(incoming)
+  try {
+    if (direct && !hasField) {
+      sessionStorage.setItem(pendingKey, JSON.stringify({ owner, code: direct, savedAt: now }))
+      return { consumed: true, code: '' }
+    }
+    const raw = sessionStorage.getItem(pendingKey)
+    if (raw) {
+      let saved = null
+      try { saved = JSON.parse(raw) } catch { /* Discard a malformed handoff. */ }
+      const savedCode = saved?.owner === owner && Number.isSafeInteger(saved.savedAt) &&
+        saved.savedAt <= now && now - saved.savedAt <= maxAge ? normalizeReviewCouponCode(saved.code) : null
+      if (direct || hasField || !savedCode) sessionStorage.removeItem(pendingKey)
+      if (!direct && savedCode && hasField) return { consumed: true, code: savedCode }
+    }
+  } catch { /* A blocked session store still allows an in-memory handoff. */ }
+  return { consumed: hasField, code: hasField && direct ? direct : '' }
+}
+
 export function promoErrorMessage(code: string, language: 'en' | 'ko'): string | null {
   if (code.startsWith('PROMO_CODE_')) {
     return language === 'ko'

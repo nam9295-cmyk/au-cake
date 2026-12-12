@@ -2,6 +2,30 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as orders from '../src/lib/customer-orders'
 import {functions} from '../src/lib/appwrite'
+import { readFileSync } from 'node:fs'
+import { normalizeRenewalLines, renewalLineSummary } from '../appwrite-functions/reservation-api/src/au-renewal'
+
+test('stored Amande gift boxes retain their label and price on member orders only', () => {
+  const quote = JSON.parse(readFileSync('tests/fixtures/au-renewal-amande-quote.json','utf8'))
+  const line = quote.lines[0]
+  const parse = (entry = line) => orders.parseCustomerOrderDetail({
+    id:'previous', reservationNumber:'AU-history', createdAt:'2026-10-15T08:00:00Z',
+    pickupDate:'2026-10-18', pickupTime:'11:00', status:'픽업완료', paymentStatus:'입금완료',
+    contact:{name:'Test', email:'', phone:''}, requestNote:'', totalPriceCents:quote.totalPriceCents,
+    view:{format:'renewal', contractVersion:quote.policyVersion, orderLines:[entry], totalPriceCents:quote.totalPriceCents},
+  })
+  const detail = parse()
+  assert.deepEqual(detail.view.orderLines, quote.lines)
+  assert.equal(detail.totalPriceCents, 7400)
+  assert.match(renewalLineSummary(line), /Amande Chocolat ×1/)
+  assert.match(renewalLineSummary(line, {language:'ko'}), /아망드/)
+  assert.throws(() => normalizeRenewalLines([line.selection]), /INVALID_MOCHI_COUNTS/)
+  for (const extra of [{banana:0}, {unknown:1}, {amande:-1}, {amande:2}]) {
+    const selection = {...line.selection, flavourCounts:{...line.selection.flavourCounts, ...extra}}
+    assert.throws(() => parse({...line, selection}), /INVALID_CUSTOMER_RESPONSE/)
+  }
+  assert.throws(() => parse({...line, productId:'pave-cake'}), /INVALID_CUSTOMER_RESPONSE/)
+})
 test('orders client calls fixed actions, bounds parameters and never chooses owner/source',async()=>{
   const list=Reflect.get(orders,'getCustomerOrders'),detail=Reflect.get(orders,'getCustomerOrder');assert.equal(typeof list,'function');assert.equal(typeof detail,'function')
   const original=functions.createExecution,calls:unknown[]=[]

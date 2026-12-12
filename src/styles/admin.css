@@ -717,6 +717,16 @@ td select {
   font-size: 12px;
 }
 
+.admin-edit-grid .admin-pickup-approval {
+  display: flex;
+  align-items: center;
+}
+
+.admin-edit-grid .admin-pickup-approval input {
+  width: auto;
+  min-height: auto;
+}
+
 .admin-edit-price-row {
   margin-top: 14px;
   padding-top: 12px;

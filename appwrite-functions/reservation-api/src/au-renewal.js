@@ -453,6 +453,7 @@ export function priceRenewalOrder(
       totalPriceCents: 0,
     };
   });
+  // Free individual packaging at AUD 100 of selected cupcakes and lemon cakes combined, before discounts.
   const eligibleSubtotal = sum(
     base
       .filter(

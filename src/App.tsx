@@ -274,6 +274,11 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
     navigate('reserve')
   }, [navigate])
 
+  const consumeRenewalCoupon = useCallback(() => {
+    setPendingReviewCoupon('')
+    setPendingReviewRewardPercent(null)
+  }, [])
+
   const completeReservation = useCallback((reservation: Reservation) => {
     if(!cart.isCurrent())return
     const originLines = cartOriginLinesRef.current
@@ -306,7 +311,13 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
       <div className="app-shell au-redesign-shell">
         <AuRedesignHeader cartItemCount={cartItemCount} />
         <Suspense fallback={<EditorialRouteFallback />}>
-          {isRenewalBagPath(renewalPath) ? <AuRenewalBag settings={settings} /> : <Catalog path={renewalPath} />}
+          {isRenewalBagPath(renewalPath) ? (
+            <AuRenewalBag
+              settings={settings}
+              initialPromoCode={sameReservationOwner ? pendingReviewCoupon : ''}
+              onInitialPromoConsumed={consumeRenewalCoupon}
+            />
+          ) : <Catalog path={renewalPath} />}
         </Suspense>
         <AuRedesignFooter />
         <AnalyticsConsentBanner language={language} />
