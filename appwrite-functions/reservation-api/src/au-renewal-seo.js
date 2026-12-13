@@ -1,6 +1,6 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
 import { RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
-import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
+import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
 import { RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = cents => (cents / 100).toFixed(2);
@@ -15,12 +15,13 @@ const seasons = {
 };
 const pickupDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'Australia/Sydney' });
 // Measured from the existing public assets; tests verify against decoded files.
-const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'smore-bouquet':[960,960]};
+const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'smore-bouquet':[960,960]};
 export function seoRobots(config) {
   if (config.noindex) return 'noindex, nofollow';
   return config.robots || 'index, follow';
 }
 const summaries = {
+  'christmas-gift-set': 'A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts.',
   'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Melrose Park, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Melrose Park, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
@@ -53,6 +54,9 @@ export function classArchiveSeo(siteUrl) {
   const c=CLASS_ARCHIVE_COPY.en;
   return {title:c.title+' | verygood chocolate',description:c.intro,canonical:siteUrl+'/classes',robots:'index, follow',structuredData:[{'@type':'WebPage',name:c.title,description:c.intro,url:siteUrl+'/classes'}],fallbackHtml:`<main><h1>${escape(c.title)}</h1><p>${escape(c.intro)}</p><h2>${escape(c.archive)}</h2><p>${escape(c.courses)}</p><a href="/custom-cakes">${escape(c.link)}</a></main>`};
 }
+const christmasStarts = new Date(CHRISTMAS_GIFT_SET_START);
+const christmasEnds = new Date(CHRISTMAS_GIFT_SET_END);
+const lastChristmasInstant = new Date(christmasEnds.getTime() - 1);
 const giftStarts = new Date(ALMOND_SALE_START);
 const giftEnds = new Date(ALMOND_SALE_END);
 const lastGiftInstant = new Date(giftEnds.getTime() - 1);
@@ -81,6 +85,9 @@ function publicPickup(now) {
 }
 
 function publicPrice(choice, now) {
+  if (choice.id === CHRISTMAS_GIFT_SET_SINGLE && now < christmasEnds) {
+    return `Launch AUD ${money(CHRISTMAS_GIFT_SET_PROMO_CENTS)} only from ${sydneyDay.format(christmasStarts)} through ${sydneyDay.format(lastChristmasInstant)} (Sydney). Regular AUD ${money(choice.price)} outside these dates`;
+  }
   if (choice.id !== ALMOND_GIFT_BOX_ID || now >= giftEnds) return 'AUD ' + money(choice.price);
   return `Regular AUD ${money(choice.price)}. Early bird AUD ${money(ALMOND_GIFT_BOX_SALE_CENTS)} from ${sydneyDay.format(giftStarts)} at ${sydneyTime.format(giftStarts)} to ${sydneyDay.format(lastGiftInstant)} (Sydney), while promotional stock lasts`;
 }
@@ -89,6 +96,14 @@ function publicPrice(choice, now) {
 function structuredOffers(choice, siteUrl, season, now) {
   const offer = {'@type':'Offer', name:choice.name, price:money(choice.price), priceCurrency:'AUD', url:siteUrl+choice.url};
   if (season) return [{...offer, validThrough:season.deadline, priceValidUntil:season.deadline.slice(0,10)}];
+  if (choice.id === CHRISTMAS_GIFT_SET_SINGLE && now < christmasEnds) {
+    return [
+      ...(now < christmasStarts ? [{...offer, validThrough:new Date(christmasStarts.getTime() - 1).toISOString()}] : []),
+      {...offer, price:money(CHRISTMAS_GIFT_SET_PROMO_CENTS), validFrom:CHRISTMAS_GIFT_SET_START,
+        validThrough:lastChristmasInstant.toISOString(), priceValidUntil:pickupDayKey.format(lastChristmasInstant)},
+      {...offer, validFrom:CHRISTMAS_GIFT_SET_END},
+    ];
+  }
   if (choice.id !== ALMOND_GIFT_BOX_ID || now >= giftEnds) return [offer];
   return [
     ...(now < giftStarts ? [{...offer, validThrough:new Date(giftStarts.getTime() - 1).toISOString()}] : []),
@@ -98,7 +113,7 @@ function structuredOffers(choice, siteUrl, season, now) {
 }
 
 function selections(card) {
-  if (card.id === 'almond' || card.id === 'smore-bouquet') return card.offers.map(id => {
+  if (['almond', 'smore-bouquet', 'christmas-gift-set'].includes(card.id)) return card.offers.map(id => {
     const offer = RENEWAL_OFFERS[id];
     const pouch = id === 'almond-chocoball-80g' || id === 'almond-chocoball-6pack';
     const name = pouch ? offer.name.replace(' · ', ' · Pouch · ') : offer.name;
@@ -155,7 +170,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
     '/chocolates':'Explore six-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
-    '/celebrate':'Explore Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
+    '/celebrate':'Explore the Christmas Gift Set, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };

@@ -1,3 +1,4 @@
+import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions"
 import { PosterWall } from '../components/PosterWall'
 import { InvitationShowcase } from '../components/InvitationShowcase'
 import { HomeCollectionSection } from '../components/HomeCollectionSection'
@@ -62,6 +63,7 @@ function AuHomePage({
   cartItemCount,
 }: Parameters<typeof LegacyHomePage>[0]) {
   const t = (en: string, ko: string) => (language === 'ko' ? ko : en)
+  useChristmasGiftSetPromo()
   const collections = getAuHomeCollections(language)
   const customCollections = getAuHomeCustomCollections(language)
   const best = getAuHomeBest(language)
@@ -236,7 +238,7 @@ function AuHomePage({
                 <h3>{product.name}</h3>
                 <p>{product.description}</p>
                 <a className="au-v02-best-action" href={product.href!} aria-label={t(`Choose options for ${product.name}, ${product.price}`, `${product.name} 옵션 선택, ${product.price}`)}>
-                  <strong>{product.price}</strong>
+                  <strong>{product.regularPrice && <del className="christmas-regular">{product.regularPrice}</del>}{product.price}</strong>
                   <span>
                     {t('CHOOSE OPTIONS', '옵션 선택')}
                     <ArrowUpRight size={14} aria-hidden="true" />

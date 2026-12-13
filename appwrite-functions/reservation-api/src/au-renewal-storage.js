@@ -3,6 +3,8 @@ import {
   isRenewalContract,
   ALMOND_GIFT_BOX_ID,
   almondGiftBoxPriceCents,
+  CHRISTMAS_GIFT_SET_SINGLE,
+  christmasGiftSetPriceCents,
   RENEWAL_MAX_BYTES,
   normalizeRenewalLines,
   priceRenewalOrder,
@@ -32,6 +34,7 @@ const requestKeys = new Set([
   "website",
   "orderLines",
   "expectedAlmondGiftBoxPriceCents",
+  "expectedChristmasGiftSetPriceCents",
   "almondGiftCouponVersion",
 ]);
 export function canonicalRenewalRequest(input, { allowHistorical = false } = {}) {
@@ -105,6 +108,11 @@ export function buildRenewalOrderData(
   if (request.orderLines.some(line => line.offerId === ALMOND_GIFT_BOX_ID)) {
     if (input.expectedAlmondGiftBoxPriceCents !== almondGiftBoxPriceCents(now)) fail("ALMOND_PRICE_CHANGED", 409);
   } else if (input.expectedAlmondGiftBoxPriceCents !== undefined) {
+    fail("INVALID_REQUEST");
+  }
+  if (request.orderLines.some(line => line.offerId === CHRISTMAS_GIFT_SET_SINGLE)) {
+    if (input.expectedChristmasGiftSetPriceCents !== christmasGiftSetPriceCents(now)) fail("CHRISTMAS_PRICE_CHANGED", 409);
+  } else if (input.expectedChristmasGiftSetPriceCents !== undefined) {
     fail("INVALID_REQUEST");
   }
   const quote = priceRenewalOrder(request.orderLines, { reviewCoupon, now, familyDiscount: family ? familyDiscountCents : undefined });

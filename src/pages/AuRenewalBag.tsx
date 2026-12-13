@@ -14,7 +14,9 @@ import { isAppwriteConfigured } from "../lib/appwrite";
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
 import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, halloweenMeringueAvailable, isHalloweenMeringue } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
-import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
+import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
+import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
@@ -32,13 +34,16 @@ function displaySummary(
   lines: ReturnType<typeof priceRenewalOrder>["lines"],
   ko: boolean,
 ) {
+  if (isChristmasGiftSet(line.productId)) {
+    return highlightPrice(renewalLineSummary(line, { language: ko ? "ko" : "en" }));
+  }
   const card = [...Object.values(RENEWAL_CARDS).flat(), HALLOWEEN_MERINGUE_CARD]
     .find((c) => c.offers.includes(line.productId));
   const parent = lines.find(
     (l) => l.selection.lineId === line.selection.parentLineId,
   );
   const pack = almondPacks[line.productId] || smoreBouquetPacks[line.productId];
-  return [
+  return highlightPrice([
     card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
       ko ? card?.ko || renewalProductName(line, "ko") : renewalProductName(line),
     renewalSizeName(line.selection.size, ko ? "ko" : "en"),
@@ -76,7 +81,11 @@ function displaySummary(
     formatAudCents(line.totalPriceCents),
   ]
     .filter(Boolean)
-    .join(" · ").split(/(AUD \d+\.\d{2})/).map((part, index) =>
+    .join(" · "));
+}
+
+function highlightPrice(summary: string) {
+  return summary.split(/(AUD \d+\.\d{2})/).map((part, index) =>
       part.startsWith("AUD ") ? <span className="au-mobile-price" key={index}>{part}</span> : part);
 }
 
@@ -115,6 +124,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     isAppwriteConfigured ? 'checking' : 'checked',
   );
   // Read one clock per render, including a retry across a price or pickup cutoff.
+  useChristmasGiftSetPromo(caps.serverOffsetMs);
   const orderNow = currentOrderTime(caps.serverOffsetMs);
   const [, setClockTick] = useState(0);
   useEffect(() => {
@@ -184,7 +194,10 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   }
   const giftLine = quote?.lines.find(line => line.productId === ALMOND_GIFT_BOX_ID);
   const hasSaleGift = giftLine?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
-  const onlySaleGifts = hasSaleGift && lines.every(line => line.offerId === ALMOND_GIFT_BOX_ID);
+  const singleSet = quote?.lines.find(line => line.productId === CHRISTMAS_GIFT_SET_SINGLE);
+  const hasChristmasSet = lines.some(line => isChristmasGiftSet(line.offerId));
+  const onlySaleGifts = lines.length > 0 && lines.every(line =>
+    isChristmasGiftSet(line.offerId) || (hasSaleGift && line.offerId === ALMOND_GIFT_BOX_ID));
   const mustRemoveCode = onlySaleGifts && extras.promo !== '';
   const hasPromoField = lines.length > 0 && (!onlySaleGifts || mustRemoveCode);
   useEffect(() => {
@@ -220,7 +233,8 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     if (localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
     if (!cart.isCurrent() || lock.current || editingMochi !== null || cartChanged || (customer.enabled && !guest && customer.state.status === 'checking')) return;
     const submitNow = currentOrderTime(caps.serverOffsetMs);
-    if (giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) {
+    if ((giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) ||
+        (singleSet && singleSet.unitPriceCents !== christmasGiftSetPriceCents(submitNow))) {
       setClockTick(tick => tick + 1);
       setError(giftPriceChanged);
       return;
@@ -248,6 +262,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
         website: "",
         requestId: requestId.current,
         orderLines: lines,
+        ...(singleSet && {expectedChristmasGiftSetPriceCents: singleSet.unitPriceCents}),
         ...(giftLine && {expectedAlmondGiftBoxPriceCents: giftLine.unitPriceCents}),
       }, customer.enabled && !guest && customer.state.status === 'authenticated' ? {customerAccount:'link'} : undefined);
       if(!cart.isCurrent())return;
@@ -262,7 +277,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
         setAvailability('failed');
         return;
       }
-      if (e instanceof Error && e.message === "ALMOND_PRICE_CHANGED") {
+      if (e instanceof Error && ["ALMOND_PRICE_CHANGED", "CHRISTMAS_PRICE_CHANGED"].includes(e.message)) {
         setAvailability('checking');
         setClockTick(tick => tick + 1);
         setError(giftPriceChanged);
@@ -387,6 +402,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                   />
                 )}
                 {["pave-cake", "brownie-whole", "brownie-loaf", "pound-cake"].includes(line.offerId) && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit cake selection", "케이크 구성 수정")}</a>}
+                {isChristmasGiftSet(line.offerId) && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit gift set", "선물세트 구성 수정")}</a>}
                 {smoreBouquetPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit bouquet", "부케 구성 수정")}</a>}
                 {almondPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit almond pack", "아몬드 구성 수정")}</a>}
                 {line.offerId === "mochi" &&
@@ -429,6 +445,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
               </li>
             ))}
           </ul>
+          {hasChristmasSet && <GiftSetCouponNote ko={language === "ko"} removeCode={mustRemoveCode} />}
           {giftLine && cart.giftBoxAddedOnSale && !hasSaleGift && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
           {quote && <h2 className="au-mobile-price"><span className="au-mobile-price">{formatAudCents(quote.totalPriceCents)}</span></h2>}
           <form
@@ -506,7 +523,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
               {hasPromoField && <label>
                 {t("Promo code", "쿠폰 코드")}
                 <input name="promo" maxLength={80} value={extras.promo} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                  aria-describedby={hasSaleGift ? "almond-gift-coupon-note" : undefined}
+                  aria-describedby={[hasSaleGift && "almond-gift-coupon-note", hasChristmasSet && "christmas-gift-coupon-note"].filter(Boolean).join(" ") || undefined}
                   aria-invalid={mustRemoveCode || undefined} pattern={mustRemoveCode ? "" : undefined}
                   onChange={event=>setExtras(current=>({...current,promo:event.target.value}))} />
               </label>}

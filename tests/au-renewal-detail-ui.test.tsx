@@ -197,3 +197,32 @@ test("bulk bouquets can be added, merged, increased and edited in the saved bag"
   assert.ok(edited.includes("AUD 360.00"));
   assert.match(edited, /name="promo"/);
 });
+
+test("Christmas gift sets show real gallery photos, bulk savings and year-round coupon exclusions", t => {
+  const path = "/cakes/christmas-gift-set";
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-20T23:59:59+11:00") });
+  for (const language of ["en", "ko"] as const) {
+    const ko = language === "ko";
+    const single = render(path, language);
+    assert.match(single, ko ? /1주일 출시 프로모션/ : /1-Week Launch Promo/);
+    assert.match(single, /<del>AUD 27<\/del><strong>AUD 22<\/strong>/);
+    assert.match(single, ko ? /우유, 대두, 달걀, 밀, 아몬드/ : /milk, soy, eggs, wheat and almonds/);
+    assert.match(single, ko ? /실제 포장 사진/ : /Real packaging &amp; batch photos/);
+    for (let i = 1; i <= 4; i++) assert.ok(single.includes(`real-${i}-960.webp 960w`));
+    for (const [n, price, saving] of [[1,22,5],[10,200,70],[20,400,140],[30,600,210]]) {
+      const offerId = 'christmas-gift-set-' + n;
+      const url = path + '?offer=' + offerId;
+      const html = render(url, language);
+      assert.ok(html.includes(`studio-${n === 1 ? '1' : 'bulk'}-960.webp 960w`));
+      assert.ok(html.includes(`<strong>AUD ${price}</strong>`));
+      assert.ok(html.includes(ko ? `AUD ${saving} 할인` : `Save AUD ${saving}`));
+      assert.ok(renewalSelectionHref({lineId:"set",offerId,quantity:1}, "set")?.startsWith(url));
+    }
+  }
+  t.mock.timers.setTime(Date.parse("2026-12-21T00:00:00+11:00"));
+  const after = render(path);
+  assert.doesNotMatch(after, /1-Week Launch Promo|Save AUD 5\b/);
+  assert.match(after, /<strong>AUD 27<\/strong>/);
+  assert.match(after, /Save AUD 210/);
+  assert.match(after, /Family discounts do not apply/);
+});

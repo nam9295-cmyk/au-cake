@@ -14,6 +14,21 @@ export function RenewalPhotoGallery({ id, title }: { id: string; title: string }
 }
 export function RenewalPhotoStory({ id, language }: { id: string; language: Language }) {
   const ko = language === 'ko'
+  if (id === 'christmas-gift-set') return <section className="renewal-short-story" data-detail-section="product-introduction">
+    <h2>{ko ? '실제 포장 사진' : 'Real packaging & batch photos'}</h2>
+    <div className="renewal-short-story-grid">{[
+      ['Two festive cupcakes and almond chocolate inside the gift box', '아몬드 초코볼과 컵케이크 두 개가 담긴 선물세트'],
+      ['Mint and coral buttercream with Christmas toppers', '민트·코랄 버터크림과 크리스마스 장식'],
+      ['A postcard and treats in a windowed kraft box', '엽서와 디저트를 담은 창문 크라프트 박스'],
+      ['A batch of individually boxed Christmas gifts', '개별 포장한 크리스마스 선물세트 여러 상자'],
+    ].map(([en, kr], index) => {
+      const photo = `/products/christmas-gift-set/real-${index + 1}`
+      return <figure key={photo}>
+        <img src={photo + '-480.webp'} srcSet={`${photo}-480.webp 480w, ${photo}-960.webp 960w`}
+          width="480" height="639" sizes="(max-width: 1440px) 50vw, 640px" loading="lazy" alt={ko ? kr : en} />
+      </figure>
+    })}</div>
+  </section>
   if (id === 'smore-bouquet') return <section className="renewal-short-story" data-detail-section="product-introduction">
     <h2>{ko ? '손에 든 부케의 크기' : 'The bouquets in hand'}</h2>
     <div className="renewal-short-story-grid">{[1, 3].map(sticks => {

@@ -134,6 +134,7 @@
   object-fit: contain;
   transform: translateY(30px);
 }
+.au-home-shell .au-home-v02 .au-v02-best-card[data-best-product="christmas-gift-set"] .au-v02-best-image img,
 .au-home-shell .au-home-v02 .au-v02-best-card[data-best-product="mochi"] .au-v02-best-image img {
   transform: none;
 }

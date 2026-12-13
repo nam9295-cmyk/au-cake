@@ -18,6 +18,15 @@ export function almondGiftBoxPriceCents(now = new Date()) {
   return isAlmondGiftSaleActive(now) ? ALMOND_GIFT_BOX_SALE_CENTS : ALMOND_GIFT_BOX_REGULAR_CENTS;
 }
 
+export const CHRISTMAS_GIFT_SET_SINGLE = "christmas-gift-set-1";
+export const CHRISTMAS_GIFT_SET_START = "2026-12-13T00:00:00+11:00";
+export const CHRISTMAS_GIFT_SET_END = "2026-12-21T00:00:00+11:00";
+export const CHRISTMAS_GIFT_SET_PROMO_CENTS = 2200;
+
+export function isChristmasGiftSetPromoActive(now = new Date()) {
+  return now.getTime() >= Date.parse(CHRISTMAS_GIFT_SET_START) && now.getTime() < Date.parse(CHRISTMAS_GIFT_SET_END);
+}
+
 export const RENEWAL_CONTRACT = "au-renewal.2026-11.v3";
 const OCTOBER_CONTRACT = "au-renewal.2026-10.v2";
 const HISTORICAL_CONTRACT = "au-renewal.2026-10.v1";
@@ -133,6 +142,10 @@ export const RENEWAL_OFFERS = Object.freeze({
     36,
     { bundle: true },
   ),
+  [CHRISTMAS_GIFT_SET_SINGLE]: offer("Christmas Gift Set · 1 Set", 2700, 1, { family: "christmas-gift-set", bulkOrder: true }),
+  "christmas-gift-set-10": offer("Christmas Gift Set · 10 Sets", 20000, 10, { family: "christmas-gift-set", bulkOrder: true }),
+  "christmas-gift-set-20": offer("Christmas Gift Set · 20 Sets", 40000, 20, { family: "christmas-gift-set", bulkOrder: true }),
+  "christmas-gift-set-30": offer("Christmas Gift Set · 30 Sets", 60000, 30, { family: "christmas-gift-set", bulkOrder: true }),
   "smore-6": offer("S’more Sticks · 6", 2500, 6, { family: "smore" }),
   "smore-12": offer("S’more Sticks · 12", 4500, 12, { family: "smore" }),
   "smore-bouquet-1": offer("S’more Bouquet · 1 stick", 550, 1, { family: "smore-bouquet", bulkOrder: true }),
@@ -148,6 +161,23 @@ export const RENEWAL_OFFERS = Object.freeze({
     addon: true,
   }),
 });
+export function isChristmasGiftSet(id) {
+  return RENEWAL_OFFERS[id]?.family === "christmas-gift-set";
+}
+
+export function christmasGiftSetPriceCents(now = new Date()) {
+  return isChristmasGiftSetPromoActive(now) ? CHRISTMAS_GIFT_SET_PROMO_CENTS : RENEWAL_OFFERS[CHRISTMAS_GIFT_SET_SINGLE].price;
+}
+
+// Bulk savings always compare to regular single sets, even during the launch.
+export function christmasGiftSetPricing(id, now = new Date()) {
+  if (!isChristmasGiftSet(id)) fail("INVALID_PRODUCT");
+  const { pieces, price } = RENEWAL_OFFERS[id];
+  const regular = pieces * RENEWAL_OFFERS[CHRISTMAS_GIFT_SET_SINGLE].price;
+  const cents = id === CHRISTMAS_GIFT_SET_SINGLE ? christmasGiftSetPriceCents(now) : price;
+  return { pieces, regular, cents, saving: regular - cents };
+}
+
 // Separate immutable whole-cake facts: never derive historical prices from active tables.
 const HISTORICAL_WHOLE_SIZES = Object.freeze({
   "pave-cake": Object.freeze({ "6in": 7500, "8in": 10700, "10in": 15900 }),
@@ -155,7 +185,7 @@ const HISTORICAL_WHOLE_SIZES = Object.freeze({
 });
 function offerForPolicy(offerId, contractVersion) {
   const current = RENEWAL_OFFERS[offerId];
-  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || current?.family === "smore-bouquet")) return undefined;
+  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || current?.family === "smore-bouquet" || isChristmasGiftSet(offerId))) return undefined;
   if (contractVersion === RENEWAL_CONTRACT || !HISTORICAL_WHOLE_SIZES[offerId]) return current;
   return {
     ...current,
@@ -226,6 +256,7 @@ export function mochiFlavourName(id, language = "en") {
 }
 export function renewalProductName(line, language = "en") {
   const product = RENEWAL_OFFERS[line.productId];
+  if (isChristmasGiftSet(line.productId) && language === "ko") return `크리스마스 선물세트 · ${product.pieces}세트`;
   if (product?.family === "smore-bouquet" && language === "ko") return `스모어 부케 · ${product.pieces}개입`;
   if (line.productId === "almond-chocoball-6pack") return language === "ko" ? "아몬드 초콜릿 · 80g 파우치 5+1" : "Almond Chocolate · 6 Pouches × 80g (5+1)";
   return line.productId === "mochi" ? (language === "ko" ? "파베 모찌" : "Chocolate Mochi") : line.productName;
@@ -386,7 +417,7 @@ function isSaleGift(line) {
 }
 export function priceRenewalOrder(
   value,
-  { localPreview = false, reviewCoupon, familyDiscount, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents, legacyStoredFamilyGift = false } = {},
+  { localPreview = false, reviewCoupon, familyDiscount, contractVersion = RENEWAL_CONTRACT, storedOnly = false, now = new Date(), storedGiftBoxPriceCents, storedChristmasGiftSetPriceCents, legacyStoredFamilyGift = false } = {},
 ) {
   if (!isRenewalContract(contractVersion)) fail("UNSUPPORTED_CONTRACT");
   const normalized = normalizeRenewalLines(value, { storedOnly, contractVersion });
@@ -405,6 +436,10 @@ export function priceRenewalOrder(
       unitPriceCents += wholeCakeToppingSurchargeCents(selection.offerId, selection.size, selection.finish);
     else if (p.cream && selection.finish === "vanilla-fresh-cream")
       unitPriceCents += 1000;
+    if (selection.offerId === CHRISTMAS_GIFT_SET_SINGLE) {
+      unitPriceCents = storedOnly ? storedChristmasGiftSetPriceCents : christmasGiftSetPriceCents(now);
+      if (![p.price, CHRISTMAS_GIFT_SET_PROMO_CENTS].includes(unitPriceCents)) fail("INVALID_STORED_ORDER");
+    }
     if (selection.offerId === ALMOND_GIFT_BOX_ID) {
       unitPriceCents = storedOnly ? storedGiftBoxPriceCents : almondGiftBoxPriceCents(now);
       if (![ALMOND_GIFT_BOX_REGULAR_CENTS, ALMOND_GIFT_BOX_SALE_CENTS].includes(unitPriceCents)) fail("INVALID_STORED_ORDER");
@@ -468,7 +503,7 @@ export function priceRenewalOrder(
     const p = offerForLine(l);
     return (
       !p.addon && !p.bundle && !["mochi", "smore", "cookie"].includes(p.family) &&
-      !isSaleGift(l)
+      !isSaleGift(l) && !isChristmasGiftSet(l.productId)
     );
   });
   let discountBasisCents = 0;
@@ -477,9 +512,12 @@ export function priceRenewalOrder(
     if (reviewCoupon || contractVersion !== RENEWAL_CONTRACT) fail("PROMO_CODE_INVALID");
     // Each line is food. Start at its actual net price (including any add-on
     // savings); packaging is calculated separately. Round once per order.
-    const eligibleFood = storedOnly && legacyStoredFamilyGift ? base : base.filter(line => !isSaleGift(line));
+    const includeLegacyAlmond = storedOnly && legacyStoredFamilyGift;
+    const eligibleFood = base.filter(line =>
+      !isChristmasGiftSet(line.productId) && (includeLegacyAlmond || !isSaleGift(line)));
     if (!eligibleFood.length) fail("PROMO_CODE_INVALID");
-    excludesSaleGift = eligibleFood.length !== base.length;
+    // The historical reader flag is specific to the almond sale receipt.
+    excludesSaleGift = !includeLegacyAlmond && base.some(isSaleGift);
     const ranked = eligibleFood.map(line => {
       const net = safeAmount(line.subtotalCents - line.discountCents);
       return { line, net, floor: Number(BigInt(net) / 10n), remainder: net % 10 };
@@ -578,7 +616,7 @@ export function renewalLineSummary(line, { lines = [], language = "en" } = {}) {
       : `Lemon icing ${p.pieces - s.chocolateIcingCount} / Dark chocolate ${s.chocolateIcingCount} per box`);
     details.push(renewalSizeName(s.size, language), s.finish === "basic" ? null : renewalFinishName(s.finish, language),
       s.chocolateType ? (s.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
-      `×${line.quantity}`, line.physicalQuantity > line.quantity ? `${line.physicalQuantity} pieces` : null);
+      `×${line.quantity}`, line.physicalQuantity > line.quantity ? (isChristmasGiftSet(s.offerId) ? `${line.physicalQuantity}${ko ? "세트" : " sets"}` : `${line.physicalQuantity} pieces`) : null);
   }
   if (s.almondPackaging) details.push(almondPackagingName(s.almondPackaging, language));
   if (s.parentLineId) {

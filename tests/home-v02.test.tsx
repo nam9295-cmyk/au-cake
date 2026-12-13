@@ -101,14 +101,21 @@ test('AU home SEO description agrees with the visible hero without altering exis
 })
 
 test('Home membership agrees with the renewal catalogue',()=>{
- const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,5])
+ const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,6])
  assert.equal(groups[1].products[0].id,'mochi');assert.equal(groups[1].products[0].price,'From AUD 8.00 each');assert.equal(getAuHomeCollections('ko')[1].products[0].price,'개당 AUD 8.00부터')
- assert.deepEqual(getAuHomeBest('en').map(p=>p.id),['mochi','pave','gateau-loaf','brownie-whole'])
+ assert.deepEqual(getAuHomeBest('en').map(p=>p.id),['christmas-gift-set','mochi','pave','gateau-loaf'])
  for (const language of ['en', 'ko'] as const) {
   const best = getAuHomeBest(language)
   const mochi = getAuHomeCollections(language)[1].products.find(product => product.id === 'mochi')
-  assert.deepEqual(best[0], mochi)
-  assert.equal(best[0]?.href, '/chocolates/chocolate-mochi')
+  const gift = getAuHomeBest(language, new Date('2026-12-20T23:59:59+11:00'))[0]
+  assert.equal(gift.href, '/cakes/christmas-gift-set')
+  assert.equal(gift.price, 'AUD 22.00')
+  assert.equal(gift.regularPrice, 'AUD 27.00')
+  const ended = getAuHomeBest(language, new Date('2026-12-21T00:00:00+11:00'))[0]
+  assert.equal(ended.price, 'AUD 27.00')
+  assert.equal(ended.regularPrice, undefined)
+  assert.deepEqual(best[1], mochi)
+  assert.equal(best[1]?.href, '/chocolates/chocolate-mochi')
  }
  const products=groups.flatMap(g=>g.products)
  for(const [id,amount]of [['pave','45'],['brownie-whole','49'],['brownie-loaf','58'],['smore','25'],['smore-bouquet','5.50']])assert.ok(products.find(p=>p.id===id)?.price.includes(amount))
@@ -123,9 +130,9 @@ test('Bouquet notice uses live prices and only reads the active session and Sydn
   const originalLocal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const hiddenDays = new Map<string, string>()
   const seenDays = new Map<string, string>()
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-smore-bouquet-launch-hidden-day'); return hiddenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-smore-bouquet-launch-hidden-day', 'au-christmas-gift-set-promo-hidden-day'].includes(key)); return hiddenDays.get(key) } } })
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-smore-bouquet-launch-seen-v1'); return seenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-smore-bouquet-launch-seen-v1', 'au-christmas-gift-set-promo-seen-v1'].includes(key)); return seenDays.get(key) } } })
   try {
     for (const language of ['en', 'ko'] as const) {
       const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
@@ -152,6 +159,21 @@ test('Bouquet notice uses live prices and only reads the active session and Sydn
     assert.match(nextDay, /New: S’more Bouquet/)
     assert.match(nextDay, /From AUD 5.50/)
     assert.doesNotMatch(nextDay, /Black Friday|strawberry-popup/)
+
+    t.mock.timers.setTime(Date.parse('2026-12-13T00:00:00+11:00'))
+    const notice = () => renderToStaticMarkup(<HomeCampaignNotice language="en" />)
+    assert.match(notice(), /data-campaign="christmas"/)
+    assert.match(renderToStaticMarkup(<HomeCampaignNotice language="ko" />), /1주일 특가: 크리스마스 선물세트/)
+    hiddenDays.set('au-smore-bouquet-launch-hidden-day', '2026-12-13')
+    for (const count of [1, 10]) assert.ok(notice().includes(`href="/cakes/christmas-gift-set?offer=christmas-gift-set-${count}"`))
+    seenDays.set('au-christmas-gift-set-promo-seen-v1', '2026-12-13')
+    assert.equal(notice(), '')
+    hiddenDays.clear()
+    assert.match(notice(), /data-campaign="bouquet"/)
+    t.mock.timers.setTime(Date.parse('2026-12-20T23:59:59.999+11:00'))
+    assert.match(notice(), /data-campaign="christmas"/)
+    t.mock.timers.setTime(Date.parse('2026-12-21T00:00:00+11:00'))
+    assert.match(notice(), /data-campaign="bouquet"/)
   } finally {
     if (originalLocal) Object.defineProperty(globalThis, 'localStorage', originalLocal)
     else Reflect.deleteProperty(globalThis, 'localStorage')

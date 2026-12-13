@@ -4,6 +4,7 @@ import {
   RENEWAL_MAX_BYTES,
   priceRenewalOrder,
   ALMOND_GIFT_BOX_ID,
+  CHRISTMAS_GIFT_SET_SINGLE,
   ALMOND_GIFT_BOX_SALE_CENTS,
 } from "./au-renewal.js";
 import { ReservationApiError } from "./reservation-error.js";
@@ -59,6 +60,7 @@ export function readRenewalDocument(document) {
         storedOnly: true,
         legacyStoredFamilyGift,
         storedGiftBoxPriceCents: giftBox?.unitPriceCents,
+        storedChristmasGiftSetPriceCents: payload.lines.find(line => line.productId === CHRISTMAS_GIFT_SET_SINGLE)?.unitPriceCents,
         contractVersion: payload.policyVersion,
         // Historical verification is browser-safe and independent of campaign activation.
         familyDiscount: family ? cents => Number((BigInt(cents) + 5n) / 10n) : undefined,

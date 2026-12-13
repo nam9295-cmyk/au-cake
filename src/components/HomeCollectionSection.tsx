@@ -14,7 +14,7 @@ function CollectionCard({ product }: { product: HomeProduct }) {
     </div>
     {product.image && <img src={product.image} alt={product.imageAlt} width={1080} height={1012} loading="lazy" decoding="async" />}
     <div className="au-v02-product-price">
-      <strong>{product.comingSoon ? product.description : product.price}</strong>
+      <strong>{product.regularPrice && <del className="christmas-regular">{product.regularPrice}</del>}{product.comingSoon ? product.description : product.price}</strong>
       {product.href && <ArrowUpRight size={16} aria-hidden="true" />}
     </div>
   </>

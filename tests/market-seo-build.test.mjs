@@ -61,14 +61,18 @@ test('AU and KR production builds isolate static SEO and leave public files alon
       assert.match(llms, /\/journal\/feed\.xml/)
       assert.match(get('journal.html'), /<article/)
       assert.match(get('cakes/halloween-meringue.html'), /Halloween Meringue Pops/)
+      assert.match(get('cakes/christmas-gift-set.html'), /Christmas Gift Set/)
+      assert.match(sitemap, /\/cakes\/christmas-gift-set<\/loc>/)
+      assert.match(llms, /Christmas Gift Set · 30 Sets: AUD 600\.00/)
+      assert.equal(readdirSync(join(dist, 'products/christmas-gift-set')).length, 12)
       continue
     }
     const html = readdirSync(dist, { recursive: true }).filter(path => path.endsWith('.html'))
     assert.ok(html.includes('index.html') && html.includes('reserve.html') && html.includes('404.html'))
     for (const file of [...html, 'robots.txt', 'sitemap.xml', 'llms.txt']) {
-      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU/i, file)
+      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU|christmas-gift-set|Christmas Gift Set|크리스마스 선물세트/i, file)
     }
-    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html']) {
+    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html', 'cakes/christmas-gift-set.html', 'products/christmas-gift-set']) {
       assert.equal(existsSync(join(dist, name)), false, name)
     }
     assert.match(sitemap, /<loc>https:\/\/kr-cake\.test<\/loc>/)

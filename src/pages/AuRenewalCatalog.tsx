@@ -55,13 +55,16 @@ import {
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { RelatedJournal } from "../components/AuRedesignChrome";
 import { mochiStartingPrice } from "../lib/mochi-price";
-import { useAlmondGiftSale } from "../lib/use-almond-gift-sale";
+import { useAlmondGiftSale, useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
+import { GiftSetPhoto, GiftSetPrice, GiftSetPromo, GiftSetCouponNote } from "../components/ChristmasGiftSet";
+import { giftSetLabel } from "../lib/christmas-gift-set";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 const localPreview = import.meta.env.DEV;
 const labelFinish = (f: string, ko: boolean) => renewalFinishName(f, ko ? "ko" : "en");
 
 function cardPrice(card: RenewalCard, ko = false) {
+  if (card.id === "christmas-gift-set") return <GiftSetPrice id={card.offers[0]} ko={ko} decimals />;
   if (card.id === "mochi")
     return mochiStartingPrice(ko ? "ko" : "en");
   const p = RENEWAL_OFFERS[card.offers[0]];
@@ -76,6 +79,7 @@ export function RenewalCollection({
 }) {
   const { language, t } = useAuLanguage();
   const seasonalAvailable = useHalloweenAvailability();
+  useChristmasGiftSetPromo();
   const cards = category === "cakes" && seasonalAvailable
     ? [HALLOWEEN_MERINGUE_CARD, ...RENEWAL_CARDS[category]] : RENEWAL_CARDS[category];
   return (
@@ -161,6 +165,8 @@ function Product({ card }: { card: RenewalCard }) {
     ko = language === "ko";
   const seasonalAvailable = useHalloweenAvailability();
   const almondSale = useAlmondGiftSale();
+  const christmasSale = useChristmasGiftSetPromo();
+  const isGiftSet = card.id === "christmas-gift-set";
   const seasonal = card.id === "halloween-meringue";
   const seasonalClosed = seasonal && !seasonalAvailable;
   const cart = useCart(),
@@ -196,7 +202,8 @@ function Product({ card }: { card: RenewalCard }) {
     if (selected.length === 1) {
       const id = selected[0];
       url.searchParams.set("offer", id);
-      url.searchParams.set("finish", isCup ? packs[id].finish : finish);
+      if (isGiftSet) url.searchParams.delete("finish");
+      else url.searchParams.set("finish", isCup ? packs[id].finish : finish);
       url.searchParams.set("quantity", String(isCup ? packs[id].quantity : quantity));
     } else {
       for (const key of ["offer", "finish", "quantity"]) url.searchParams.delete(key);
@@ -207,7 +214,7 @@ function Product({ card }: { card: RenewalCard }) {
     else url.searchParams.delete("chocolateType");
     url.searchParams.delete("almondPackaging");
     window.history.replaceState(window.history.state, "", url);
-  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, packs]);
+  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, isGiftSet, packs]);
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
@@ -239,7 +246,7 @@ function Product({ card }: { card: RenewalCard }) {
         lineId: "preview-0",
         offerId,
         quantity,
-        finish,
+        ...(!isGiftSet && { finish }),
         individualPackaging: p.family === "lemon" && lemonPackaging,
         ...(p.family === "lemon" ? { chocolateIcingCount } : {}),
         ...(p.sizes ? { size } : {}),
@@ -318,6 +325,7 @@ function Product({ card }: { card: RenewalCard }) {
   ];
   const packLabel = (id: string) => {
     const o = RENEWAL_OFFERS[id];
+    if (isGiftSet) return giftSetLabel(id, ko);
     if (smoreBouquetPacks[id]) return smoreBouquetPacks[id][language];
     if (almondPacks[id]) return almondPacks[id][language];
     if (isHalloweenMeringue(id)) return ({3: t("Taster · 3 pieces", "맛보기 · 3개"), 6: t("Half dozen · 6 pieces", "하프더즌 · 6개"), 12: t("Dozen · 12 pieces", "더즌 · 12개"), 24: t("Double dozen · 24 pieces", "더블더즌 · 24개")} as Record<number, string>)[o.pieces];
@@ -371,6 +379,8 @@ function Product({ card }: { card: RenewalCard }) {
         <div className="renewal-product-media">
           {card.id === "pave" ? (
             <AuPaveGallery key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
+          ) : isGiftSet ? (
+            <GiftSetPhoto id={offerId} ko={ko} />
           ) : card.id === "smore-bouquet" ? (
             <BouquetPhoto id={offerId} language={language} />
           ) : renewalPhotos(card.id).length ? (
@@ -397,6 +407,10 @@ function Product({ card }: { card: RenewalCard }) {
           </a>
           <header>
             <h1>{ko ? card.ko : card.en}</h1>
+            {isGiftSet && <p>{t(
+              "1 × Almond Chocolate Triangle Box (60g) + 2 × Christmas Gâteau Cupcakes (festive buttercream & toppers) + brand postcard, packed in a clear-window kraft gift box.",
+              "아몬드 초코볼 삼각박스(60g) 1개 + 크리스마스 갸또 컵케이크 2개(민트·코랄 버터크림 데코) + 브랜드 엽서, 창문 크라프트 기프트 박스 포장.",
+            )}</p>}
             <p>
               {t(
                 "Made to order. Availability is confirmed after your request.",
@@ -404,6 +418,7 @@ function Product({ card }: { card: RenewalCard }) {
               )}
             </p>
           </header>
+          {isGiftSet && christmasSale && <GiftSetPromo ko={ko} />}
           {seasonal && <div className="renewal-seasonal-note" role="status">
             <p>{seasonalClosed ? t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다.") : t("Halloween special · Final pickup Sunday 1 November 2026", "할로윈 한정 · 마지막 픽업 2026년 11월 1일 일요일")}</p>
             <p>{t("Order at least 24 hours before pickup. Final orders: Saturday 31 October, 1pm (Sydney).", "픽업 최소 24시간 전에 주문해주세요. 최종 마감: 10월 31일 토요일 오후 1시 (시드니).")}</p>
@@ -432,21 +447,25 @@ function Product({ card }: { card: RenewalCard }) {
                       setChocolateIcingCount(0);
                     }}
                   >
-                    {card.id === "almond" ? <AlmondPackPhoto id={id} language={language} option /> : card.id === "smore-bouquet" ? <BouquetPhoto id={id} language={language} option /> : seasonal ? null : ["pave-six-plus-one", "eiffel-six-plus-one"].includes(id) ? (
+                    {isGiftSet ? <GiftSetPhoto id={id} ko={ko} option /> : card.id === "almond" ? <AlmondPackPhoto id={id} language={language} option /> : card.id === "smore-bouquet" ? <BouquetPhoto id={id} language={language} option /> : seasonal ? null : ["pave-six-plus-one", "eiffel-six-plus-one"].includes(id) ? (
                       <SixPackPhoto src={card.image} label={packLabel(id)} />
                     ) : (
                       <ProductPhoto option src={p.family === "lemon" || id === card.offers[0] || id === "smore-12" ? card.image : undefined} label={packLabel(id)} />
                     )}
                     <strong>{packLabel(id)}</strong>
-                    <span className="au-pave-option-price">
+                    {isGiftSet ? <GiftSetPrice id={id} ko={ko} /> : <span className="au-pave-option-price">
                       {id === ALMOND_GIFT_BOX_ID && almondSale && <del>{formatAudCents(RENEWAL_OFFERS[id].price!)}</del>}
                       {formatAudCents(id === ALMOND_GIFT_BOX_ID ? almondGiftBoxPriceCents() : RENEWAL_OFFERS[id].price!)}
-                    </span>
+                    </span>}
                     {id === ALMOND_GIFT_BOX_ID && almondSale && <span className="renewal-almond-sale">{t("20% off through 6 Dec", "12월 6일까지 20% 할인")}</span>}
                     {seasonal && <span className="renewal-per-piece">{formatAudCents(RENEWAL_OFFERS[id].price! / RENEWAL_OFFERS[id].pieces)}{t(" each", " / 개")}</span>}
                   </OptionButton>
                 ))}
               </div>
+              {isGiftSet && <>
+                <GiftSetCouponNote ko={ko} />
+                <p>{t("Keep refrigerated for the fresh buttercream cupcakes. Contains milk, soy, eggs, wheat and almonds.", "버터크림 컵케이크의 신선도를 위해 냉장 보관해 주세요. 우유, 대두, 달걀, 밀, 아몬드 함유.")}</p>
+              </>}
               {offerId === ALMOND_GIFT_BOX_ID && almondSale && <AlmondGiftCouponNotice />}
             </fieldset>
           )}

@@ -81,6 +81,7 @@ export function priceRenewalOrder(
     storedOnly?: boolean;
     now?: Date;
     storedGiftBoxPriceCents?: number;
+    storedChristmasGiftSetPriceCents?: number;
     /** Historical reader only; ignored unless storedOnly is true. */
     legacyStoredFamilyGift?: boolean;
     reviewCoupon?: { rewardPercent: number };
@@ -99,6 +100,15 @@ export function renewalFinishName(finish: string, language?: string): string;
 export function renewalSizeName(size: string | undefined, language?: string): string | undefined;
 
 export function almondPackagingName(value: string, language?: string): string;
+
+export const CHRISTMAS_GIFT_SET_SINGLE: 'christmas-gift-set-1';
+export const CHRISTMAS_GIFT_SET_START: string;
+export const CHRISTMAS_GIFT_SET_END: string;
+export const CHRISTMAS_GIFT_SET_PROMO_CENTS: number;
+export function isChristmasGiftSet(id: string): boolean;
+export function isChristmasGiftSetPromoActive(now?: Date): boolean;
+export function christmasGiftSetPriceCents(now?: Date): number;
+export function christmasGiftSetPricing(id: string, now?: Date): { pieces: number; regular: number; cents: number; saving: number };
 
 export const ALMOND_GIFT_BOX_ID: 'almond-triangle-gift-4x60g';
 export const ALMOND_SALE_START: string;

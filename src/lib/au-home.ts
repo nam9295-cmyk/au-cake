@@ -1,7 +1,7 @@
 import { mochiStartingPrice } from "./mochi-price";
 import { getCustomCakeMenuCards } from './custom-cake-menu';
 import { RENEWAL_CARDS } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
-import { RENEWAL_OFFERS } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { christmasGiftSetPricing, RENEWAL_OFFERS } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import type { Language } from "./i18n";
 export type HomeCollectionId = "whole" | "sharing" | "chocolates";
 export interface HomeProduct {
@@ -11,10 +11,23 @@ export interface HomeProduct {
   image: string;
   imageAlt: string;
   price: string;
+  regularPrice?: string;
   href: string | null;
   comingSoon?: boolean;
 }
-export function getAuHomeCollections(language: Language) {
+const aud = (cents: number) => `AUD ${(cents / 100).toFixed(2)}`;
+
+function homePrice(id: string, offer: string, language: Language, now: Date) {
+  if (id === "mochi") return { price: mochiStartingPrice(language) };
+  if (id === "christmas-gift-set") {
+    const { cents, regular, saving } = christmasGiftSetPricing(offer, now);
+    return { price: aud(cents), regularPrice: saving ? aud(regular) : undefined };
+  }
+  const { price, provisional } = RENEWAL_OFFERS[offer];
+  return { price: price === null || provisional ? "" : aud(price) };
+}
+
+export function getAuHomeCollections(language: Language, now = new Date()) {
   return (["cakes", "chocolates", "celebrate"] as const).map((category) => ({
     id: (
       {
@@ -35,20 +48,15 @@ export function getAuHomeCollections(language: Language) {
       image: card.image,
       imageAlt: language === "ko" ? card.ko : card.en,
       href: card.href,
-      price:
-        card.id === "mochi"
-          ? mochiStartingPrice(language)
-          : RENEWAL_OFFERS[card.offers[0]].price === null ||
-              RENEWAL_OFFERS[card.offers[0]].provisional
-            ? ""
-            : `AUD ${(RENEWAL_OFFERS[card.offers[0]].price! / 100).toFixed(2)}`,
+      ...homePrice(card.id, card.offers[0], language, now),
     })),
   }));
 }
-export function getAuHomeBest(language: Language) {
-  const collections = getAuHomeCollections(language);
+export function getAuHomeBest(language: Language, now = new Date()): HomeProduct[] {
+  const collections = getAuHomeCollections(language, now);
+  const gift = collections[2].products.find(product => product.id === "christmas-gift-set")!;
   const mochi = collections[1].products.find((product) => product.id === "mochi")!;
-  return [mochi, ...collections[0].products.slice(0, 3)];
+  return [gift, mochi, ...collections[0].products.slice(0, 2)];
 }
 
 export function getAuHomeCustomCollections(language: Language) {

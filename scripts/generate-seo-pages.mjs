@@ -1,5 +1,5 @@
 import { renewalSeoPages, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import auPublicPages from '../src/content/au-public-pages.json' with { type: 'json' }
 import homeV02 from '../src/content/au-home-v02.json' with { type: 'json' }
@@ -528,6 +528,8 @@ await writeFile(join(distDir, 'llms.txt'), llms)
 
 // Vite copies these public AU files into dist before this step. Keep the source files intact.
 if (!isAuMarket) {
+  // Vite also copies AU-only product photography into a KR build by default.
+  await rm(join(distDir, 'products/christmas-gift-set'), { recursive: true, force: true })
   const robots = await readFile(new URL('../public/robots.txt', import.meta.url), 'utf8')
   await writeFile(join(distDir, 'robots.txt'), robots.replace(/^Sitemap:.*$/m, `Sitemap: ${siteUrl}/sitemap.xml`))
   await writeFile(join(distDir, '404.html'), `<!doctype html>
