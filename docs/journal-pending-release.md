@@ -1,5 +1,12 @@
 # Journal release state
 
+## Completed 2026-12-13 — Journal 31, Christmas Gift Sets in Sydney
+
+- Cloudflare Pages deployed the approved [Sydney Christmas Gift Set guide for teachers, clients and teams](https://au.verygood-chocolate.com/journal/christmas-gift-sets-sydney-almond-chocolate-and-gateau-cupcakes-guide) from commit `a09ee6e626102f0434e8db11b814b233fd9c8555`. Production deployment `b118fcc9-5cd9-4953-8bfe-8ed551bac7ac` succeeded.
+- The article and all nine responsive WebPs returned HTTP 200. All images decoded and matched the deployment URL. Verified the canonical URL, Open Graph metadata, BlogPosting, Sydney publication date, four citations, four Keep exploring destinations and five reciprocal product and collection links.
+- The Journal features article 31. Pages 1–5 list 7, 6, 6, 6 and 6 stories. The first ItemList, Load more, catalog, RSS and llms.txt each include all 31 stories. The sitemap lists 60 URLs. All 36 Journal pages have distinct descriptions.
+- Import validation, 63 Journal tests including the relations suite, lint and the AU build passed. Local and live browser checks with JavaScript disabled confirmed navigation, image decoding and no horizontal overflow at 320, 390, 720, 768 and 1440px. The article also passed the 200% zoom check.
+
 ## Completed 2026-12-12 — Journal 30, Season 6 finale
 
 - Cloudflare Pages deployed the approved [Sydney guide to romantic chocolate gifts and cakes for two](https://au.verygood-chocolate.com/journal/romantic-chocolate-gifts-and-cakes-for-two-sydney-guide) from commit `e9edd846fa45da36744a02d871442f6ac9a8c26f`. Production deployment `6a821474-ea9c-41f7-902a-5c7f4a10a8ad` succeeded.
