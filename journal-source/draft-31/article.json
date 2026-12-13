@@ -1,0 +1,41 @@
+{
+  "id": "draft-31",
+  "slug": "christmas-gift-sets-sydney-almond-chocolate-and-gateau-cupcakes-guide",
+  "title": "Christmas Gift Sets in Sydney: pairing 60g Almond Chocolate & two festive Gâteau Cupcakes for teachers, clients & teams",
+  "seoTitle": "Christmas Gift Sets in Sydney for Teachers, Clients & Teams | verygood chocolate",
+  "excerpt": "Inside our grab-and-go window gift box—combining one 60g Almond Chocolate Triangle Box, two Christmas Gâteau Cupcakes and a brand postcard, with a 1-week AUD 22 launch promo (13–20 Dec) and ongoing 10/20/30-set bulk savings.",
+  "locale": "en-AU",
+  "status": "published",
+  "cover": {
+    "src": "assets/f45e6a746531278e39ec22e1e28ee163bccc78fbda22adca4c423ad160c5f1c5.webp",
+    "alt": "An open kraft Christmas Gift Set with almond chocolate and two cupcakes with mint-green and coral buttercream beside a closed window box"
+  },
+  "source": {
+    "tool": "figcraft",
+    "version": "0.12.1",
+    "frames": {
+      "desktop": 2,
+      "variants": [
+        {
+          "frame": 180,
+          "maxWidth": 1100
+        },
+        {
+          "frame": 91,
+          "maxWidth": 600
+        },
+        {
+          "frame": 269,
+          "maxWidth": 360
+        }
+      ]
+    }
+  },
+  "publishedAt": "2026-12-13T14:42:11+11:00",
+  "updatedAt": "2026-12-13T14:42:11+11:00",
+  "publication": {
+    "approved": true,
+    "approvedBy": "Site owner",
+    "approvedAt": "2026-12-13T14:42:11+11:00"
+  }
+}
