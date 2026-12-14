@@ -100,6 +100,14 @@ export const RENEWAL_CARDS = Object.freeze({
       "/products/christmas-gift-set/studio-1-960.webp",
     ),
     card(
+      "dot-cake",
+      "Dot Cake",
+      "닷케이크",
+      "/cakes/dot-cake",
+      ["dot-cake-1", "dot-cake-6", "dot-cake-12"],
+      "/products/dot-cake/studio-1-960.webp",
+    ),
+    card(
       "lemon",
       "Lemon Cake",
       "레몬 케이크",

@@ -156,3 +156,30 @@ test('S’more Bouquet has four year-round offers and belongs to Small Bites', (
   assert.ok(sticks >= 0)
   assert.equal(items[sticks + 1].url, origin + path)
 })
+
+test('Dot Cake has year-round AUD deep links and Small Bites breadcrumbs', () => {
+  const origin = 'https://example.test'
+  const path = '/cakes/dot-cake'
+  for (const date of ['2026-12-14', '2027-07-01']) {
+    const pages = seo.renewalSeoPages(origin, undefined, undefined, date)
+    const page = pages[path]
+    assert.equal(page.canonical, origin + path)
+    assert.equal(page.image, origin + '/products/dot-cake/studio-1-960.webp')
+    assert.match(page.description, /chocolate buttercream.*strawberry jam/)
+    assert.match(page.fallbackHtml, /Keep refrigerated/)
+    assert.doesNotMatch(page.fallbackHtml, /Individual packaging/)
+    assert.ok(pages['/celebrate'].fallbackHtml.includes(path))
+    assert.ok(!pages['/cakes'].fallbackHtml.includes(path))
+    const [product, crumbs] = page.structuredData
+    assert.equal(crumbs.itemListElement[1].item, origin + '/celebrate')
+    const llms = seo.renderRenewalLlms(origin, [], date)
+    assert.equal(product.offers.length, 3)
+    for (const [i, [n, price]] of [[1, '6.50'], [6, '36.00'], [12, '69.00']].entries()) {
+      const name = 'Dot Cake · ' + (n === 1 ? 'Single' : 'Box of ' + n)
+      assert.deepEqual(product.offers[i], {
+        '@type': 'Offer', name, price, priceCurrency: 'AUD', url: origin + path + '?offer=dot-cake-' + n,
+      })
+      assert.ok(llms.includes(name + ': AUD ' + price + '.'))
+    }
+  }
+})

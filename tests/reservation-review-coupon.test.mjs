@@ -1244,7 +1244,7 @@ for (const [label, couponDocument, code] of [
   ['10% review', coupon({ rewardPercent: 10 }), rawCode],
   ['manual', manualCoupon(), manualCode],
 ]) {
-  test(`bouquets redeem ${label} coupons while both ordinary stick packs stay excluded`, async () => {
+  test(`Dot Cake packs and bouquets redeem ${label} coupons while both ordinary stick packs stay excluded`, async () => {
     const db = createDatabaseDouble({ couponDocument })
     const options = { now: new Date('2026-12-03T00:00:00Z'), runtimeConfig, renewalPolicy: { enabled: true } }
     const sticks = [6, 12].map(n => ({ lineId: `stick-${n}`, offerId: `smore-${n}`, quantity: 1 }))
@@ -1257,12 +1257,13 @@ for (const [label, couponDocument, code] of [
     assert.equal(db.coupon.status, 'active')
 
     const bouquets = [1, 3, 5, 10].map(n => ({ lineId: `bouquet-${n}`, offerId: `smore-bouquet-${n}`, quantity: 6 }))
-    const mixed = { ...request, orderLines: [...sticks, ...bouquets] }
+    const cups = [1, 6, 12].map(n => ({ lineId: `dot-${n}`, offerId: `dot-cake-${n}`, quantity: 6 }))
+    const mixed = { ...request, orderLines: [...sticks, ...bouquets, ...cups] }
     const receipt = await createCake(db, mixed, options)
-    assert.equal(receipt.discountBasisCents, (550 + 1500 + 2200 + 4000) * 6)
+    assert.equal(receipt.discountBasisCents, (550 + 1500 + 2200 + 4000 + 650 + 3600 + 6900) * 6)
     assert.equal(receipt.discountCents, receipt.discountBasisCents * couponDocument.rewardPercent / 100)
     for (const line of receipt.orderLines) {
-      assert.equal(line.discountPercent, line.productId.startsWith('smore-bouquet-') ? couponDocument.rewardPercent : 0)
+      assert.equal(line.discountPercent, /^(smore-bouquet|dot-cake)-/.test(line.productId) ? couponDocument.rewardPercent : 0)
     }
     assert.deepEqual(await createCake(db, mixed, options), receipt)
   })

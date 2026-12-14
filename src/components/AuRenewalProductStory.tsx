@@ -1,3 +1,5 @@
+import { DOT_CAKE_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { DotCakeStory } from './DotCake'
 import { RenewalPhotoStory } from "./RenewalPhotoStory"
 import { RENEWAL_CARDS, type RenewalCard } from '../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import { RENEWAL_OFFERS } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
@@ -83,7 +85,7 @@ export function AuRenewalProductStory({ card, language }: { card: RenewalCard; l
         ? '연중 주문 가능하며 단체 주문도 환영합니다. 포장지와 리본 디자인은 시즌에 따라 변경될 수 있습니다.'
         : 'Available year-round. Bulk orders are welcome. Wrapping paper and ribbon styles may vary by season.'}</p>
     </section>}
-    <RenewalPhotoStory id={card.id} language={language} />
+    {card.id === 'dot-cake' ? <DotCakeStory ko={ko} /> : <RenewalPhotoStory id={card.id} language={language} />}
     <section className="au-pave-practical" data-detail-section="practical">
       <DetailHeading eyebrow={ko ? '상품 안내' : 'DETAILS & CARE'} title={ko ? '상품 상세 및 알레르기 안내' : 'Product Details & Allergens'} />
       <div className="au-pave-specs">
@@ -93,7 +95,11 @@ export function AuRenewalProductStory({ card, language }: { card: RenewalCard; l
           <details open><summary>{editorial.ingredientsAndAllergens.allergenLabel}</summary><div><p>{editorial.ingredientsAndAllergens.allergens}</p><p>{editorial.ingredientsAndAllergens.contact}</p></div></details>
         </>}
         {detail.accordions.map(item => <details open key={item.title}><summary>{item.title}</summary><div><p>{item.body}</p></div></details>)}
-        {!editorial && <details open><summary>{ko ? '원재료 및 알레르기' : 'Ingredients & allergens'}</summary><div><p>{ko ? '원재료와 알레르기는 주문 전 문의해주세요.' : 'Please contact us about ingredients and allergies before ordering.'}</p></div></details>}
+        {card.id === 'dot-cake' ? (
+          <details open><summary>{ko ? '보관 및 알레르기 안내' : 'Storage & allergens'}</summary>
+            <div><p>{DOT_CAKE_INFORMATION[language].care}</p></div>
+          </details>
+        ) : !editorial && <details open><summary>{ko ? '원재료 및 알레르기' : 'Ingredients & allergens'}</summary><div><p>{ko ? '원재료와 알레르기는 주문 전 문의해주세요.' : 'Please contact us about ingredients and allergies before ordering.'}</p></div></details>}
       </div>
     </section>
     {related}

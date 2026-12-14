@@ -17,7 +17,8 @@ const chocolateRoutes = [
   ['/chocolates/pave-chocolate', 'Pavé Chocolate · Heart Tin 100g'],
   ['/chocolates/eiffel-tower-chocolate', 'Eiffel Tower Chocolate'],
 ]
-const existingRoutes = ['/', '/cakes', '/cakes/pave-chocolate-cake', '/cakes/custom-cake']
+const sharedRoutes = ['/', '/cakes', '/cakes/custom-cake']
+const auOnlyCakeRoutes = ['/cakes/pave-chocolate-cake', '/cakes/dot-cake']
 
 async function staticFileFor(pathname) {
   const relative = pathname.slice(1)
@@ -120,9 +121,10 @@ test('AU Home CHOCOLATES link points to a generated direct-load route', { skip: 
   })
 })
 
-test('existing public Cake routes retain direct static access', async () => {
+test('public Cake routes retain direct static access in their own market', async () => {
   await withStaticServer(async (origin) => {
-    for (const pathname of existingRoutes) {
+    const routes = process.env.VITE_MARKET === 'KR' ? sharedRoutes : [...sharedRoutes, ...auOnlyCakeRoutes]
+    for (const pathname of routes) {
       const response = await fetch(`${origin}${pathname}`)
       assert.equal(response.status, 200, `${pathname} must still resolve directly`)
       assert.doesNotMatch(await response.text(), /<h1>Page not found<\/h1>/i, pathname)
@@ -130,9 +132,9 @@ test('existing public Cake routes retain direct static access', async () => {
   })
 })
 
-test('KR production dist does not publish AU Chocolate pages', { skip: process.env.VITE_MARKET !== 'KR' }, async () => {
+test('KR production dist does not publish AU-only Chocolate or Cake pages', { skip: process.env.VITE_MARKET !== 'KR' }, async () => {
   await withStaticServer(async (origin) => {
-    for (const [pathname] of chocolateRoutes) {
+    for (const pathname of [...chocolateRoutes.map(([path]) => path), ...auOnlyCakeRoutes]) {
       assert.equal((await fetch(`${origin}${pathname}`)).status, 404, pathname)
     }
   })

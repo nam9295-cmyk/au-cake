@@ -1,6 +1,7 @@
 import { formatAudCents } from "../lib/utils";
 import { useHalloweenAvailability } from '../lib/use-halloween-availability';
-import { INDIVIDUAL_PACKAGING_COPY, MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
+import { DotCakeOptions, DotCakePhoto } from "../components/DotCake";
+import { DOT_CAKE_INFORMATION, INDIVIDUAL_PACKAGING_COPY, MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
 import { renewalPhoto, renewalPhotos } from "../lib/renewal-photos";
 import { RenewalPhotoGallery, SixPackPhoto } from "../components/RenewalPhotoStory";
 import {
@@ -167,6 +168,8 @@ function Product({ card }: { card: RenewalCard }) {
   const almondSale = useAlmondGiftSale();
   const christmasSale = useChristmasGiftSetPromo();
   const isGiftSet = card.id === "christmas-gift-set";
+  const isDotCake = card.id === "dot-cake";
+  const packOnly = isGiftSet || isDotCake;
   const seasonal = card.id === "halloween-meringue";
   const seasonalClosed = seasonal && !seasonalAvailable;
   const cart = useCart(),
@@ -202,7 +205,7 @@ function Product({ card }: { card: RenewalCard }) {
     if (selected.length === 1) {
       const id = selected[0];
       url.searchParams.set("offer", id);
-      if (isGiftSet) url.searchParams.delete("finish");
+      if (packOnly) url.searchParams.delete("finish");
       else url.searchParams.set("finish", isCup ? packs[id].finish : finish);
       url.searchParams.set("quantity", String(isCup ? packs[id].quantity : quantity));
     } else {
@@ -214,7 +217,7 @@ function Product({ card }: { card: RenewalCard }) {
     else url.searchParams.delete("chocolateType");
     url.searchParams.delete("almondPackaging");
     window.history.replaceState(window.history.state, "", url);
-  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, isGiftSet, packs]);
+  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, packOnly, packs]);
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
@@ -246,7 +249,7 @@ function Product({ card }: { card: RenewalCard }) {
         lineId: "preview-0",
         offerId,
         quantity,
-        ...(!isGiftSet && { finish }),
+        ...(!packOnly && { finish }),
         individualPackaging: p.family === "lemon" && lemonPackaging,
         ...(p.family === "lemon" ? { chocolateIcingCount } : {}),
         ...(p.sizes ? { size } : {}),
@@ -379,6 +382,8 @@ function Product({ card }: { card: RenewalCard }) {
         <div className="renewal-product-media">
           {card.id === "pave" ? (
             <AuPaveGallery key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
+          ) : isDotCake ? (
+            <DotCakePhoto id={offerId} ko={ko} />
           ) : isGiftSet ? (
             <GiftSetPhoto id={offerId} ko={ko} />
           ) : card.id === "smore-bouquet" ? (
@@ -407,6 +412,7 @@ function Product({ card }: { card: RenewalCard }) {
           </a>
           <header>
             <h1>{ko ? card.ko : card.en}</h1>
+            {isDotCake && <p>{DOT_CAKE_INFORMATION[language].description}</p>}
             {isGiftSet && <p>{t(
               "1 × Almond Chocolate Triangle Box (60g) + 2 × Christmas Gâteau Cupcakes (festive buttercream & toppers) + brand postcard, packed in a clear-window kraft gift box.",
               "아몬드 초코볼 삼각박스(60g) 1개 + 크리스마스 갸또 컵케이크 2개(민트·코랄 버터크림 데코) + 브랜드 엽서, 창문 크라프트 기프트 박스 포장.",
@@ -433,7 +439,9 @@ function Product({ card }: { card: RenewalCard }) {
               </a>
             </nav>
           )}
-          {!isCup && card.offers.length > 1 && (
+          {isDotCake ? (
+            <DotCakeOptions offers={card.offers} selected={offerId} onSelect={setOffer} ko={ko} />
+          ) : !isCup && card.offers.length > 1 && (
             <fieldset className="au-pave-fieldset">
               <legend>{t("Choose your pack", "구성 선택")}</legend>
               <div className={`renewal-option-grid${seasonal ? " renewal-meringue-options" : ""}`}>
@@ -727,10 +735,10 @@ function Product({ card }: { card: RenewalCard }) {
                   <span className="au-mobile-price">{formatAudCents(quote.discountCents)}</span>
                 </p>
               )}
-              <p>
+              {!isDotCake && <p>
                 {t("Packaging", "포장비")}{" "}
                 <span className="au-mobile-price">{formatAudCents(quote.individualPackagingFeeCents)}</span>
-              </p>
+              </p>}
               <strong><span className="au-mobile-price">{formatAudCents(quote.totalPriceCents)}</span></strong>
               {localPreview &&
                 quote.lines.some((l) => l.priceStatus === "provisional") && (

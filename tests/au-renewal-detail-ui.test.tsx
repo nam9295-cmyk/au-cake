@@ -226,3 +226,51 @@ test("Christmas gift sets show real gallery photos, bulk savings and year-round 
   assert.match(after, /Save AUD 210/);
   assert.match(after, /Family discounts do not apply/);
 });
+
+test("Dot Cake restores each pack, unit saving, photo and quantity without packaging or finish controls", () => {
+  const path = "/cakes/dot-cake";
+  assert.ok(render("/celebrate").includes('href="/cakes/dot-cake"'));
+  assert.ok(!render("/cakes").includes('href="/cakes/dot-cake"'));
+  for (const [n, price, each, saving] of [[1, "6.50", "", ""], [6, "36.00", "6.00", "7.7%"], [12, "69.00", "5.75", "11.5%"]] as const) {
+    const offerId = "dot-cake-" + n;
+    const url = renewalSelectionHref({ lineId: "dot", offerId, quantity: 7 });
+    assert.equal(url, path + "?offer=" + offerId + "&quantity=7");
+    for (const language of ["en", "ko"] as const) {
+      const page = render(url!, language);
+      const selected = page.match(/class="cake-detail-option is-selected"[^]*?<\/button>/)?.[0] || "";
+      const picture = "studio-" + n;
+      assert.ok(selected.includes(picture + "-480.webp"));
+      assert.ok(page.split('class="renewal-product-media"')[1].split("<section")[0].includes(picture + "-960.webp"));
+      assert.ok(selected.includes("AUD " + price));
+      if (n > 1) assert.ok(selected.includes("AUD " + each) && selected.includes(saving));
+      assert.match(page, /<output[^>]*>7<\/output>/);
+      assert.ok(page.includes("AUD " + (Number(price) * 7).toFixed(2)));
+      const story = page.split('class="renewal-short-story dot-cake-story"')[1].split("</section>")[0];
+      assert.match(story, /inside-960\.webp/);
+      assert.match(story, /studio-box-960\.webp/);
+      assert.ok(page.includes(language === "ko" ? "딸기잼" : "strawberry jam"));
+      assert.ok(page.includes(language === "ko" ? "냉장 보관" : "Keep refrigerated"));
+      assert.doesNotMatch(page, /individual packaging|개별포장|Choose your finish|PHOTO COMING SOON/i);
+    }
+  }
+});
+
+test("Dot Cake bag names the selected pack and edits it without adding another line", () => {
+  const storage = memoryStorage();
+  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false });
+  const line = { lineId: "dot", offerId: "dot-cake-6", quantity: 7 };
+  cart.mutate(cart.ticket(), { type: "renewal-add", lines: [line] });
+  const bag = render("/cart", "ko", storage);
+  assert.ok(bag.includes("닷케이크 · 6개 박스"));
+  assert.ok(bag.includes("7팩 / 42개"));
+  const href = "/cakes/dot-cake?offer=dot-cake-6&quantity=7&edit=dot";
+  assert.ok(bag.includes(href.replaceAll("&", "&amp;")));
+  assert.match(render(href, "en", storage), /Update bag/);
+  cart.mutate(cart.ticket(), { type: "renewal-replace", id: line.lineId, lines: [{ ...line, offerId: "dot-cake-12" }] });
+  assert.equal(cart.getSnapshot().renewalLines.length, 1);
+  const updated = render("/cart", "en", storage);
+  assert.ok(updated.includes("Dot Cake · Box of 12"));
+  assert.ok(updated.includes("7 pack(s) / 84 pieces"));
+  assert.ok(updated.includes("AUD 483.00"));
+  assert.match(updated, /name="promo"/);
+});

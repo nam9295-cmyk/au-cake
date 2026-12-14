@@ -61,6 +61,12 @@ test('AU and KR production builds isolate static SEO and leave public files alon
       assert.match(llms, /\/journal\/feed\.xml/)
       assert.match(get('journal.html'), /<article/)
       assert.match(get('cakes/halloween-meringue.html'), /Halloween Meringue Pops/)
+      assert.match(get('cakes/dot-cake.html'), /Dot Cake · Box of 12/)
+      assert.match(sitemap, /\/cakes\/dot-cake<\/loc>/)
+      assert.match(llms, /Dot Cake · Single: AUD 6\.50/)
+      assert.deepEqual(readdirSync(join(dist, 'products/dot-cake')).sort(),
+        ['inside', 'studio-1', 'studio-6', 'studio-12', 'studio-box']
+          .flatMap(name => [480, 960].map(width => `${name}-${width}.webp`)).sort())
       assert.match(get('cakes/christmas-gift-set.html'), /Christmas Gift Set/)
       assert.match(sitemap, /\/cakes\/christmas-gift-set<\/loc>/)
       assert.match(llms, /Christmas Gift Set · 30 Sets: AUD 600\.00/)
@@ -70,9 +76,9 @@ test('AU and KR production builds isolate static SEO and leave public files alon
     const html = readdirSync(dist, { recursive: true }).filter(path => path.endsWith('.html'))
     assert.ok(html.includes('index.html') && html.includes('reserve.html') && html.includes('404.html'))
     for (const file of [...html, 'robots.txt', 'sitemap.xml', 'llms.txt']) {
-      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU|christmas-gift-set|Christmas Gift Set|크리스마스 선물세트/i, file)
+      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU|christmas-gift-set|Christmas Gift Set|크리스마스 선물세트|dot-cake|Dot Cake|닷케이크/i, file)
     }
-    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html', 'cakes/christmas-gift-set.html', 'products/christmas-gift-set']) {
+    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html', 'cakes/christmas-gift-set.html', 'products/christmas-gift-set', 'cakes/dot-cake.html', 'products/dot-cake']) {
       assert.equal(existsSync(join(dist, name)), false, name)
     }
     assert.match(sitemap, /<loc>https:\/\/kr-cake\.test<\/loc>/)

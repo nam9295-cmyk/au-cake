@@ -101,7 +101,7 @@ test('AU home SEO description agrees with the visible hero without altering exis
 })
 
 test('Home membership agrees with the renewal catalogue',()=>{
- const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,6])
+ const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,7])
  assert.equal(groups[1].products[0].id,'mochi');assert.equal(groups[1].products[0].price,'From AUD 8.00 each');assert.equal(getAuHomeCollections('ko')[1].products[0].price,'개당 AUD 8.00부터')
  assert.deepEqual(getAuHomeBest('en').map(p=>p.id),['christmas-gift-set','mochi','pave','gateau-loaf'])
  for (const language of ['en', 'ko'] as const) {
@@ -118,7 +118,7 @@ test('Home membership agrees with the renewal catalogue',()=>{
   assert.equal(best[1]?.href, '/chocolates/chocolate-mochi')
  }
  const products=groups.flatMap(g=>g.products)
- for(const [id,amount]of [['pave','45'],['brownie-whole','49'],['brownie-loaf','58'],['smore','25'],['smore-bouquet','5.50']])assert.ok(products.find(p=>p.id===id)?.price.includes(amount))
+ for(const [id,amount]of [['pave','45'],['brownie-whole','49'],['brownie-loaf','58'],['smore','25'],['smore-bouquet','5.50'],['dot-cake','6.50']])assert.ok(products.find(p=>p.id===id)?.price.includes(amount))
 })
 
 // SSR-rendered card exercises bilingual markup; session lifecycle/Escape tested in Chrome.

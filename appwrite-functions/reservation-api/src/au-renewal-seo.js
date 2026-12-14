@@ -15,12 +15,23 @@ const seasons = {
 };
 const pickupDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'Australia/Sydney' });
 // Measured from the existing public assets; tests verify against decoded files.
-const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'smore-bouquet':[960,960]};
+const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'dot-cake':[960,823],'smore-bouquet':[960,960]};
 export function seoRobots(config) {
   if (config.noindex) return 'noindex, nofollow';
   return config.robots || 'index, follow';
 }
+export const DOT_CAKE_INFORMATION = {
+  en: {
+    description: 'Layered dark chocolate cake in an individual kraft cup with smooth chocolate buttercream, sweet strawberry jam and a rainbow-sprinkle topping.',
+    care: 'Keep refrigerated. Contains milk (dairy), eggs, wheat and soy. Made in a facility that also handles almonds, peanuts and sesame.',
+  },
+  ko: {
+    description: '촉촉한 초콜릿 케이크 시트 사이사이에 부드러운 초콜릿 버터크림과 달콤한 딸기잼을 층층이 채우고 레인보우 스프링클을 가득 올린 컵케이크.',
+    care: '냉장 보관해 주세요. 우유, 달걀, 밀, 대두를 함유하고 있습니다. 아몬드, 땅콩, 참깨도 취급하는 시설에서 만듭니다.',
+  },
+};
 const summaries = {
+  'dot-cake': DOT_CAKE_INFORMATION.en.description,
   'christmas-gift-set': 'A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts.',
   'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Melrose Park, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Melrose Park, Sydney.",
@@ -113,7 +124,7 @@ function structuredOffers(choice, siteUrl, season, now) {
 }
 
 function selections(card) {
-  if (['almond', 'smore-bouquet', 'christmas-gift-set'].includes(card.id)) return card.offers.map(id => {
+  if (['almond', 'smore-bouquet', 'christmas-gift-set', 'dot-cake'].includes(card.id)) return card.offers.map(id => {
     const offer = RENEWAL_OFFERS[id];
     const pouch = id === 'almond-chocoball-80g' || id === 'almond-chocoball-6pack';
     const name = pouch ? offer.name.replace(' · ', ' · Pouch · ') : offer.name;
@@ -149,7 +160,8 @@ function imageHtml(card, lazy) {
 }
 function cardFacts(card, lazy, now) {
   const choices=selections(card);
-  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
+  const care = card.id === 'dot-cake' ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
+  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
   const destinations = Object.values(links).map(({ label, href, description }) =>
@@ -170,7 +182,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
     '/chocolates':'Explore six-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
-    '/celebrate':'Explore the Christmas Gift Set, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
+    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };

@@ -43,12 +43,14 @@ function displaySummary(
     (l) => l.selection.lineId === line.selection.parentLineId,
   );
   const pack = almondPacks[line.productId] || smoreBouquetPacks[line.productId];
+  const isDotCake = card?.id === "dot-cake";
   return highlightPrice([
-    card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
+    isDotCake ? renewalProductName(line, ko ? "ko" : "en") :
+      card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
       ko ? card?.ko || renewalProductName(line, "ko") : renewalProductName(line),
     renewalSizeName(line.selection.size, ko ? "ko" : "en"),
     line.selection.chocolateType ? (line.selection.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
-    renewalFinishName(line.selection.finish || "basic", ko ? "ko" : "en"),
+    isDotCake ? null : renewalFinishName(line.selection.finish || "basic", ko ? "ko" : "en"),
     `${line.quantity}${ko ? "팩" : " pack(s)"} / ${line.physicalQuantity}${ko ? "개" : " pieces"}`,
     line.selection.mode
       ? `${
@@ -403,6 +405,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                 )}
                 {["pave-cake", "brownie-whole", "brownie-loaf", "pound-cake"].includes(line.offerId) && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit cake selection", "케이크 구성 수정")}</a>}
                 {isChristmasGiftSet(line.offerId) && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit gift set", "선물세트 구성 수정")}</a>}
+                {RENEWAL_OFFERS[line.offerId].family === "dot-cake" && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit Dot Cake pack", "닷케이크 구성 수정")}</a>}
                 {smoreBouquetPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit bouquet", "부케 구성 수정")}</a>}
                 {almondPacks[line.offerId] && <a href={renewalSelectionHref(line, line.lineId)!}>{t("Edit almond pack", "아몬드 구성 수정")}</a>}
                 {line.offerId === "mochi" &&

@@ -96,3 +96,38 @@ test('bulk bouquet packs retain their price, stick count and family promo in rec
     }
   }
 })
+
+test('Dot Cake accepts bulk orders and Family discounts under the current contract only', async () => {
+  const { parseStoredOrderLines } = await import('../appwrite-functions/reservation-api/src/stored-order-reader.js')
+  const { renewalProductName, priceRenewalOrder, RENEWAL_CONTRACT } = await import('../appwrite-functions/reservation-api/src/au-renewal.js')
+  for (const [pieces, price] of [[1, 650], [6, 3600], [12, 6900]]) {
+    const item = { lineId: 'dot', offerId: 'dot-cake-' + pieces, quantity: 7 }
+    const row = buildRenewalOrderData({
+      contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
+      customerEmail: 'buyer@example.com', pickupDate: '2026-12-21', pickupTime: '21:00', privacyConsent: true,
+      orderLines: [item], promoCode: '1SFAMILY', familyPromoVersion: 1,
+    }, { now: new Date('2026-12-14T01:00:00Z'), reservationNumber: 'VG-TEST' })
+    row.$id = 'dot-test'
+    const receipt = parseStoredOrderLines(row)
+    const pack = receipt.lines[0]
+    const name = 'Dot Cake · ' + (pieces === 1 ? 'Single' : 'Box of ' + pieces)
+    assert.equal(pack.productName, name)
+    assert.equal(renewalProductName(pack, 'ko'), '닷케이크 · ' + (pieces === 1 ? '1개' : pieces + '개 박스'))
+    assert.equal(pack.unitPriceCents, price)
+    assert.equal(pack.physicalQuantity, 7 * pieces)
+    assert.equal(pack.individualPackagingFeeCents, 0)
+    assert.equal(receipt.discountBasisCents, 7 * price)
+    assert.equal(receipt.totalPriceCents, 7 * price * 0.9)
+    for (const text of [buildNotificationText(row), buildCakeReminderPayload({ reservation: row, from: 'test@example.com' }).text, sanitizeCakeCalendarEvent(row).label]) {
+      assert.ok(text.includes(name))
+      assert.match(text, /×7/)
+    }
+    for (const contractVersion of ['au-renewal.2026-10.v1', 'au-renewal.2026-10.v2']) {
+      assert.throws(() => priceRenewalOrder([item], { contractVersion, storedOnly: true }), /INVALID_PRODUCT/)
+    }
+    assert.throws(() => priceRenewalOrder([{ ...item, individualPackaging: true }]), /INVALID_PACKAGING/)
+    const lemon = { lineId: 'lemon', offerId: 'fresh-lemon-cupcakes-6', quantity: 1, individualPackaging: true }
+    const mixed = priceRenewalOrder([lemon, { ...item, quantity: 10 }])
+    assert.equal(mixed.individualPackagingFeeCents, 300)
+  }
+})
