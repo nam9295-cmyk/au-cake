@@ -55,7 +55,9 @@ export function HomeCollectionSection({ id, categories, language, label, note, l
       </div>
       <div className="au-v02-atelier-note">
         <p className="au-v02-eyebrow">MELROSE PARK ATELIER</p>
-        <p>{note}</p>
+        <p>{active.id === 'keepsakes'
+          ? (language === 'ko' ? '소품만 따로 예약하거나 케이크와 함께 픽업하세요.' : 'Pick up a keepsake on its own or with your cake or chocolates.')
+          : note}</p>
       </div>
     </aside>
     <div id={panelId} className="au-v02-collection-main" role="tabpanel" aria-labelledby={`${prefix}-tab-${active.id}`}>

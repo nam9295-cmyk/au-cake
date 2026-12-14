@@ -474,3 +474,83 @@
   .renewal-detail .dot-cake-options .au-pave-option-price { font-size: 14px !important; }
   .renewal-detail .dot-cake-options small { font-size: 11px; }
 }
+
+/* AU keepsakes: give the photographs their original proportions. */
+.keepsake-story, .keepsake-strip {
+  width: min(1080px, 100% - 40px);
+  margin: 40px auto 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  padding-top: 32px;
+  border-top: 1px solid #e8e4e5;
+  color: #1f5a46;
+}
+.keepsake-story h2, .keepsake-strip h2 {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.4vw, 1.8rem);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.keepsake-story p, .keepsake-strip p {
+  margin: 8px 0 16px;
+  max-width: 72ch;
+  color: #514c4c;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.keepsake-gallery, .keepsake-pair {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0 12px;
+}
+.keepsake-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.keepsake-pouch { grid-template-columns: 3fr 3fr 2fr; }
+.keepsake-gallery :is(img, video), .keepsake-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.keepsake-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.keepsake-card {
+  display: grid;
+  grid-template-columns: 39% minmax(0, 1fr);
+  position: relative;
+  align-items: center;
+  column-gap: clamp(12px, 1.6vw, 22px);
+  padding: 14px;
+  background: #f8f7f4;
+  border: 1px solid #e8e4e5;
+  border-radius: 6px;
+  font-size: .95rem;
+}
+.keepsake-card h3 {
+  margin: 0;
+  font-size: clamp(1rem, 1.45vw, 1.25rem);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.keepsake-card h3 a { text-decoration: none; }
+.keepsake-card h3 a::after { content: ""; position: absolute; inset: 0; }
+.keepsake-card h3 a:hover { text-decoration: underline; }
+.keepsake-card span { display: block; margin-top: 6px; }
+.keepsake-card button {
+  position: relative;
+  padding: 8px 18px;
+  margin-top: 16px;
+  min-height: 44px;
+  border: 1px solid #1f5a46;
+  border-radius: 4px;
+  background: transparent;
+  color: #1f5a46;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+.keepsake-card button:is(:hover, :focus-visible) { color: white; background: #1f5a46; }
+.keepsake-card [role="status"]:not(:empty) { margin-top: 6px; position: relative; font-size: .85rem; line-height: 1.5; }
+@media (max-width: 760px) {
+  .keepsake-pair, .keepsake-gallery { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .keepsake-card { padding: 10px; grid-template-columns: 40% minmax(0, 1fr); font-size: .875rem; }
+  .keepsake-card button { margin-top: 10px; padding-inline: 12px; width: 100%; }
+}

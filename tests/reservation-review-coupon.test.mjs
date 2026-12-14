@@ -1244,7 +1244,7 @@ for (const [label, couponDocument, code] of [
   ['10% review', coupon({ rewardPercent: 10 }), rawCode],
   ['manual', manualCoupon(), manualCode],
 ]) {
-  test(`Dot Cake packs and bouquets redeem ${label} coupons while both ordinary stick packs stay excluded`, async () => {
+  test(`Dot Cake packs and bouquets redeem ${label} coupons while ordinary sticks and keepsakes stay excluded`, async () => {
     const db = createDatabaseDouble({ couponDocument })
     const options = { now: new Date('2026-12-03T00:00:00Z'), runtimeConfig, renewalPolicy: { enabled: true } }
     const sticks = [6, 12].map(n => ({ lineId: `stick-${n}`, offerId: `smore-${n}`, quantity: 1 }))
@@ -1258,7 +1258,10 @@ for (const [label, couponDocument, code] of [
 
     const bouquets = [1, 3, 5, 10].map(n => ({ lineId: `bouquet-${n}`, offerId: `smore-bouquet-${n}`, quantity: 6 }))
     const cups = [1, 6, 12].map(n => ({ lineId: `dot-${n}`, offerId: `dot-cake-${n}`, quantity: 6 }))
-    const mixed = { ...request, orderLines: [...sticks, ...bouquets, ...cups] }
+    const keepsakes = ['hogirl-keyring', 'cotton-pouch'].map(offerId => ({ lineId: offerId, offerId, quantity: 2 }))
+    await assert.rejects(createCake(db, { ...request, orderLines: keepsakes }, options), assertApiCode('PROMO_CODE_INVALID'))
+    assert.equal(db.coupon.status, 'active')
+    const mixed = { ...request, orderLines: [...sticks, ...bouquets, ...cups, ...keepsakes] }
     const receipt = await createCake(db, mixed, options)
     assert.equal(receipt.discountBasisCents, (550 + 1500 + 2200 + 4000 + 650 + 3600 + 6900) * 6)
     assert.equal(receipt.discountCents, receipt.discountBasisCents * couponDocument.rewardPercent / 100)

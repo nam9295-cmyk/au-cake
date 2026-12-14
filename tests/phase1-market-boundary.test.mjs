@@ -63,7 +63,7 @@ async function renderPages(market, original) {
             cupcake: html(CakeDetailPage, {slug:'chocolate-cupcakes'}), custom: html(CustomCakePage),
           } : null;
           const shop = kr ? paths : [
-            '/', '/cakes', '/celebrate', ...paths,
+            '/', '/cakes', '/celebrate', '/keepsakes', ...paths,
             ...Object.values(RENEWAL_CARDS).flat().map(card => card.href),
             '/cakes/halloween-meringue', '/cakes/fresh-strawberry-vanilla-cream-cake',
             '/chocolates/chocolate-mochi/', '/cakes/smore-bouquet.html',
@@ -97,7 +97,7 @@ async function renderPages(market, original) {
 
 test('AU route entry renders the current home, collections and offer details together', async () => {
   const { markup, homeCollections } = await render('AU')
-  const categories = { whole: '/cakes', chocolates: '/chocolates', sharing: '/celebrate' }
+  const categories = { whole: '/cakes', chocolates: '/chocolates', sharing: '/celebrate', keepsakes: '/keepsakes' }
   for (const group of homeCollections) {
     const listing = markup[categories[group.id]]
     assert.match(listing, /renewal-collection/)

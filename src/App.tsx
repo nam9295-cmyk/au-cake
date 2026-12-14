@@ -303,7 +303,7 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
 
   const renewalPath = normalizeAuShopPath(pathname)
   if (page === 'account-auth-callback') return <CustomerAuthCallback />
-  const renewalRoute = marketConfig.market === 'AU' && (['/cakes','/chocolates','/celebrate','/custom-cakes','/business','/cart','/reserve'].includes(renewalPath) || page === 'cake-detail' || page === 'chocolate-detail')
+  const renewalRoute = marketConfig.market === 'AU' && (['/cakes','/chocolates','/celebrate','/custom-cakes','/business','/cart','/reserve'].includes(renewalPath) || page === 'cake-detail' || page === 'chocolate-detail' || page === 'keepsakes')
   if (renewalRoute) return (
     <AuLanguageProvider language={language} setLanguage={setLanguage}>
       <div className="app-shell au-redesign-shell">

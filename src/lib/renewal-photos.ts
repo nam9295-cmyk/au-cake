@@ -12,3 +12,7 @@ export function renewalPhotos(id: string) {
   if (id === 'mochi') return ['mochi-hero-v2', 'mochi-mochi-6']
   return []
 }
+
+export function keepsakeSrcSet(image: string) {
+  return `${image.replace('-960.webp', '-480.webp')} 480w, ${image} 960w`
+}

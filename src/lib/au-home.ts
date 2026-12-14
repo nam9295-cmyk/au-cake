@@ -3,7 +3,7 @@ import { getCustomCakeMenuCards } from './custom-cake-menu';
 import { RENEWAL_CARDS } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 import { christmasGiftSetPricing, RENEWAL_OFFERS } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import type { Language } from "./i18n";
-export type HomeCollectionId = "whole" | "sharing" | "chocolates";
+export type HomeCollectionId = "whole" | "sharing" | "chocolates" | "keepsakes";
 export interface HomeProduct {
   id: string;
   name: string;
@@ -28,18 +28,20 @@ function homePrice(id: string, offer: string, language: Language, now: Date) {
 }
 
 export function getAuHomeCollections(language: Language, now = new Date()) {
-  return (["cakes", "chocolates", "celebrate"] as const).map((category) => ({
+  return (["cakes", "chocolates", "celebrate", "keepsakes"] as const).map((category) => ({
     id: (
       {
         cakes: "whole",
         chocolates: "chocolates",
         celebrate: "sharing",
+        keepsakes: "keepsakes",
       } as const
     )[category],
     label: {
       cakes: "Cake & Bake",
       chocolates: "Chocolate",
       celebrate: "Small Bites",
+      keepsakes: language === "ko" ? "굿즈 · 소품" : "Keepsakes",
     }[category],
     products: RENEWAL_CARDS[category].map((card) => ({
       id: card.id,

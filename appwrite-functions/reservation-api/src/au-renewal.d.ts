@@ -105,6 +105,7 @@ export const CHRISTMAS_GIFT_SET_SINGLE: 'christmas-gift-set-1';
 export const CHRISTMAS_GIFT_SET_START: string;
 export const CHRISTMAS_GIFT_SET_END: string;
 export const CHRISTMAS_GIFT_SET_PROMO_CENTS: number;
+export function isKeepsake(id: string): boolean;
 export function isChristmasGiftSet(id: string): boolean;
 export function isChristmasGiftSetPromoActive(now?: Date): boolean;
 export function christmasGiftSetPriceCents(now?: Date): number;

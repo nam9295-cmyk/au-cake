@@ -272,6 +272,7 @@ function AuHomePage({
         links={[
           { href: '/cakes', label: t('ALL CAKES', '케이크 전체 보기') },
           { href: '/celebrate', label: t('SMALL BITES', 'Small Bites 전체 보기'), arrow: false },
+          { href: '/keepsakes', label: t('ALL KEEPSAKES', '굿즈 · 소품 전체 보기') },
           { href: '/chocolates', label: t('ALL CHOCOLATES', '초콜릿 전체 보기') },
         ]} />
       <HomeCollectionSection id="custom-cakes" categories={customCollections} language={language}

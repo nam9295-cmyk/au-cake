@@ -15,7 +15,7 @@ const seasons = {
 };
 const pickupDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'Australia/Sydney' });
 // Measured from the existing public assets; tests verify against decoded files.
-const imageDimensions = {lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'dot-cake':[960,823],'smore-bouquet':[960,960]};
+const imageDimensions = {'hogirl-keyring':[960,960],'cotton-pouch':[960,960],lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'dot-cake':[960,823],'smore-bouquet':[960,960]};
 export function seoRobots(config) {
   if (config.noindex) return 'noindex, nofollow';
   return config.robots || 'index, follow';
@@ -28,6 +28,32 @@ export const DOT_CAKE_INFORMATION = {
   ko: {
     description: '촉촉한 초콜릿 케이크 시트 사이사이에 부드러운 초콜릿 버터크림과 달콤한 딸기잼을 층층이 채우고 레인보우 스프링클을 가득 올린 컵케이크.',
     care: '냉장 보관해 주세요. 우유, 달걀, 밀, 대두를 함유하고 있습니다. 아몬드, 땅콩, 참깨도 취급하는 시설에서 만듭니다.',
+  },
+};
+export const KEEPSAKE_INFORMATION = {
+  'hogirl-keyring': {
+    en: {
+      description: 'A clear acrylic lucky tiger charm (4cm × 6cm) with a black ball chain, presented with a snowy Hanok greeting card.',
+      story: 'This officially licensed collaboration with Korean artist Shin Soowon brings her 2025 painting “House of Good Fortune” (45 × 52.5cm, acrylic mixed media on canvas) to life in miniature. In Korean Minhwa folk painting, the tiger stands for protection, luck and hope. Clip Hogirl onto a tote, a set of keys or a gift bag.',
+      care: 'Keep dry and wipe the acrylic with a soft cloth.',
+    },
+    ko: {
+      description: '블랙 볼체인을 단 투명 아크릴 키링(4cm × 6cm)을 눈 내리는 한옥 일러스트 카드와 함께 담았습니다.',
+      story: '대전 신수원 작가님과의 정식 협업으로 2025년 원화 〈행운의 집〉(45 × 52.5cm, 캔버스에 아크릴 혼합재료)을 작은 키링에 옮겼습니다. 전통 민화에서 보호와 행운, 희망을 상징하는 호랑이를 가방이나 열쇠, 선물 포장에 달아보세요.',
+      care: '물기를 피해 보관하고 부드러운 천으로 닦아주세요.',
+    },
+  },
+  'cotton-pouch': {
+    en: {
+      description: 'A reusable, unbleached natural cotton drawstring pouch (13cm × 18cm) printed with the LE CHOCOLAT very goût emblem.',
+      story: 'Slightly larger than a smartphone, this pouch holds 3–4 thick cookies, Almond Chocolate pouches or Eiffel Tower packs. Once the treats are gone, pull the strings closed around your everyday essentials.',
+      care: 'Store the pouch in a clean, dry place. Contents shown are sold separately.',
+    },
+    ko: {
+      description: 'LE CHOCOLAT very goût 로고가 담긴 천연 무표백 광목 스트링 파우치입니다. 가로 13cm, 세로 18cm입니다.',
+      story: '스마트폰보다 넉넉한 크기로 도톰한 쿠키 3~4개나 아몬드 초콜릿, 에펠탑 초콜릿을 담아 선물하기 좋습니다. 선물을 꺼낸 뒤에는 일상 소품을 담아 복주머니처럼 끈을 조여 사용해 보세요.',
+      care: '깨끗하고 건조한 곳에 보관해 주세요. 사진 속 내용물은 별도 상품입니다.',
+    },
   },
 };
 const summaries = {
@@ -124,6 +150,7 @@ function structuredOffers(choice, siteUrl, season, now) {
 }
 
 function selections(card) {
+  if (KEEPSAKE_INFORMATION[card.id]) return [{name:card.en, price:RENEWAL_OFFERS[card.offers[0]].price, url:card.href}];
   if (['almond', 'smore-bouquet', 'christmas-gift-set', 'dot-cake'].includes(card.id)) return card.offers.map(id => {
     const offer = RENEWAL_OFFERS[id];
     const pouch = id === 'almond-chocoball-80g' || id === 'almond-chocoball-6pack';
@@ -149,6 +176,7 @@ function selections(card) {
   });
 }
 function description(card) {
+  if (KEEPSAKE_INFORMATION[card.id]) return KEEPSAKE_INFORMATION[card.id].en.description;
   return card.id==='smore' ? `S’more Sticks: 6 for AUD ${money(RENEWAL_OFFERS['smore-6'].price)} or 12 for AUD ${money(RENEWAL_OFFERS['smore-12'].price)}. Chocolate-coated marshmallow treats for Sydney celebrations.` : summaries[card.id];
 }
 function imageConfig(siteUrl, card) {
@@ -160,7 +188,9 @@ function imageHtml(card, lazy) {
 }
 function cardFacts(card, lazy, now) {
   const choices=selections(card);
-  const care = card.id === 'dot-cake' ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
+  const keepsake = KEEPSAKE_INFORMATION[card.id]?.en;
+  const care = keepsake ? `<p>${escape(keepsake.story)}</p><p>${escape(keepsake.care)}</p><p>Coupons and Family discounts do not apply to keepsakes.</p>`
+    : card.id === 'dot-cake'  ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
   return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
@@ -182,6 +212,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
     '/chocolates':'Explore six-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
+    '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Melrose Park, Sydney, on its own or with your cake or chocolates.',
     '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
@@ -246,5 +277,5 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
 export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()) {
   const now = new Date(at);
   const pickup = publicPickup(now);
-  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup in Melrose Park, Sydney. ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup in Melrose Park, Sydney. ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }

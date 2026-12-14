@@ -32,6 +32,7 @@ export type Page =
   | 'cake-detail'
   | 'chocolates'
   | 'chocolate-detail'
+  | 'keepsakes'
   | 'custom-cake'
   | 'custom-cake-complete'
   | 'review'
@@ -72,6 +73,10 @@ export function getPageFromPath(path: string): Page {
   if (marketConfig.market === 'AU' && serviceRoutes.some(route => route.path.startsWith('/business/') && route.path === path.replace(/\/$/, ''))) return 'business'
   if (marketConfig.market === 'AU' && /^\/customer-stories\/korea\/?$/.test(path)) return 'customer-stories'
   if ((path === '/portfolio' || path === '/portfolio/') && marketConfig.market === 'AU') return 'portfolio'
+  if (marketConfig.market === 'AU') {
+    const shopPath = normalizeAuShopPath(path)
+    if (shopPath === '/keepsakes' || (shopPath.startsWith('/keepsakes/') && renewalCardForPath(shopPath))) return 'keepsakes'
+  }
   if (path === '/cart') return 'cart'
   if (path === '/cakes') return 'cakes'
   if (path === '/chocolates' && marketConfig.market === 'AU') return 'chocolates'
@@ -116,6 +121,7 @@ export function pathForPage(page: Page): string {
     cakes: '/cakes',
     'cake-detail': '/cakes',
     chocolates: '/chocolates',
+    keepsakes: '/keepsakes',
     'chocolate-detail': '/chocolates',
     'custom-cake': '/cakes/custom-cake',
     'custom-cake-complete': '/custom-cake/complete',

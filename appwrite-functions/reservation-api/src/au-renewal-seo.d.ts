@@ -1,3 +1,4 @@
+export const KEEPSAKE_INFORMATION: Partial<Record<string, Record<'en' | 'ko', { description: string; story: string; care: string }>>>;
 export const DOT_CAKE_INFORMATION: Record<'en' | 'ko', { description: string; care: string }>;
 export function renewalSeoPages(
   siteUrl: string,

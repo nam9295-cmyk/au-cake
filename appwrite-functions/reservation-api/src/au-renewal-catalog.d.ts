@@ -8,7 +8,7 @@ export interface RenewalCard {
 }
 export const RENEWAL_NAV: readonly { en: string; ko: string; href: string }[];
 export const RENEWAL_CARDS: Readonly<
-  Record<"cakes" | "chocolates" | "celebrate", RenewalCard[]>
+  Record<"cakes" | "chocolates" | "celebrate" | "keepsakes", RenewalCard[]>
 >;
 export function renewalCardForPath(
   path: string,

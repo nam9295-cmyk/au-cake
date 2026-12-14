@@ -220,20 +220,30 @@
   display: flex;
   margin-top: 16px;
 }
-@media (max-width: 1460px) {
+@media (max-width: 1650px) {
   .au-v02-header .au-v02-studio {
     display: none;
   }
 }
-@media (min-width: 1100px) and (max-width: 1280px) {
+@media (min-width: 1100px) and (max-width: 1540px) {
   .au-v02-header.au-v02-header {
     gap: 16px;
     padding-inline: 24px;
   }
-  .au-v02-header .au-v02-primary,
-  .au-v02-header .au-v02-actions {
-    gap: 12px;
-  }
+  .au-v02-header .au-v02-primary { gap: clamp(12px, 5vw - 52px, 24px); }
+  .au-v02-header .au-v02-actions { gap: 12px; }
+  .au-v02-header .customer-account-nav { font-size: 13px; }
+}
+@media (min-width: 1100px) and (max-width: 1340px) {
+  .au-v02-header .au-v02-wordmark span { display: none; }
+  .au-v02-header .au-v02-actions > .au-v02-instagram span { font-size: 0; }
+  .au-v02-header .au-v02-actions > .au-v02-instagram b { font-size: 13px; }
+  .au-v02-header .au-v02-primary a { letter-spacing: .4px; }
+}
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .au-v02-header.au-v02-header { padding-inline: 16px; gap: 10px; }
+  .au-v02-header .au-v02-primary, .au-v02-header .au-v02-actions { gap: 10px; }
+  .au-v02-header .au-v02-primary a { font-size: 12px; }
 }
 @media (max-width: 1099px) {
   .au-v02-header .au-v02-actions > .au-v02-instagram {

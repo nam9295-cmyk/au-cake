@@ -11,6 +11,7 @@ export const RENEWAL_NAV = Object.freeze([
   { en: "Cake & Bake", ko: "Cake & Bake", href: "/cakes" },
   { en: "Chocolate", ko: "Chocolate", href: "/chocolates" },
   { en: "Small Bites", ko: "Small Bites", href: "/celebrate" },
+  { en: "Keepsakes", ko: "Keepsakes", href: "/keepsakes" },
   { en: "Custom Cake", ko: "Custom Cake", href: "/custom-cakes" },
   { en: "Business", ko: "Business", href: "/business" },
 ]);
@@ -147,6 +148,12 @@ export const RENEWAL_CARDS = Object.freeze({
       ["smore-bouquet-1", "smore-bouquet-3", "smore-bouquet-5", "smore-bouquet-10"],
       "/products/smore-bouquet/studio-3-960.webp",
     ),
+  ],
+  keepsakes: [
+    card("hogirl-keyring", "Hogirl Lucky Keyring", "호걸이 키링", "/keepsakes/hogirl-keyring",
+      ["hogirl-keyring"], "/products/keepsakes/hogirl-keyring/studio-1-960.webp"),
+    card("cotton-pouch", "Very Good Cotton Pouch", "천연 광목 복주머니 파우치", "/keepsakes/cotton-pouch",
+      ["cotton-pouch"], "/products/keepsakes/cotton-pouch/studio-1-960.webp"),
   ],
 });
 // Retained after expiry so stored carts and order descriptions remain readable.

@@ -55,6 +55,8 @@ test('home places custom cake and private class menus directly after the product
 
 test('Whole Cakes defaults to four catalogue products; Custom and Coming Soon are not falsely orderable', () => {
   const html = home()
+  assert.ok(html.includes('id="home-tab-keepsakes"'))
+  assert.match(html, /href="\/keepsakes"[^>]*>ALL KEEPSAKES/)
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Cake &amp; Bake/)
   assert.equal((html.match(/<section[^>]*id="au-collection"[\s\S]*?<\/section>/)?.[0].match(/data-home-product=/g) || []).length, 4)
   for (const slug of [
@@ -77,7 +79,7 @@ test('shared AU header includes Journal alongside existing destinations and high
   )![1]
   assert.deepEqual(
     [...nav.matchAll(/href="([^"]+)"/g)].map((x) => x[1]),
-    ['/cakes','/chocolates','/celebrate','/custom-cakes','/business','/journal'],
+    ['/cakes','/chocolates','/celebrate','/keepsakes','/custom-cakes','/business','/journal'],
   )
   assert.doesNotMatch(nav, /\/classes/)
   assert.doesNotMatch(html, /Temporarily Paused|href="\/(?:classes|reviews|lookup|#story)"/)
@@ -101,7 +103,8 @@ test('AU home SEO description agrees with the visible hero without altering exis
 })
 
 test('Home membership agrees with the renewal catalogue',()=>{
- const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,7])
+ const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,7,2])
+ assert.deepEqual(groups[3].products.map(p=>p.price),['AUD 5.00','AUD 3.00'])
  assert.equal(groups[1].products[0].id,'mochi');assert.equal(groups[1].products[0].price,'From AUD 8.00 each');assert.equal(getAuHomeCollections('ko')[1].products[0].price,'개당 AUD 8.00부터')
  assert.deepEqual(getAuHomeBest('en').map(p=>p.id),['christmas-gift-set','mochi','pave','gateau-loaf'])
  for (const language of ['en', 'ko'] as const) {

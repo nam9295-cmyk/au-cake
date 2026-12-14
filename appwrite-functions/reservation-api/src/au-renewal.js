@@ -148,6 +148,8 @@ export const RENEWAL_OFFERS = Object.freeze({
   "christmas-gift-set-30": offer("Christmas Gift Set · 30 Sets", 60000, 30, { family: "christmas-gift-set", bulkOrder: true }),
   "smore-6": offer("S’more Sticks · 6", 2500, 6, { family: "smore" }),
   "smore-12": offer("S’more Sticks · 12", 4500, 12, { family: "smore" }),
+  "hogirl-keyring": offer("Hogirl Lucky Keyring", 500, 1, { family: "keepsake", bulkOrder: true }),
+  "cotton-pouch": offer("Very Good Cotton Pouch", 300, 1, { family: "keepsake", bulkOrder: true }),
   "dot-cake-1": offer("Dot Cake · Single", 650, 1, { family: "dot-cake", bulkOrder: true }),
   "dot-cake-6": offer("Dot Cake · Box of 6", 3600, 6, { family: "dot-cake", bulkOrder: true }),
   "dot-cake-12": offer("Dot Cake · Box of 12", 6900, 12, { family: "dot-cake", bulkOrder: true }),
@@ -164,6 +166,9 @@ export const RENEWAL_OFFERS = Object.freeze({
     addon: true,
   }),
 });
+export function isKeepsake(id) {
+  return RENEWAL_OFFERS[id]?.family === "keepsake";
+}
 export function isChristmasGiftSet(id) {
   return RENEWAL_OFFERS[id]?.family === "christmas-gift-set";
 }
@@ -188,7 +193,7 @@ const HISTORICAL_WHOLE_SIZES = Object.freeze({
 });
 function offerForPolicy(offerId, contractVersion) {
   const current = RENEWAL_OFFERS[offerId];
-  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || ["smore-bouquet", "dot-cake", "christmas-gift-set"].includes(current?.family))) return undefined;
+  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || ["smore-bouquet", "dot-cake", "christmas-gift-set", "keepsake"].includes(current?.family))) return undefined;
   if (contractVersion === RENEWAL_CONTRACT || !HISTORICAL_WHOLE_SIZES[offerId]) return current;
   return {
     ...current,
@@ -260,6 +265,8 @@ export function mochiFlavourName(id, language = "en") {
 export function renewalProductName(line, language = "en") {
   const product = RENEWAL_OFFERS[line.productId];
   if (isChristmasGiftSet(line.productId) && language === "ko") return `크리스마스 선물세트 · ${product.pieces}세트`;
+  if (isKeepsake(line.productId) && language === "ko")
+    return line.productId === "hogirl-keyring" ? "호걸이 키링" : "천연 광목 복주머니 파우치";
   if (product?.family === "dot-cake" && language === "ko") return `닷케이크 · ${product.pieces === 1 ? "1개" : product.pieces + "개 박스"}`;
   if (product?.family === "smore-bouquet" && language === "ko") return `스모어 부케 · ${product.pieces}개입`;
   if (line.productId === "almond-chocoball-6pack") return language === "ko" ? "아몬드 초콜릿 · 80g 파우치 5+1" : "Almond Chocolate · 6 Pouches × 80g (5+1)";
@@ -502,23 +509,24 @@ export function priceRenewalOrder(
       )
       .map((l) => l.subtotalCents),
   );
+  const alwaysExcluded = line => isChristmasGiftSet(line.productId) || isKeepsake(line.productId);
   // Existing review/manual coupons apply only to ordinary eligible products, never bundles/addons/mochi/smore.
   const eligible = base.filter((l) => {
     const p = offerForLine(l);
     return (
       !p.addon && !p.bundle && !["mochi", "smore", "cookie"].includes(p.family) &&
-      !isSaleGift(l) && !isChristmasGiftSet(l.productId)
+      !isSaleGift(l) && !alwaysExcluded(l)
     );
   });
   let discountBasisCents = 0;
   let excludesSaleGift = false;
   if (familyDiscount) {
     if (reviewCoupon || contractVersion !== RENEWAL_CONTRACT) fail("PROMO_CODE_INVALID");
-    // Each line is food. Start at its actual net price (including any add-on
+    // Start at each eligible food line’s net price (including any add-on
     // savings); packaging is calculated separately. Round once per order.
     const includeLegacyAlmond = storedOnly && legacyStoredFamilyGift;
     const eligibleFood = base.filter(line =>
-      !isChristmasGiftSet(line.productId) && (includeLegacyAlmond || !isSaleGift(line)));
+      !alwaysExcluded(line) && (includeLegacyAlmond || !isSaleGift(line)));
     if (!eligibleFood.length) fail("PROMO_CODE_INVALID");
     // The historical reader flag is specific to the almond sale receipt.
     excludesSaleGift = !includeLegacyAlmond && base.some(isSaleGift);

@@ -8,7 +8,8 @@ async (page) => {
   const user = { $id: 'cart-test', status: true, email: 'cart@example.test', prefs: {} }
   const saved = { version: 1, lines: [{ lineId: 'saved', offerId: 'pave-cake', size: '6in', quantity: 1 }] }
   const errors = []
-  for (const member of [false, true]) {
+  for (const [member, withKeepsake] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const keepsake = member ? 'cotton-pouch' : 'hogirl-keyring'
     const name = 'verygood-au-renewal-cart-v1' + (member ? ':user:' + user.$id : '')
     const context = await page.context().browser().newContext({
       serviceWorkers: 'block', viewport: { width: 390, height: 844 },
@@ -52,13 +53,20 @@ async (page) => {
       await (member ? sticky : regular).click()
       check(!await success.count(), 'Displayed success before resolving the bag owner')
       check(await regular.isDisabled() && await sticky.isDisabled(), 'Allowed duplicate click during restore')
+      const quick = tab.locator('.keepsake-card').filter({ has: tab.locator('a[href="/keepsakes/' + keepsake + '"]') })
+      if (withKeepsake) {
+        await quick.locator('button').click()
+        check(await quick.locator('button').isDisabled(), 'Allowed duplicate quick add during restore')
+        check(!await quick.locator('a[href="/cart"]').count(), 'Confirmed keepsake before restore')
+      }
       release()
-      await success.click()
+      await (withKeepsake ? quick.locator('a[href="/cart"]') : success).click()
       const verifyBag = async () => {
         const lines = tab.locator('.renewal-bag > li')
-        await lines.nth(1).waitFor()
+        await lines.nth(withKeepsake ? 2 : 1).waitFor()
         const text = await lines.allInnerTexts()
-        check(text.length === 2 && text.some(t => t.includes('Pavé')), 'Lost or duplicated a saved line')
+        if (withKeepsake) check(text.some(t => member ? /Cotton Pouch.*AUD 3\.00/.test(t) : /Hogirl.*AUD 5\.00/.test(t)), 'Lost keepsake during restore')
+        check(text.length === (withKeepsake ? 3 : 2) && text.some(t => t.includes('Pavé')), 'Lost or duplicated a saved line')
         check(text.some(t => /Chocolate Buttercream.*12 pieces.*AUD 73\.00/.test(t)), 'Lost or duplicated cupcake selection')
       }
       await verifyBag()
@@ -80,6 +88,9 @@ async (page) => {
         await regular.click()
         await tab.locator('.renewal-options [role=alert]').filter({ hasText: /could not be updated/ }).waitFor()
         check(!await success.count() && !await tab.locator('.au-pave-view-order').count(), 'Confirmed a discarded write')
+        await quick.locator('button').click()
+        await quick.getByRole('status').filter({ hasText: /Could not save/ }).waitFor()
+        check(!await quick.locator('a[href="/cart"]').count(), 'Confirmed a discarded keepsake')
         await tab.goto(origin + '/cart')
         await verifyBag()
       }
@@ -89,5 +100,5 @@ async (page) => {
     }
   }
   check(!errors.length, errors.join(', '))
-  return { guest: true, member: true, reload: true, isolated: true, discardedWrite: true }
+  return { guest: true, member: true, reload: true, isolated: true, discardedWrite: true, keepsakes: true }
 }

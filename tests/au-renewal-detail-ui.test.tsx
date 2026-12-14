@@ -120,7 +120,7 @@ test("restored stories use the current menu and do not revive discontinued brown
     assert.doesNotMatch(brownie, /Pavé Brownie Cheesecake|Pave chocolate on top|파베 초콜릿 on top|brownie-cheesecake\/edition-03/);
     const loaf = render("/cakes/brownie-cheesecake?form=loaf", language);
     assert.doesNotMatch(loaf.slice(loaf.indexOf("<main"), loaf.indexOf('class="au-pave-related"')), /src="\/products\/details\/brownie-cheesecake\//, "whole-cake photographs must not stand in for the loaf");
-    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => c.id !== "mochi")) {
+    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => c.id !== "mochi" && !RENEWAL_CARDS.keepsakes.includes(c))) {
       const html = render(card.href, language);
       const related = html.slice(html.indexOf('class="au-pave-related"'));
       assert.match(related, /AUD 75\.00|AUD 45\.00|AUD 82\.00/);
@@ -274,3 +274,58 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
   assert.ok(updated.includes("AUD 483.00"));
   assert.match(updated, /name="promo"/);
 });
+
+test("only food product details show two standalone keepsake actions below the order controls", () => {
+  for (const card of [...RENEWAL_CARDS.cakes, ...RENEWAL_CARDS.celebrate, ...RENEWAL_CARDS.chocolates]) {
+    const html = render(card.href)
+    const strip = html.slice(html.indexOf('class="keepsake-strip"'))
+    assert.ok(html.indexOf('class="keepsake-strip"') > html.indexOf('au-pave-sticky-order'), card.id)
+    assert.ok(strip.includes("Complete your gift · Keepsakes"))
+    assert.equal(strip.split("+ Add to bag").length - 1, 2)
+    for (const item of RENEWAL_CARDS.keepsakes) {
+      assert.ok(strip.includes('href="' + item.href + '"'))
+      assert.ok(strip.includes(item.image.replace("-960", "-480")))
+    }
+  }
+  assert.ok(render("/cakes/dot-cake", "ko").includes("선물에 더하는 작은 소품 · Keepsakes"))
+  assert.doesNotMatch(render("/cakes/halloween-meringue"), /keepsake-strip/)
+})
+
+test("keepsakes use bilingual non-food stories, dedicated photos and quantity-only ordering", () => {
+  for (const card of RENEWAL_CARDS.keepsakes) {
+    for (const language of ["ko", "en"] as const) {
+      const html = render(card.href + "?quantity=8", language)
+      assert.ok(html.includes(card[language]))
+      assert.ok(html.includes(card.id === "hogirl-keyring" ? "AUD 40.00" : "AUD 24.00"))
+      assert.ok(html.includes("studio-pack-480.webp"))
+      assert.match(html, /keepsake-coupon-note/)
+      assert.doesNotMatch(html, /keepsake-strip|au-pave-related|allerg|refrigerat|냉장|알레르기|개별포장|Individual packaging|Choose your finish/i)
+      if (card.id === "hogirl-keyring") {
+        assert.match(html, /Shin Soowon|신수원/)
+        assert.match(html, /video-poster-480.webp/)
+        assert.match(html, /loop.mp4/)
+      } else {
+        assert.match(html, /daily-use-480.webp/)
+        assert.match(html, /gift-use-480.webp/)
+        assert.doesNotMatch(html, /<video/)
+      }
+    }
+  }
+})
+
+test("keepsake-only checkout explains exclusions and offers a coupon field only with an eligible food item", () => {
+  const storage = memoryStorage()
+  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false })
+  const add = (offerId: string) => cart.mutate(cart.ticket(), { type: "renewal-add", lines: [{ lineId: offerId, offerId, quantity: 1 }] })
+  add("cotton-pouch")
+  add("hogirl-keyring")
+  const only = render("/reserve", "en", storage)
+  assert.match(only, /Keepsakes are excluded/)
+  assert.doesNotMatch(only, /name="promo"|· Basic/)
+  assert.ok(only.includes("AUD 8.00"))
+  add("dot-cake-1")
+  const mixed = render("/reserve", "ko", storage)
+  assert.match(mixed, /name="promo"/)
+  assert.match(mixed, /aria-describedby="keepsake-coupon-note"/)
+  assert.ok(mixed.includes("AUD 14.50"))
+})

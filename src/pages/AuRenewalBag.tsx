@@ -14,9 +14,10 @@ import { isAppwriteConfigured } from "../lib/appwrite";
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
 import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, halloweenMeringueAvailable, isHalloweenMeringue } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
+import { KeepsakeCouponNote } from "../components/Keepsakes";
 import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
 import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
-import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
@@ -34,7 +35,7 @@ function displaySummary(
   lines: ReturnType<typeof priceRenewalOrder>["lines"],
   ko: boolean,
 ) {
-  if (isChristmasGiftSet(line.productId)) {
+  if (isChristmasGiftSet(line.productId) || isKeepsake(line.productId)) {
     return highlightPrice(renewalLineSummary(line, { language: ko ? "ko" : "en" }));
   }
   const card = [...Object.values(RENEWAL_CARDS).flat(), HALLOWEEN_MERINGUE_CARD]
@@ -198,10 +199,11 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   const hasSaleGift = giftLine?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
   const singleSet = quote?.lines.find(line => line.productId === CHRISTMAS_GIFT_SET_SINGLE);
   const hasChristmasSet = lines.some(line => isChristmasGiftSet(line.offerId));
-  const onlySaleGifts = lines.length > 0 && lines.every(line =>
-    isChristmasGiftSet(line.offerId) || (hasSaleGift && line.offerId === ALMOND_GIFT_BOX_ID));
-  const mustRemoveCode = onlySaleGifts && extras.promo !== '';
-  const hasPromoField = lines.length > 0 && (!onlySaleGifts || mustRemoveCode);
+  const hasKeepsake = lines.some(line => isKeepsake(line.offerId));
+  const onlyCouponExcluded = lines.length > 0 && lines.every(line =>
+    isChristmasGiftSet(line.offerId) || isKeepsake(line.offerId) || (hasSaleGift && line.offerId === ALMOND_GIFT_BOX_ID));
+  const mustRemoveCode = onlyCouponExcluded && extras.promo !== '';
+  const hasPromoField = lines.length > 0 && (!onlyCouponExcluded || mustRemoveCode);
   useEffect(() => {
     const owner = cart.owner;
     if (!owner || !cart.ready || result) return;
@@ -448,6 +450,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
               </li>
             ))}
           </ul>
+          {hasKeepsake && <KeepsakeCouponNote removeCode={mustRemoveCode} />}
           {hasChristmasSet && <GiftSetCouponNote ko={language === "ko"} removeCode={mustRemoveCode} />}
           {giftLine && cart.giftBoxAddedOnSale && !hasSaleGift && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
           {quote && <h2 className="au-mobile-price"><span className="au-mobile-price">{formatAudCents(quote.totalPriceCents)}</span></h2>}
@@ -516,7 +519,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                     )}
                   </p>
                 )}
-              {!onlySaleGifts && <p>
+              {!onlyCouponExcluded && <p>
                 {t(
                   "Shown total is before any coupon. Valid discounts are checked by the server.",
                   "표시 합계는 쿠폰 적용 전입니다. 유효 할인은 서버에서 확인합니다.",
@@ -526,7 +529,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
               {hasPromoField && <label>
                 {t("Promo code", "쿠폰 코드")}
                 <input name="promo" maxLength={80} value={extras.promo} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-                  aria-describedby={[hasSaleGift && "almond-gift-coupon-note", hasChristmasSet && "christmas-gift-coupon-note"].filter(Boolean).join(" ") || undefined}
+                  aria-describedby={[hasSaleGift && "almond-gift-coupon-note", hasChristmasSet && "christmas-gift-coupon-note", hasKeepsake && "keepsake-coupon-note"].filter(Boolean).join(" ") || undefined}
                   aria-invalid={mustRemoveCode || undefined} pattern={mustRemoveCode ? "" : undefined}
                   onChange={event=>setExtras(current=>({...current,promo:event.target.value}))} />
               </label>}

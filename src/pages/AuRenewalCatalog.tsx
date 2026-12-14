@@ -1,8 +1,9 @@
 import { formatAudCents } from "../lib/utils";
 import { useHalloweenAvailability } from '../lib/use-halloween-availability';
+import { KeepsakeCouponNote, KeepsakeStory, KeepsakeStrip } from "../components/Keepsakes";
 import { DotCakeOptions, DotCakePhoto } from "../components/DotCake";
-import { DOT_CAKE_INFORMATION, INDIVIDUAL_PACKAGING_COPY, MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
-import { renewalPhoto, renewalPhotos } from "../lib/renewal-photos";
+import { KEEPSAKE_INFORMATION, DOT_CAKE_INFORMATION, INDIVIDUAL_PACKAGING_COPY, MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js';
+import { keepsakeSrcSet, renewalPhoto, renewalPhotos } from "../lib/renewal-photos";
 import { RenewalPhotoGallery, SixPackPhoto } from "../components/RenewalPhotoStory";
 import {
   OptionButton,
@@ -85,7 +86,7 @@ export function RenewalCollection({
     ? [HALLOWEEN_MERINGUE_CARD, ...RENEWAL_CARDS[category]] : RENEWAL_CARDS[category];
   return (
     <main className="renewal-page renewal-collection">
-      <h1>{RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
+      <h1>{category === "keepsakes" ? t("Keepsakes", "굿즈 · 소품") : RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
       <div className="renewal-grid">
         {cards.map((card) => (
           <article key={card.id} data-au-product={card.id}>
@@ -93,6 +94,8 @@ export function RenewalCollection({
               {card.image ? (
                 <img
                   src={card.image}
+                  srcSet={category === "keepsakes" ? keepsakeSrcSet(card.image) : undefined}
+                  sizes={category === "keepsakes" ? "(max-width: 340px) 100vw, (max-width: 1120px) 50vw, 532px" : undefined}
                   alt={language === "ko" ? card.ko : card.en}
                   width="600"
                   height="600"
@@ -169,7 +172,8 @@ function Product({ card }: { card: RenewalCard }) {
   const christmasSale = useChristmasGiftSetPromo();
   const isGiftSet = card.id === "christmas-gift-set";
   const isDotCake = card.id === "dot-cake";
-  const packOnly = isGiftSet || isDotCake;
+  const keepsake = KEEPSAKE_INFORMATION[card.id]?.[language];
+  const packOnly = isGiftSet || isDotCake || !!keepsake;
   const seasonal = card.id === "halloween-meringue";
   const seasonalClosed = seasonal && !seasonalAvailable;
   const cart = useCart(),
@@ -395,13 +399,15 @@ function Product({ card }: { card: RenewalCard }) {
               coverRole={offerId === ALMOND_GIFT_BOX_ID ? "gift-set" : undefined}
               cover={card.id === "almond" && <AlmondPackPhoto id={offerId} language={language} />} />
           ) : (
-            <ProductPhoto src={card.image} label={ko ? card.ko : card.en} />
+            <ProductPhoto src={card.image} label={ko ? card.ko : card.en}
+              srcSet={keepsake ? keepsakeSrcSet(card.image) : undefined}
+              sizes={keepsake ? "(max-width: 768px) 100vw, 540px" : undefined} />
           )}
         </div>
         <section className="renewal-options au-pave-purchase">
           <a
             href={
-              RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
+              keepsake ? "/keepsakes" : RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
                 ? "/celebrate"
                 : !p.family
                   ? "/chocolates"
@@ -417,12 +423,15 @@ function Product({ card }: { card: RenewalCard }) {
               "1 × Almond Chocolate Triangle Box (60g) + 2 × Christmas Gâteau Cupcakes (festive buttercream & toppers) + brand postcard, packed in a clear-window kraft gift box.",
               "아몬드 초코볼 삼각박스(60g) 1개 + 크리스마스 갸또 컵케이크 2개(민트·코랄 버터크림 데코) + 브랜드 엽서, 창문 크라프트 기프트 박스 포장.",
             )}</p>}
-            <p>
+            {keepsake ? <>
+              <p>{keepsake.description}</p>
+              <strong>{cardPrice(card, ko)}{t(" each", " / 개")}</strong>
+            </> : <p>
               {t(
                 "Made to order. Availability is confirmed after your request.",
                 "주문 제작 상품입니다. 신청 후 가능 여부를 확인해드립니다.",
               )}
-            </p>
+            </p>}
           </header>
           {isGiftSet && christmasSale && <GiftSetPromo ko={ko} />}
           {seasonal && <div className="renewal-seasonal-note" role="status">
@@ -735,7 +744,7 @@ function Product({ card }: { card: RenewalCard }) {
                   <span className="au-mobile-price">{formatAudCents(quote.discountCents)}</span>
                 </p>
               )}
-              {!isDotCake && <p>
+              {!isDotCake && !keepsake && <p>
                 {t("Packaging", "포장비")}{" "}
                 <span className="au-mobile-price">{formatAudCents(quote.individualPackagingFeeCents)}</span>
               </p>}
@@ -788,19 +797,19 @@ function Product({ card }: { card: RenewalCard }) {
               )}
             </p>
           )}
-          {editorial && (
+          {!keepsake && editorial && (
             <p>
               {"ingredientsAndAllergens" in editorial
                 ? editorial.ingredientsAndAllergens.allergens
                 : editorial.ingredients.allergens}
             </p>
           )}
-          <p>
+          {keepsake ? <KeepsakeCouponNote /> : <p>
             {t(
               "Please contact us about ingredients and allergies before ordering.",
               "원재료와 알레르기는 주문 전 문의해주세요.",
             )}
-          </p>
+          </p>}
         </section>
       </div>
       <PurchaseBar
@@ -812,8 +821,11 @@ function Product({ card }: { card: RenewalCard }) {
         onAdd={add}
         added={added}
       />
-      <AuRenewalProductStory card={card} language={language} />
-      <RelatedJournal path={card.href.split("?")[0]} />
+      {keepsake ? <KeepsakeStory card={card} /> : <>
+        <AuRenewalProductStory card={card} language={language} />
+        <RelatedJournal path={card.href.split("?")[0]} />
+        {!seasonal && <KeepsakeStrip />}
+      </>}
     </main>
   );
 }
@@ -863,6 +875,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
         </section>
       </div>
       <RelatedJournal path={card.href} />
+      <KeepsakeStrip />
     </main>
   );
 }

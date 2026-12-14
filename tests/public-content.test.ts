@@ -46,7 +46,10 @@ test('typed cake page helpers expose eight sale pages and noindex legacy pages',
 })
 
 test('typed route lists name known direct-access and noindex boundaries', () => {
-  assert.equal(KNOWN_DIRECT_ACCESS_ROUTES.length, 32)
+  assert.equal(KNOWN_DIRECT_ACCESS_ROUTES.length, 35)
+  for (const path of ['/keepsakes', '/keepsakes/hogirl-keyring', '/keepsakes/cotton-pouch']) {
+    assert.ok(KNOWN_DIRECT_ACCESS_ROUTES.includes(path))
+  }
   assert.ok(KNOWN_DIRECT_ACCESS_ROUTES.includes('/cakes/christmas-gift-set'))
   assert.ok(KNOWN_DIRECT_ACCESS_ROUTES.includes('/cakes/dot-cake'))
   assert.ok(KNOWN_DIRECT_ACCESS_ROUTES.includes('/cakes/custom-cake'))
