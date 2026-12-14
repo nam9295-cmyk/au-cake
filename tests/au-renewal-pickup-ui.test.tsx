@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { ReservationDrawer } from "../src/ReservationDrawer";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
 import test from "node:test";
@@ -134,7 +135,7 @@ test("checkout distinguishes a timed-out health check, an API failure and a conf
 });
 
 test('Mochi lookup details show per-box contents separately from total pieces without irrelevant finish', () => {
- const doc=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'private-line-id',offerId:'mochi',mode:'gift-four',quantity:2,flavourCounts:{strawberry:2,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:2}}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
+ const doc=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'private-line-id',offerId:'mochi',mode:'gift-four',quantity:2,flavourCounts:{strawberry:2,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:2}}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
  const reservation=toReservation({...doc,$id:'fixture'} as never)
  const html=renderToStaticMarkup(<OrderDetailRows reservation={reservation} language="en" />)
  assert.match(html,/Each box/);assert.match(html,/Strawberry ×2, Original ×2/)
@@ -142,6 +143,29 @@ test('Mochi lookup details show per-box contents separately from total pieces wi
  assert.doesNotMatch(html,/private-line-id|gift-four|Green Grape|<dt>Finish<\/dt>/)
 })
 
+
+test("admin drawer keeps the stored Mandarin and Amande labels alongside the current seven-flavour schema", () => {
+  const base = buildRenewalOrderData({
+    contractVersion: "au-renewal.2026-11.v3", customerName: "Test Buyer",
+    customerPhone: "0412345678", customerEmail: "buyer@example.com",
+    pickupDate: "2026-12-18", pickupTime: "12:00", privacyConsent: true,
+    orderLines: [{ lineId: "current", offerId: "mochi", mode: "gift-four", quantity: 2,
+      flavourCounts: { strawberry: 0, green_grape: 0, mango: 2, banana: 0, butter_redbean: 0, nama_chocolate: 0, yakgwa: 2 } }],
+  }, { now: new Date("2026-12-14T00:00:00Z"), reservationNumber: "TEST", renewalPolicy: { preordersEnabled: true } });
+  const drawer = (doc: typeof base) => {
+    const reservation = toReservation({ ...doc, $id: "fixture" } as never);
+    return renderToStaticMarkup(<ReservationDrawer reservation={reservation} settings={DEFAULT_SETTINGS}
+      onClose={() => {}} onSave={async () => {}} onCopy={async () => {}} />);
+  };
+  assert.match(drawer(base), /Mango ×2, Yakgwa ×2/);
+  for (const [id, label] of [["mandarin", "Mandarin ×2, Banana ×1"], ["amande", "Amande Chocolat ×1"]]) {
+    const quote = JSON.parse(readFileSync(`tests/fixtures/au-renewal-${id}-quote.json`, "utf8"));
+    const { version, policyVersion, lines, discountPercent } = quote;
+    const html = drawer({ ...base, ...quote, orderLinesJson: JSON.stringify({ version, policyVersion, lines, discountPercent }) });
+    assert.ok(html.includes(label), label);
+    assert.doesNotMatch(html, /Mango ×|Yakgwa ×/);
+  }
+});
 
 test("admin retains an approved 12:40 appointment alongside weekend slots through 13:00", () => {
   const doc = buildRenewalOrderData({

@@ -67,7 +67,7 @@ const summaries = {
   'brownie-whole': 'Brownie Basque whole cake from mini 4-inch to 10-inch, with Vanilla Fresh Cream or Vanilla Fresh Cream + Strawberries; also available as a loaf. Made to order in Sydney.',
   'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Fresh Cream. Pickup in Melrose Park, Sydney.',
   cookies: 'A six-cookie set: three Chocolate Chip and three Double Chocolate. Photos and product introduction; reservations await price approval.',
-  mochi: 'Six Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Melrose Park.',
+  mochi: 'Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Melrose Park.',
   almond: 'Almond chocolate in 80g pouches or 60g triangle boxes. Choose singles, 5+1 bundles, a two-pouch black tub or a four-piece gift box for pickup in Sydney.',
   'pave-chocolate': 'Pavé Chocolate in a 100g heart tin, individually or as a six-tin 5+1 bundle. A chocolate gift for pickup in Melrose Park, Sydney.',
   eiffel: 'Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Melrose Park, Sydney.',
@@ -80,8 +80,8 @@ export const INDIVIDUAL_PACKAGING_COPY = {
 };
 const mochiTerms = 'Choose exactly four pieces for each gift box: the price is the sum of the selected singles and box packaging is free. Order several identical boxes, different box selections, or mixed singles. Optional individual packaging for singles is AUD 0.50 per piece; no free gift box applies to singles.';
 export const MOCHI_PUBLIC_INFORMATION = {
-  en: ['Original: 80g. Fruit and butter & red bean: at least 85g each; fruit weight varies.', 'Keep refrigerated. Best enjoyed on the day. Recommended refrigerated storage: up to 3 days.', 'Contains milk and soy. Made in a facility that also handles almonds, wheat, eggs, sesame and peanuts.'],
-  ko: ['오리지널 80g. 과일·앙버터는 개당 85g 이상이며 과일 상태에 따라 중량이 달라집니다.', '냉장 보관해주세요. 당일 섭취를 권장하며, 냉장 보관은 최대 3일 권장합니다.', '우유·대두 함유. 아몬드·밀·계란·참깨·땅콩을 취급하는 시설에서 함께 제조합니다.'],
+  en: ['Original: 80g. Fruit, butter & red bean, and Yakgwa: at least 85g each. Fruit weight varies.', 'Keep refrigerated. Best enjoyed on the day. Recommended refrigerated storage: up to 3 days.', 'Contains milk, soy and wheat (Yakgwa). Made in a facility that also handles almonds, eggs, sesame and peanuts.'],
+  ko: ['오리지널 80g. 과일·앙버터·약과는 개당 85g 이상이며 과일 상태에 따라 중량이 달라집니다.', '냉장 보관해주세요. 당일 섭취를 권장하며, 냉장 보관은 최대 3일 권장합니다.', '우유, 대두, 밀(약과 모찌) 포함. 아몬드, 계란, 참깨, 땅콩을 함께 취급하는 시설에서 제조됩니다.'],
 };
 export const CLASS_ARCHIVE_COPY = {
   en: {title:'Kids Cake Classes · Archive & Enquiries',intro:'Our 26 September–12 October 2026 school holiday program has ended. Next school holiday dates and prices are not yet confirmed.',courses:'Explore Basic · 1-tier and Advanced · 2-tier cake classes through our Custom Cake hub. Enquiries are welcome; this is not an open booking offer.',link:'Class enquiries and Custom Cake',archive:'Past school holiday cake decorating'},
@@ -211,7 +211,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const categoryDescriptions={
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
-    '/chocolates':'Explore six-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
+    '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
     '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Melrose Park, Sydney, on its own or with your cake or chocolates.',
     '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',

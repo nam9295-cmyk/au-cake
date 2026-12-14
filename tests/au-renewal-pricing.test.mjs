@@ -26,17 +26,17 @@ test('brownie cupcake finish differs from gateau; packaging pools selected cupca
   assert.throws(() => price([line('brownie-cupcakes-6',1,{finish:'chocolate-buttercream'})]),/INVALID_FINISH/)
   assert.equal(price([line('cupcake-half-dozen',1,{finish:'chocolate-buttercream'})]).totalPriceCents,4100)
 })
-const flavours = (values = {}) => ({strawberry:0,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:0,...values})
+const flavours = (values = {}) => ({strawberry:0,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:0,...values})
 const mochi = (id, mode, values, quantity=1, individualPackaging=false) => ({lineId:id,offerId:'mochi',mode,flavourCounts:flavours(values),quantity,individualPackaging})
-test('six-flavour gift boxes and singles keep compositions and charge only selected physical packaging',()=>{
- for(const [values,expected] of [[{nama_chocolate:4},3200],[{strawberry:4},4000],[{strawberry:1,green_grape:1,banana:1,nama_chocolate:1},3650],[{mandarin:2,butter_redbean:2},3500]]){
+test('seven-flavour gift boxes and singles keep compositions and charge only selected physical packaging',()=>{
+ for(const [values,expected] of [[{nama_chocolate:4},3200],[{strawberry:4},4000],[{strawberry:1,green_grape:1,banana:1,nama_chocolate:1},3650],[{mango:2,butter_redbean:2},3500]]){
   const q=price([mochi('a','gift-four',values)],{})
   assert.equal(q.totalPriceCents,expected);assert.equal(q.lines[0].giftBoxCount,1);assert.equal(q.lines[0].physicalQuantity,4);assert.equal(q.individualPackagingFeeCents,0)
  }
- const mixed=price([mochi('a','gift-four',{strawberry:1,green_grape:1,banana:1,nama_chocolate:1},2),mochi('b','gift-four',{mandarin:2,butter_redbean:2}),mochi('c','singles',{nama_chocolate:3},1,true)],{})
+ const mixed=price([mochi('a','gift-four',{strawberry:1,green_grape:1,banana:1,nama_chocolate:1},2),mochi('b','gift-four',{mango:2,butter_redbean:2}),mochi('c','singles',{nama_chocolate:3},1,true)],{})
  assert.equal(mixed.policyVersion,'au-renewal.2026-11.v3');assert.equal(mixed.totalPriceCents,13350)
  assert.deepEqual(mixed.lines.map(l=>l.giftBoxCount),[2,1,0]);assert.deepEqual(mixed.lines.map(l=>l.physicalQuantity),[8,4,3])
- assert.deepEqual(mixed.lines[0].flavourTotals,[2,2,0,2,0,2]);assert.equal(mixed.individualPackagingFeeCents,150)
+ assert.deepEqual(mixed.lines[0].flavourTotals,[2,2,0,2,0,2,0]);assert.equal(mixed.individualPackagingFeeCents,150)
  for(const n of [4,8,200]){
   const q=price([mochi('a','singles',{strawberry:n},1,true)],{})
   assert.equal(q.totalPriceCents,n*1050);assert.equal(q.lines[0].giftBoxCount,0);assert.equal(q.individualPackagingFeeCents,n*50)
@@ -69,6 +69,12 @@ test('updated document fixtures are executable confirmed or local-only contracts
  const fixture=JSON.parse(await readFile('docs/renewal-20261013/qa-price-fixtures-v0.7.json','utf8'))
  for(const c of fixture.renewal_contract_cases){
   const selections=[{lineId:c.id,...c.selection}]
+  if(c.selection.offerId==='mochi'){
+   // The October fixture predates the seven-flavour menu.
+   assert.equal(price(selections,{storedOnly:true,contractVersion:'au-renewal.2026-10.v2'}).totalPriceCents,c.total_cents,c.id)
+   assert.throws(()=>price(selections),/INVALID_MOCHI_COUNTS/)
+   continue
+  }
   assert.equal(price(selections,{localPreview:true,contractVersion:"au-renewal.2026-10.v2"}).totalPriceCents,c.total_cents,c.id)
   if(c.scope==='LOCAL_PREVIEW_ONLY')assert.throws(()=>price(selections,{}),/PROVISIONAL_PRICE/)
   else assert.equal(price(selections,{contractVersion:"au-renewal.2026-10.v2"}).totalPriceCents,c.total_cents,c.id)
@@ -105,4 +111,22 @@ test('stored almond document remains readable without mutating its facts',async(
  const q=JSON.parse(await readFile('tests/fixtures/au-renewal-amande-quote.json','utf8'))
  const row={...q,productId:q.lines[0].productId,quantity:q.lines[0].quantity,orderLineCount:q.lines.length,orderLinesJson:JSON.stringify({version:2,policyVersion:q.policyVersion,lines:q.lines,discountPercent:q.discountPercent})}
  const before=JSON.stringify(row);assert.deepEqual(readRenewalDocument(row),q);assert.equal(JSON.stringify(row),before)
+})
+
+test('Mango + Yakgwa price by piece, pack singles only and remain outside the review discount',()=>{
+ const box=mochi('box','gift-four',{yakgwa:2,mango:2},2)
+ const singles=mochi('singles','singles',{yakgwa:1,mango:1},1,true)
+ const q=price([box,singles])
+ assert.deepEqual(q.lines[0].flavourTotals,[0,0,4,0,0,0,4])
+ assert.equal(q.lines[0].totalPriceCents,7000)
+ assert.equal(q.lines[0].individualPackagingFeeCents,0)
+ assert.equal(q.lines[1].individualPackagingFeeCents,100)
+ assert.equal(q.totalPriceCents,8850)
+ assert.equal(q.discountBasisCents,0)
+ for(const id of ['mandarin','amande']){
+  for(const storedOnly of [false,true]){
+   const invalid={...box,flavourCounts:{...box.flavourCounts,[id]:0}}
+   assert.throws(()=>core.priceRenewalOrder([invalid],{storedOnly}),/INVALID_MOCHI_COUNTS/)
+  }
+ }
 })

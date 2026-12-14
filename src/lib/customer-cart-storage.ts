@@ -1,5 +1,5 @@
 import {CART_STORAGE_KEY,addCartLine,parseCartLines,serializeCartLines,removeCartLine,updateCartLineQuantity,subtractSubmittedCartLines,type CartLine,type StorageLike} from './cart'
-import {RENEWAL_CART_KEY,MOCHI_RESELECTION_KEY,inspectRenewalCart,isRetiredAlmond,addRenewalLines,removeRenewalLine,replaceRenewalLines,subtractRenewalSubmission} from './renewal-cart'
+import {RENEWAL_CART_KEY,MOCHI_RESELECTION_KEY,inspectRenewalCart,isPreviousMochi,restoreCartSelection,isRetiredAlmond,addRenewalLines,removeRenewalLine,replaceRenewalLines,subtractRenewalSubmission} from './renewal-cart'
 import {ALMOND_GIFT_BOX_ID,isAlmondGiftSaleActive,normalizeRenewalLines,priceRenewalOrder,type RenewalSelection} from '../../appwrite-functions/reservation-api/src/au-renewal.js'
 import {CUSTOMER_AUTH_NOTICE_KEY} from './customer-account-config'
 import type {CustomerAuthState} from './customer-account-types'
@@ -109,16 +109,25 @@ function importSignature(legacy:string,renewal:RenewalSelection[],retired:Renewa
 }
 export function readCustomerCart(storage:CartStorage,owner:CartOwner,known:Iterable<string>=[]):Contents {
  let current=baseContents(storage,owner)
+ const pendingMochi=new Set<string>()
  for(const r of records(storage,owner,known))try{
   let action=r.action
   let migratedSignature:string|undefined
+  // Replay old removals too, so completed orders never prompt for reselection.
+  if(action.type==='renewal-remove'||action.type==='renewal-replace')pendingMochi.delete(action.id)
+  if(action.type==='acknowledge-mochi'||action.type==='renewal-clear')pendingMochi.clear()
+  if(action.type==='renewal-submitted'&&action.lines.some(isPreviousMochi)){
+   for(const line of action.lines)pendingMochi.delete(line.lineId)
+   action={...action,lines:action.lines.flatMap(line=>restoreCartSelection(line)??[])}
+  }
   // Keep retired selections visible for review while replaying immutable cart events.
   if(action.type==='renewal-add'||action.type==='renewal-replace'||action.type==='import-guest'){
    const saved=action.type==='import-guest'?action.renewal:action.lines
    if(action.type==='import-guest'&&current.imports.includes(action.signature))continue
-   if(saved.some(line=>isRetiredAlmond(line)||line?.offerId==='pave-cake'&&line.chocolateType==='milk')){
+   const previousMochi=saved.some(isPreviousMochi)
+   if(previousMochi||saved.some(line=>isRetiredAlmond(line)||line?.offerId==='pave-cake'&&line.chocolateType==='milk')){
     let inspected=inspectRenewalCart(JSON.stringify({version:1,lines:saved}))
-    if(action.type==='import-guest'&&inspected.retiredAlmond.length){
+    if(action.type==='import-guest'&&(previousMochi||inspected.retiredAlmond.length)){
      // The original import used the pre-migration guest layout and merged equal packs.
      migratedSignature=importSignature(action.legacy,inspected.lines,inspected.retiredAlmond)
      const occupied=[...current.renewalLines,...current.almondReselectionLines,...current.paveReselectionLines]
@@ -128,6 +137,7 @@ export function readCustomerCart(storage:CartStorage,owner:CartOwner,known:Itera
      current=apply(current,{type:'renewal-remove',id:action.id},r.id)
      action={type:'renewal-add',lines:action.lines}
     }
+    for(const line of inspected.retiredMochi)pendingMochi.add(line.lineId)
     let almonds=current.almondReselectionLines
     for(const retired of inspected.retiredAlmond){
      const existing=almonds[0]
@@ -149,6 +159,7 @@ export function readCustomerCart(storage:CartStorage,owner:CartOwner,known:Itera
    }
   }
  }catch{/* retain valid selections when an entry is corrupt */}
+ if(pendingMochi.size)current.mochiReselectionRequired=true
  return current
 }
 export function scopedCartSignature(storage:CartStorage,kind:'legacy'|'renewal',owner:CartOwner):string {

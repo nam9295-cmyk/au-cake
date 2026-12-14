@@ -1,4 +1,5 @@
 import { DOT_CAKE_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { MochiProductStory } from './MochiProductStory'
 import { DotCakeStory } from './DotCake'
 import { RenewalPhotoStory } from "./RenewalPhotoStory"
 import { RENEWAL_CARDS, type RenewalCard } from '../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
@@ -50,6 +51,7 @@ function RenewalRelated({ card, language }: { card: RenewalCard; language: Langu
 
 export function AuRenewalProductStory({ card, language }: { card: RenewalCard; language: Language }) {
   const ko = language === 'ko'
+  if (card.id === 'mochi') return <MochiProductStory language={language} />
   const editorial = renewalEditorial(card, language)
   const features = card.id === 'almond' ? (ko
     ? ['통아몬드', '초콜릿 코팅', '80g 파우치와 60g 삼각박스 · 단품 또는 5+1 · 파우치 2개입 블랙 통과 삼각박스 4개입 선물 박스']

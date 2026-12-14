@@ -51,19 +51,47 @@ export const MOCHI_RESELECTION_KEY = "verygood-au-mochi-reselection";
 export function isRetiredAlmond(line?: RenewalSelection) {
   return line?.offerId === "almond-chocoball-80g" && line.almondPackaging === "triangle-box";
 }
+export function isPreviousMochi(line: RenewalSelection) {
+  const counts = line?.flavourCounts || {};
+  return line?.offerId === "mochi" && (
+    !["gift-four", "singles"].includes(line.mode || "") || "counts" in line ||
+    Object.hasOwn(counts, "amande") || Object.hasOwn(counts, "mandarin")
+  );
+}
+
+// Only replay a six-flavour cart when none of its chosen flavours was retired.
+// Never translate a purchased Mandarin into Mango, even though the prices match.
+export function restoreCartSelection(line: RenewalSelection): RenewalSelection | null {
+  if (!isPreviousMochi(line)) return line;
+  const counts: Record<string, number> = line.flavourCounts || {};
+  if (counts.mandarin !== 0 || Object.hasOwn(counts, "amande")) return null;
+  try {
+    const [stored] = normalizeRenewalLines([line], { storedOnly: true });
+    const flavourCounts = Object.fromEntries(
+      MOCHI_FLAVOURS.map(({ id }) => [id, counts[id] ?? 0]),
+    ) as MochiCounts;
+    return { ...stored, flavourCounts };
+  } catch { return null; }
+}
+
 export function inspectRenewalCart(raw: string | null): {
-  lines: RenewalSelection[]; retiredMochi: unknown[]; retiredPave: RenewalSelection[]; retiredAlmond: RenewalSelection[];
+  lines: RenewalSelection[]; retiredMochi: RenewalSelection[]; retiredPave: RenewalSelection[]; retiredAlmond: RenewalSelection[];
 } {
   const empty = { lines: [], retiredMochi: [], retiredPave: [], retiredAlmond: [] };
   try {
     const value = JSON.parse(raw || "null");
     if (value?.version !== 1 || !Array.isArray(value.lines)) return empty;
-    const retiredMochi = value.lines.filter((line: RenewalSelection) =>
-      line?.offerId === "mochi" && (!["gift-four", "singles"].includes(line.mode || "") || "counts" in line || Object.hasOwn(line.flavourCounts || {}, "amande")));
+    const retiredMochi: RenewalSelection[] = [];
+    const restored = value.lines.flatMap((line: RenewalSelection) => {
+      const selection = restoreCartSelection(line);
+      if (selection) return [selection];
+      retiredMochi.push(line);
+      return [];
+    });
     const retiredPave = value.lines.filter((line: RenewalSelection) => line?.offerId === "pave-cake" && line.chocolateType === "milk");
     const retiredAlmond: RenewalSelection[] = value.lines.filter(isRetiredAlmond);
     const retiredIds = new Set(retiredPave.map((line: RenewalSelection) => line.lineId));
-    const available = value.lines.filter((line: RenewalSelection) => !isRetiredAlmond(line) && !retiredMochi.includes(line) && !retiredPave.includes(line) && !retiredIds.has(line?.parentLineId));
+    const available = restored.filter((line: RenewalSelection) => !isRetiredAlmond(line) && !retiredPave.includes(line) && !retiredIds.has(line?.parentLineId));
     const lines = available.length ? normalizeRenewalLines(available) : [];
     if (lines.length) priceRenewalOrder(lines, { localPreview: true });
     return { lines, retiredMochi, retiredPave, retiredAlmond };

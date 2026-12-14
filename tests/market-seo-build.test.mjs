@@ -55,7 +55,15 @@ test('AU and KR production builds isolate static SEO and leave public files alon
     const sitemap = get('sitemap.xml')
     const llms = get('llms.txt')
     assert.equal(get('cakes/custom-cake.html'), get('cakes/custom-cake/index.html'))
+    for (const photo of ['mochi-yakgwa', 'mochi-mango', 'mochi-mochi-7']) {
+      assert.equal(existsSync(join(dist, 'products/renewal-photos', photo + '.webp')), market === 'AU', photo)
+    }
     if (market === 'AU') {
+      assert.deepEqual(readdirSync(join(dist, 'products/mochi-detail')).sort(),
+        ['flavours-480.webp', 'flavours-960.webp', 'giftbox-480.webp', 'giftbox-960.webp'])
+      assert.match(get('chocolates/chocolate-mochi.html'), /Seven Chocolate Mochi flavours/)
+      assert.match(llms, /Yakgwa Pavé Chocolate.*8\.50/)
+      assert.match(llms, /Mango Pavé Chocolate.*9\.00/)
       assert.match(get('cakes/custom-cake.html'), /rel="canonical" href="https:\/\/au\.verygood-chocolate\.com\/cakes\/custom-cake"/)
       assert.match(sitemap, /\/journal\//)
       assert.match(llms, /\/journal\/feed\.xml/)
@@ -86,9 +94,9 @@ test('AU and KR production builds isolate static SEO and leave public files alon
     const html = readdirSync(dist, { recursive: true }).filter(path => path.endsWith('.html'))
     assert.ok(html.includes('index.html') && html.includes('reserve.html') && html.includes('404.html'))
     for (const file of [...html, 'robots.txt', 'sitemap.xml', 'llms.txt']) {
-      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU|christmas-gift-set|Christmas Gift Set|크리스마스 선물세트|dot-cake|Dot Cake|닷케이크|keepsakes|hogirl-keyring|cotton-pouch/i, file)
+      assert.doesNotMatch(get(file), /au\.verygood-chocolate\.com|Sydney|\bAUD\b|Melrose Park|\bJournal\b|en-AU|christmas-gift-set|Christmas Gift Set|크리스마스 선물세트|dot-cake|Dot Cake|닷케이크|keepsakes|hogirl-keyring|cotton-pouch|chocolate-mochi|mochi-detail|Yakgwa Pavé|Mango Pavé/i, file)
     }
-    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html', 'cakes/christmas-gift-set.html', 'products/christmas-gift-set', 'cakes/dot-cake.html', 'products/dot-cake', 'keepsakes', 'keepsakes.html', 'products/keepsakes']) {
+    for (const name of ['journal', 'journal-assets', 'journal.html', 'chocolates.html', 'portfolio.html', 'cakes/christmas-gift-set.html', 'products/christmas-gift-set', 'cakes/dot-cake.html', 'products/dot-cake', 'keepsakes', 'keepsakes.html', 'products/keepsakes', 'products/mochi-detail', 'chocolates/chocolate-mochi.html']) {
       assert.equal(existsSync(join(dist, name)), false, name)
     }
     assert.match(sitemap, /<loc>https:\/\/kr-cake\.test<\/loc>/)

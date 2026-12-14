@@ -838,13 +838,13 @@ function MochiProduct({ card }: { card: RenewalCard }) {
       <a href="/chocolates">{t("Back to collection", "상품 목록")}</a>
       <MochiReselectionNotice />
       <div className="au-pave-hero">
-        <div className="renewal-product-media">
+        <div className="renewal-product-media mochi-media">
           <RenewalPhotoGallery id="mochi" title={language === "ko" ? card.ko : card.en} />
         </div>
         <section className="au-pave-purchase">
           <h1>{language === "ko" ? card.ko : card.en}</h1>
           <p>
-            {t("Choose from six flavours", "6가지 맛 선택")} · {mochiStartingPrice(language)}
+            {t("Choose from seven flavours", "7가지 맛 선택")} · {mochiStartingPrice(language)}
           </p>
           <p>
             {t(
@@ -874,6 +874,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
           </p>
         </section>
       </div>
+      <AuRenewalProductStory card={card} language={language} />
       <RelatedJournal path={card.href} />
       <KeepsakeStrip />
     </main>

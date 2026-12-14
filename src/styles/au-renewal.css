@@ -312,7 +312,7 @@
 .renewal-detail .renewal-cup-pack { padding-bottom: 20px; border-bottom: 1px solid #dce5df; }
 .renewal-page .mochi-builder { border: 0; padding: 0; }
 .mochi-flavours { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.mochi-flavour { grid-template-columns: minmax(0,1fr); border: 1px solid #dce5df; padding: 10px; gap: 10px; }
+.mochi-flavour { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr auto; align-items: start; border: 1px solid #dce5df; padding: 10px; gap: 10px; }
 .mochi-flavour .renewal-stepper-field { justify-content: center; }
 .mochi-flavour .renewal-stepper-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .renewal-page .mochi-modes .cake-detail-option { background: #fff; color: #203d33; }
@@ -553,4 +553,79 @@
   .keepsake-pair, .keepsake-gallery { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .keepsake-card { padding: 10px; grid-template-columns: 40% minmax(0, 1fr); font-size: .875rem; }
   .keepsake-card button { margin-top: 10px; padding-inline: 12px; width: 100%; }
+}
+
+/* Keep both the gift box and the wider seven-flavour lineup fully in frame. */
+.mochi-media .renewal-product-photo { aspect-ratio: 4 / 3; }
+.mochi-media .renewal-product-photo img, .mochi-media .au-pave-thumbnails img { object-fit: contain; }
+@media (min-width: 1100px) and (min-height: 800px) {
+  .mochi-media { position: sticky; top: 90px; }
+  .mochi-media .renewal-product-photo { max-height: calc(100vh - 260px); }
+}
+
+/* Chocolate Mochi tasting guide */
+.mochi-story {
+  --mochi-green: #1f5a46;
+  --mochi-paper: #f8f7f4;
+  display: grid;
+  gap: clamp(40px, 6vw, 88px);
+  padding: clamp(40px, 5vw, 72px) clamp(18px, 4vw, 64px);
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+.mochi-story:lang(ko) { word-break: keep-all; }
+.mochi-story :is(h2, h3, .mochi-eyebrow, .mochi-spec) { color: var(--mochi-green); }
+.mochi-story h2 {
+  margin-bottom: 18px;
+  font-size: clamp(24px, 2.4vw, 36px);
+  line-height: 1.18;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.mochi-story h3 { margin-bottom: 8px; font-size: 18px; line-height: 1.28; text-wrap: balance; }
+.mochi-story .mochi-eyebrow { margin-bottom: 16px; font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.mochi-pair, .mochi-care {
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(24px, 4vw, 64px);
+}
+.mochi-story .mochi-pair img { height: auto; }
+.mochi-pair h3 { margin-top: 24px; }
+.mochi-story .au-pickup-notice { margin-top: 6px; font-size: 14px; }
+.mochi-gifting img { order: 1; }
+.mochi-guide h2 { text-align: center; margin-bottom: 32px; }
+.mochi-guide ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 36px 20px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.mochi-guide li { flex: 0 0 calc((100% - 60px) / 4); min-width: 0; font-size: 15px; }
+.mochi-guide li img {
+  height: auto;
+  aspect-ratio: 4/3;
+  object-fit: contain;
+  padding: 6% 10%;
+  background: var(--mochi-paper);
+  margin-bottom: 16px;
+}
+.mochi-guide .mochi-spec { font-weight: 700; margin-bottom: 6px; font-size: 14px; }
+.mochi-care { align-items: start; padding: clamp(20px, 3vw, 40px); font-size: 15px; background: var(--mochi-paper); }
+.mochi-care p + p { margin-top: 8px; }
+@media (max-width: 980px) {
+  .mochi-guide li { flex-basis: calc((100% - 40px) / 3); }
+}
+@media (max-width: 800px) {
+  .mochi-pair, .mochi-care { grid-template-columns: minmax(0, 1fr); }
+  .mochi-gifting img { order: 0; }
+}
+@media (max-width: 640px) {
+  .mochi-guide ul { gap: 24px 14px; }
+  .mochi-guide li { flex-basis: calc((100% - 14px) / 2); font-size: 14px; line-height: 1.5; }
+  .mochi-guide h3 { font-size: 16px; }
+  .mochi-guide .mochi-spec { font-size: 13px; }
 }

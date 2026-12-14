@@ -63,3 +63,21 @@ test('member order history accepts pouch selections and previously purchased tri
   for (const packaging of ['pouch', 'triangle-box']) assert.doesNotThrow(() => parse(packaging))
   assert.throws(() => parse('other'), /INVALID_CUSTOMER_RESPONSE/)
 })
+
+test('member Mandarin history preserves banana and rejects totals from a seven-flavour layout', () => {
+  const q=JSON.parse(readFileSync('tests/fixtures/au-renewal-mandarin-quote.json','utf8'))
+  const entry=q.lines[0]
+  const parse=(line=entry)=>orders.parseCustomerOrderDetail({
+    id:'mandarin',reservationNumber:'AU-history',createdAt:'2026-11-10T08:00:00Z',
+    pickupDate:'2026-11-13',pickupTime:'11:00',status:'픽업완료',paymentStatus:'입금완료',
+    contact:{name:'Test',email:'',phone:''},requestNote:'',totalPriceCents:q.totalPriceCents,
+    view:{format:'renewal',contractVersion:q.policyVersion,orderLines:[line],totalPriceCents:q.totalPriceCents},
+  })
+  assert.deepEqual(parse().view.orderLines,q.lines)
+  assert.equal(parse().totalPriceCents,7000)
+  assert.match(renewalLineSummary(entry),/Mandarin ×2 \/ Banana ×1/)
+  assert.match(renewalLineSummary(entry,{language:'ko'}),/만다린 ×2 \/ 바나나 ×1/)
+  for(const flavourTotals of [[0,0,4,2,0,2,0],[0,0,2,4,0,2]]){
+    assert.throws(()=>parse({...entry,flavourTotals}),/INVALID_CUSTOMER_RESPONSE/)
+  }
+})

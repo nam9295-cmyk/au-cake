@@ -91,8 +91,8 @@ test("Oct16 product information distinguishes missing photos from unavailable of
  assert.match(mochi,/80g/);
  assert.match(mochi,/refrigerated/i);
  assert.match(mochi,/3 days/);
- assert.match(mochi,/Contains milk and soy/);
- assert.match(mochi,/wheat, eggs, sesame and peanuts/);
+ assert.match(mochi,/Contains milk, soy and wheat \(Yakgwa\)/);
+ assert.match(mochi,/almonds, eggs, sesame and peanuts/);
  const korean=render('/chocolates/chocolate-mochi','ko');
  assert.match(korean,/80g/);
  assert.match(korean,/최대 3일/);
@@ -133,8 +133,8 @@ test("restored stories use the current menu and do not revive discontinued brown
 
 test('Chocolate Mochi selector uses the approved bilingual display order and never shows the home notice', () => {
   const expected = {
-    en: ['Original Pavé Chocolate', 'Strawberry Pavé Chocolate', 'Green Grape Pavé Chocolate', 'Mandarin Pavé Chocolate', 'Banana Pavé Chocolate', 'Ang-Butter Pavé Chocolate'],
-    ko: ['오리지널 생초콜릿', '딸기 생초콜릿', '청포도 생초콜릿', '만다린 생초콜릿', '바나나 생초콜릿', '앙버터 생초콜릿'],
+    en: ['Original Pavé Chocolate', 'Yakgwa Pavé Chocolate', 'Strawberry Pavé Chocolate', 'Green Grape Pavé Chocolate', 'Mango Pavé Chocolate', 'Banana Pavé Chocolate', 'Ang-Butter Pavé Chocolate'],
+    ko: ['오리지널 생초콜릿', '약과 생초콜릿', '딸기 생초콜릿', '청포도 생초콜릿', '망고 생초콜릿', '바나나 생초콜릿', '앙버터 생초콜릿'],
   }
   for (const language of ['en', 'ko'] as const) {
     const html = render('/chocolates/chocolate-mochi', language)
@@ -145,7 +145,19 @@ test('Chocolate Mochi selector uses the approved bilingual display order and nev
       assert.ok(index > previous, name)
       previous = index
     }
-    assert.doesNotMatch(html, /mochi-launch-notice/)
+    assert.doesNotMatch(html, /mochi-launch-notice|mochi-mandarin|mochi-mochi-6|만다린 생초콜릿|Mandarin Pavé/)
+    assert.match(html, /mochi-mochi-7.webp/)
+    const story = html.slice(html.indexOf('class="mochi-story"'), html.indexOf('class="keepsake-strip"'))
+    assert.ok(story.startsWith('class="mochi-story"'))
+    for (const name of expected[language]) assert.ok(story.includes(`<h3>${name}</h3>`))
+    for (const photo of ['chocolate', 'yakgwa', 'straw', 'grape', 'mango', 'banana', 'butter']) {
+      assert.ok(story.includes(`mochi-${photo}.webp`))
+    }
+    for (const photo of ['flavours', 'giftbox']) for (const width of [480, 960]) {
+      assert.ok(story.includes(`mochi-detail/${photo}-${width}.webp`))
+    }
+    assert.match(story, language === 'ko' ? /밀\(약과 모찌\) 포함/ : /wheat \(Yakgwa\)/)
+    assert.match(story, language === 'ko' ? /5분/ : /5 minutes/)
   }
 })
 

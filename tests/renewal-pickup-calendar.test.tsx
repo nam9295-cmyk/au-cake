@@ -8,7 +8,7 @@ import { getBookingCalendarMonthDays } from '../src/lib/class-utils'
 import type { RenewalSelection } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 
 const cake: RenewalSelection[] = [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }]
-const mochi: RenewalSelection[] = [{ lineId: 'mochi', offerId: 'mochi', mode: 'gift-four', quantity: 1, flavourCounts: { strawberry: 4, green_grape: 0, mandarin: 0, banana: 0, butter_redbean: 0, nama_chocolate: 0 } }]
+const mochi: RenewalSelection[] = [{ lineId: 'mochi', offerId: 'mochi', mode: 'gift-four', quantity: 1, flavourCounts: { strawberry: 4, green_grape: 0, mango: 0, yakgwa: 0, banana: 0, butter_redbean: 0, nama_chocolate: 0 } }]
 const openPolicy = { enabled: true, preordersEnabled: true }
 const monday = new Date('2026-10-18T23:00:00Z') // Monday 10:00 Sydney.
 

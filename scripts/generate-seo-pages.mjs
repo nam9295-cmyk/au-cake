@@ -529,8 +529,11 @@ await writeFile(join(distDir, 'llms.txt'), llms)
 // Vite copies these public AU files into dist before this step. Keep the source files intact.
 if (!isAuMarket) {
   // Vite also copies AU-only product photography into a KR build by default.
-  for (const id of ['christmas-gift-set', 'dot-cake', 'keepsakes']) {
+  for (const id of ['christmas-gift-set', 'dot-cake', 'keepsakes', 'mochi-detail']) {
     await rm(join(distDir, 'products', id), { recursive: true, force: true })
+  }
+  for (const photo of ['mochi-yakgwa', 'mochi-mango', 'mochi-mochi-7']) {
+    await rm(join(distDir, 'products', 'renewal-photos', photo + '.webp'), { force: true })
   }
   const robots = await readFile(new URL('../public/robots.txt', import.meta.url), 'utf8')
   await writeFile(join(distDir, 'robots.txt'), robots.replace(/^Sitemap:.*$/m, `Sitemap: ${siteUrl}/sitemap.xml`))

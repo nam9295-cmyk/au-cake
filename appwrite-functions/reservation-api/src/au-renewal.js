@@ -234,7 +234,7 @@ export function renewalSizeName(size, language = "en") {
   if (size === "4in") return language === "ko" ? "미니 4인치 (약 10cm)" : "Mini 4 inch (approx. 10cm)";
   return size?.endsWith("in") ? `${size.slice(0,-2)}${language === "ko" ? "인치" : " inch"}` : size;
 }
-const HISTORICAL_MOCHI_FLAVOURS = Object.freeze([
+const AMANDE_FLAVOURS = Object.freeze([
   { id: "strawberry", en: "Strawberry", ko: "딸기", priceCents: 1000 },
   { id: "green_grape", en: "Green Grape", ko: "청포도", priceCents: 950 },
   { id: "mandarin", en: "Mandarin", ko: "귤", priceCents: 900 },
@@ -242,16 +242,28 @@ const HISTORICAL_MOCHI_FLAVOURS = Object.freeze([
   { id: "butter_redbean", en: "Butter & Red Bean", ko: "앙버터", priceCents: 850 },
   { id: "nama_chocolate", en: "Nama Chocolate", ko: "생초콜릿", priceCents: 800 },
 ].map(Object.freeze));
-// Stable IDs distinguish stored almond selections from the current banana assortment.
-export const MOCHI_FLAVOURS = Object.freeze(HISTORICAL_MOCHI_FLAVOURS.map(f =>
+// Receipts store flavourTotals positionally. Keep both six-flavour layouts
+// intact, including zero-count keys, for exact historical replay.
+const MANDARIN_FLAVOURS = Object.freeze(AMANDE_FLAVOURS.map(f =>
   f.id === "amande" ? Object.freeze({ id: "banana", en: "Banana", ko: "바나나", priceCents: 900 }) : f));
+export const MOCHI_FLAVOURS = Object.freeze([
+  ...MANDARIN_FLAVOURS.map(f => f.id === "mandarin"
+    ? Object.freeze({ id: "mango", en: "Mango", ko: "망고", priceCents: 900 }) : f),
+  Object.freeze({ id: "yakgwa", en: "Yakgwa", ko: "약과", priceCents: 850 }),
+]);
 function mochiFlavours(selection, storedOnly = false) {
-  return storedOnly && Object.hasOwn(selection.flavourCounts || {}, "amande")
-    ? HISTORICAL_MOCHI_FLAVOURS : MOCHI_FLAVOURS;
+  if (storedOnly) {
+    const counts = selection.flavourCounts || {};
+    if (Object.hasOwn(counts, "amande")) return AMANDE_FLAVOURS;
+    if (Object.hasOwn(counts, "mandarin")) return MANDARIN_FLAVOURS;
+  }
+  return MOCHI_FLAVOURS;
 }
 // Presentation only. Never use this order for persisted flavourTotals or quote snapshots.
 const MOCHI_PUBLIC_NAMES = Object.freeze({
   nama_chocolate: ["Original Pavé Chocolate", "오리지널 생초콜릿"],
+  yakgwa: ["Yakgwa Pavé Chocolate", "약과 생초콜릿"],
+  mango: ["Mango Pavé Chocolate", "망고 생초콜릿"],
   strawberry: ["Strawberry Pavé Chocolate", "딸기 생초콜릿"],
   green_grape: ["Green Grape Pavé Chocolate", "청포도 생초콜릿"],
   mandarin: ["Mandarin Pavé Chocolate", "만다린 생초콜릿"],
@@ -273,7 +285,7 @@ export function renewalProductName(line, language = "en") {
   return line.productId === "mochi" ? (language === "ko" ? "파베 모찌" : "Chocolate Mochi") : line.productName;
 }
 export const MOCHI_DISPLAY_FLAVOURS = Object.freeze([
-  "nama_chocolate", "strawberry", "green_grape", "mandarin", "banana", "butter_redbean",
+  "nama_chocolate", "yakgwa", "strawberry", "green_grape", "mango", "banana", "butter_redbean",
 ].map(id => MOCHI_FLAVOURS.find(f => f.id === id)));
 export const MOCHI_NAMES = Object.freeze(MOCHI_FLAVOURS.map((f) => f.en));
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -396,13 +408,14 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       if (!["gift-four", "singles"].includes(input.mode))
         fail("INVALID_MOCHI_MODE");
       const counts = input.flavourCounts;
+      const flavours = mochiFlavours(input, storedOnly);
       if (!counts || Object.getPrototypeOf(counts) !== Object.prototype ||
-          Object.keys(counts).length !== mochiFlavours(input, storedOnly).length ||
-          mochiFlavours(input, storedOnly).some(({ id }) => !Object.hasOwn(counts, id) ||
+          Object.keys(counts).length !== flavours.length ||
+          flavours.some(({ id }) => !Object.hasOwn(counts, id) ||
             !Number.isSafeInteger(counts[id]) || counts[id] < 0))
         fail("INVALID_MOCHI_COUNTS");
       line.mode = input.mode;
-      line.flavourCounts = Object.fromEntries(mochiFlavours(input, storedOnly).map(({ id }) => [id, counts[id]]));
+      line.flavourCounts = Object.fromEntries(flavours.map(({ id }) => [id, counts[id]]));
       const count = sum(Object.values(line.flavourCounts));
       if ((input.mode === "gift-four" && count !== 4) || count === 0)
         fail("INVALID_MOCHI_COUNTS");
@@ -459,9 +472,10 @@ export function priceRenewalOrder(
     let physicalQuantity = safeAmount(p.pieces * selection.quantity);
     let flavourTotals = [];
     if (p.family === "mochi") {
-      unitPriceCents = sum(mochiFlavours(selection, storedOnly).map(({ id, priceCents }) =>
+      const flavours = mochiFlavours(selection, storedOnly);
+      unitPriceCents = sum(flavours.map(({ id, priceCents }) =>
         safeAmount(selection.flavourCounts[id] * priceCents)));
-      flavourTotals = mochiFlavours(selection, storedOnly).map(({ id }) =>
+      flavourTotals = flavours.map(({ id }) =>
         safeAmount(selection.flavourCounts[id] * selection.quantity));
       physicalQuantity = sum(flavourTotals);
     }

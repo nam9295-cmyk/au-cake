@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "policyVersion": "au-renewal.2026-11.v3",
+  "lines": [
+    {
+      "selection": {
+        "lineId": "mandarin-box",
+        "offerId": "mochi",
+        "quantity": 2,
+        "finish": "basic",
+        "individualPackaging": false,
+        "mode": "gift-four",
+        "flavourCounts": {
+          "strawberry": 0,
+          "green_grape": 0,
+          "mandarin": 2,
+          "banana": 1,
+          "butter_redbean": 0,
+          "nama_chocolate": 1
+        }
+      },
+      "productId": "mochi",
+      "quantity": 2,
+      "productName": "Chocolate Mochi",
+      "unitPriceCents": 3500,
+      "subtotalCents": 7000,
+      "physicalQuantity": 8,
+      "flavourTotals": [
+        0,
+        0,
+        4,
+        2,
+        0,
+        2
+      ],
+      "priceStatus": "confirmed",
+      "policyVersion": "au-renewal.2026-11.v3",
+      "individualPackaging": false,
+      "individualPackagingPieces": 0,
+      "packagingUnitCents": 0,
+      "packagingMode": "gift4",
+      "giftBoxCount": 2,
+      "discountPercent": 0,
+      "discountCents": 0,
+      "individualPackagingFeeCents": 0,
+      "totalPriceCents": 7000
+    }
+  ],
+  "subtotalCents": 7000,
+  "discountCents": 0,
+  "discountBasisCents": 0,
+  "discountPercent": 0,
+  "individualPackagingFeeCents": 0,
+  "individualPackagingPieces": 0,
+  "totalPriceCents": 7000,
+  "orderItemCount": 2
+}

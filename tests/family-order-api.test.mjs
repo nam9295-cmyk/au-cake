@@ -141,7 +141,7 @@ test('family order: standalone custom pricing helpers never turn a wrong or unma
 test('family order: one packaged mochi qualifies without a minimum; bundle and S’more prices qualify too', async () => {
   const h = await shop(); const r = ordinary(); delete r.expectedAlmondGiftBoxPriceCents; delete r.almondGiftCouponVersion
   const mochi = { lineId: 'mochi', offerId: 'mochi', quantity: 1, mode: 'singles', individualPackaging: true,
-    flavourCounts: { strawberry: 0, green_grape: 0, mandarin: 0, banana: 0, butter_redbean: 0, nama_chocolate: 1 } }
+    flavourCounts: { strawberry: 0, green_grape: 0, mango: 0, yakgwa: 0, banana: 0, butter_redbean: 0, nama_chocolate: 1 } }
   r.orderLines = [mochi]; const first = ok(await h.call('create-cake', r)); assert.equal(first.totalPriceCents, 770)
   r.requestId = '33333333-3333-4333-8333-333333333333'; r.orderLines.push({ lineId: 'bundle', offerId: 'pave-six-plus-one', quantity: 1 }, { lineId: 'smore', offerId: 'smore-6', quantity: 1 })
   const second = ok(await h.call('create-cake', r)); assert.equal(second.discountBasisCents, 9300); assert.equal(second.totalPriceCents, 8420)

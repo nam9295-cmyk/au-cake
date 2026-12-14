@@ -5,7 +5,7 @@ import { buildCakeNotificationRows, buildBookingConfirmationPayload, buildNotifi
 import { buildCakeReminderPayload } from '../appwrite-functions/booking-reminder/src/reminder-business.js'
 import { sanitizeCakeCalendarEvent } from '../appwrite-functions/reservation-api/src/calendar-access.js'
 test('renewal operational outputs preserve packs, physical counts, flavours and linked extras',()=>{
- const row=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'cake',offerId:'brownie-whole',size:'6in',finish:'vanilla-fresh-cream',quantity:1},{lineId:'extra',offerId:'addon-cream',parentLineId:'cake',quantity:1},{lineId:'mochi',offerId:'mochi',mode:'singles',flavourCounts:{strawberry:10,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:0},quantity:1,individualPackaging:true},{lineId:'eiffel',offerId:'eiffel-six-plus-one',quantity:1}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
+ const row=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'cake',offerId:'brownie-whole',size:'6in',finish:'vanilla-fresh-cream',quantity:1},{lineId:'extra',offerId:'addon-cream',parentLineId:'cake',quantity:1},{lineId:'mochi',offerId:'mochi',mode:'singles',flavourCounts:{strawberry:10,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:0},quantity:1,individualPackaging:true},{lineId:'eiffel',offerId:'eiffel-six-plus-one',quantity:1}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
  row.$id='renewal-test'
  const email=buildBookingConfirmationPayload({reservation:row,sourceType:'cake',from:'test@example.com'})
  const reminder=buildCakeReminderPayload({reservation:row,from:'test@example.com'})
@@ -34,20 +34,20 @@ test('lookup notification reminder and PIN Calendar retain an existing approved 
 })
 
 
-test('six-flavour mixed boxes round-trip through v2 and all operational outputs without changing historical readers',async()=>{
+test('seven-flavour mixed boxes round-trip through v2 and all operational outputs without changing historical readers',async()=>{
  const {parseStoredOrderLines}=await import('../appwrite-functions/reservation-api/src/stored-order-reader.js')
- const counts=(v)=>({strawberry:0,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:0,...v})
+ const counts=(v)=>({strawberry:0,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:0,...v})
  const row=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[
   {lineId:'box-a',offerId:'mochi',mode:'gift-four',flavourCounts:counts({strawberry:1,green_grape:1,banana:1,nama_chocolate:1}),quantity:2},
-  {lineId:'box-b',offerId:'mochi',mode:'gift-four',flavourCounts:counts({mandarin:2,butter_redbean:2}),quantity:1},
+  {lineId:'box-b',offerId:'mochi',mode:'gift-four',flavourCounts:counts({mango:2,yakgwa:2}),quantity:1},
   {lineId:'singles',offerId:'mochi',mode:'singles',flavourCounts:counts({nama_chocolate:3}),quantity:1,individualPackaging:true},
  ]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
- row.$id='six-flavour-test'
+ row.$id='seven-flavour-test'
  const saved=JSON.stringify(row),q=parseStoredOrderLines(row)
  assert.equal(q.policyVersion,'au-renewal.2026-11.v3');assert.equal(q.totalPriceCents,13350)
  assert.deepEqual(q.lines.map(l=>l.giftBoxCount),[2,1,0]);assert.deepEqual(q.lines.map(l=>l.physicalQuantity),[8,4,3])
  for(const text of [JSON.stringify(buildCakeNotificationRows(row)),buildNotificationText(row),buildBookingConfirmationPayload({reservation:row,sourceType:'cake',from:'test@example.com'}).text,buildCakeReminderPayload({reservation:row,from:'test@example.com'}).text,sanitizeCakeCalendarEvent(row).label]){
-  assert.doesNotMatch(text,/box-a|gift-four|Green Grape ×0/);assert.match(text,/Each box: Strawberry ×1/);assert.match(text,/Mandarin ×2/);assert.match(text,/Original ×3/);assert.match(text,/AUD 25.50/)
+  assert.doesNotMatch(text,/box-a|gift-four|Green Grape ×0/);assert.match(text,/Each box: Strawberry ×1/);assert.match(text,/Mango ×2 \/ Yakgwa ×2/);assert.match(text,/Original ×3/);assert.match(text,/AUD 25.50/)
  }
  assert.equal(JSON.stringify(row),saved)
 })
@@ -130,4 +130,37 @@ test('Dot Cake accepts bulk orders and Family discounts under the current contra
     const mixed = priceRenewalOrder([lemon, { ...item, quantity: 10 }])
     assert.equal(mixed.individualPackagingFeeCents, 300)
   }
+})
+
+test('stored Mandarin and Amande boxes keep their own six-slot receipt through lookup, accounts, PIN calendar and mail', async () => {
+ const {readFile}=await import('node:fs/promises')
+ const {priceRenewalOrder,renewalLineSummary}=await import('../appwrite-functions/reservation-api/src/au-renewal.js')
+ const {readRenewalDocument}=await import('../appwrite-functions/reservation-api/src/au-renewal-reader.js')
+ const {projectCustomerOrderDetail}=await import('../appwrite-functions/reservation-api/src/customer-orders.js')
+ for(const [flavour,label] of [['mandarin','Mandarin ×2'],['amande','Amande Chocolat ×1']]) {
+  const q=JSON.parse(await readFile(`tests/fixtures/au-renewal-${flavour}-quote.json`,'utf8'))
+  const selections=q.lines.map(line=>line.selection)
+  assert.throws(()=>priceRenewalOrder(selections),/INVALID_MOCHI_COUNTS/)
+  assert.deepEqual(priceRenewalOrder(selections,{storedOnly:true,contractVersion:q.policyVersion}),q)
+  const row={
+   $id:'history-'+flavour,$createdAt:'2026-11-10T00:00:00.000Z',reservationNumber:'AU-HISTORY',status:'예약확정',paymentStatus:'입금완료',
+   customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-11-13',pickupTime:'10:00',
+   ...q,productId:'mochi',quantity:q.lines[0].quantity,orderLineCount:q.lines.length,
+   orderLinesJson:JSON.stringify({version:2,policyVersion:q.policyVersion,lines:q.lines,discountPercent:q.discountPercent}),
+  }
+  const before=JSON.stringify(row)
+  assert.deepEqual(readRenewalDocument(row),q)
+  const projected=projectCustomerOrderDetail(row)
+  assert.deepEqual(projected.view.orderLines,q.lines)
+  for (const text of [renewalLineSummary(projected.view.orderLines[0]),sanitizeCakeCalendarEvent(row).label,
+   buildNotificationText(row),buildBookingConfirmationPayload({reservation:row,sourceType:'cake',from:'test@example.com'}).text,
+   buildCakeReminderPayload({reservation:row,from:'test@example.com'}).text]) {
+    assert.ok(text.includes(label),text)
+    assert.doesNotMatch(text,/Mango|Yakgwa/)
+  }
+  assert.equal(JSON.stringify(row),before)
+  const corrupt=JSON.parse(row.orderLinesJson)
+  corrupt.lines[0].flavourTotals.push(0)
+  assert.throws(()=>readRenewalDocument({...row,orderLinesJson:JSON.stringify(corrupt)}),/INVALID_STORED_ORDER/)
+ }
 })

@@ -156,7 +156,7 @@ test('mochi configuration and retired Guest acknowledgement survive refresh with
  const storage=memory();storage.setItem(MOCHI_RESELECTION_KEY,JSON.stringify({lines:[{offerId:'mochi',mode:'retired'}],acknowledged:false}))
  const s=create(storage),raw=storage.getItem(MOCHI_RESELECTION_KEY);mutate(s,{type:'acknowledge-mochi'})
  assert.equal(create(storage).getSnapshot().mochiReselectionRequired,false);assert.equal(storage.getItem(MOCHI_RESELECTION_KEY),raw)
- s.selectOwner('user:G');mutate(s,{type:'renewal-add',lines:[{lineId:'mochi',offerId:'mochi',mode:'gift-four',flavourCounts:{strawberry:1,green_grape:1,mandarin:0,banana:1,butter_redbean:0,nama_chocolate:1},quantity:1,individualPackaging:false}]})
+ s.selectOwner('user:G');mutate(s,{type:'renewal-add',lines:[{lineId:'mochi',offerId:'mochi',mode:'gift-four',flavourCounts:{strawberry:1,green_grape:1,mango:0,yakgwa:0,banana:1,butter_redbean:0,nama_chocolate:1},quantity:1,individualPackaging:false}]})
  assert.equal(create(storage,'user:G').getSnapshot().renewalLines[0].flavourCounts.strawberry,1)
  assert.equal(create(storage,'user:H').getSnapshot().renewalLines.length,0)
 })
@@ -171,4 +171,25 @@ test('adding an addon to a current parent keeps the existing Renewal cart contra
  mutate(s,{type:'renewal-add',lines:[{lineId:'cream',offerId:'addon-cream',parentLineId:'pave',quantity:1}]})
  assert.equal(s.getSnapshot().renewalLines.length,2)
  mutate(s,{type:'renewal-remove',id:'pave'});assert.equal(s.getSnapshot().renewalLines.length,0)
+})
+
+test('replaying six-flavour bags preserves other items, never swaps fruit and respects submitted orders',()=>{
+ const storage=memory()
+ const original={lineId:'original',offerId:'mochi',mode:'gift-four',quantity:1,flavourCounts:{strawberry:0,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:4}}
+ const old={...original,lineId:'old',flavourCounts:{...original.flavourCounts,mandarin:4,nama_chocolate:0}}
+ const cake={lineId:'cake',offerId:'pave-cake',size:'6in',quantity:1}
+ const append=(clock:number,action:unknown)=>{
+  const id='saved-'+clock
+  storage.setItem(cart.CART_EVENT_PREFIX+'guest:'+id,JSON.stringify({version:1,id,clock,action}))
+ }
+ append(1,{type:'renewal-add',lines:[old,original,cake]})
+ const guest=cart.readCustomerCart(storage,'guest')
+ assert.equal(guest.mochiReselectionRequired,true)
+ assert.deepEqual(guest.renewalLines.map(l=>l.lineId),['original','cake'])
+ assert.deepEqual(guest.renewalLines[0].flavourCounts,{strawberry:0,green_grape:0,mango:0,banana:0,butter_redbean:0,nama_chocolate:4,yakgwa:0})
+ assert.equal(cart.readCustomerCart(storage,'user:G').mochiReselectionRequired,false)
+ append(2,{type:'renewal-submitted',lines:[old,original]})
+ const after=cart.readCustomerCart(storage,'guest')
+ assert.deepEqual(after.renewalLines.map(l=>l.lineId),['cake'])
+ assert.equal(after.mochiReselectionRequired,false)
 })

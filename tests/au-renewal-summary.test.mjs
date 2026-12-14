@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { priceRenewalOrder, renewalLineSummary } from '../appwrite-functions/reservation-api/src/au-renewal.js'
-const counts = (values) => ({strawberry:0,green_grape:0,mandarin:0,banana:0,butter_redbean:0,nama_chocolate:0,...values})
+const counts = (values) => ({strawberry:0,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:0,...values})
 test('gift box summary hides internal IDs, mode and zero flavours without mutating its snapshot',()=>{
  const q=priceRenewalOrder([{lineId:'11111111-2222-4333-8444-555555555555',offerId:'mochi',mode:'gift-four',quantity:1,flavourCounts:counts({strawberry:2,nama_chocolate:2})}])
  const before=JSON.stringify(q)

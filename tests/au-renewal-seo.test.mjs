@@ -18,11 +18,11 @@ const pages=seo.renewalSeoPages('https://example.test',content,home)
 test('SEO-01: all renewal pages explicitly declare indexability',()=>{
  for(const p of Object.values(pages)) assert.equal(p.robots,'index, follow')
 })
-test('SEO-02: Mochi initial content contains six current flavours, prices, real image and gift terms',()=>{
+test('SEO-02: Mochi initial content contains seven current flavours, prices, real image and gift terms',()=>{
  const p=pages['/chocolates/chocolate-mochi'];assert.match(p.fallbackHtml,/<img[^>]+alt=/)
- for(const word of ['Strawberry','Green Grape','Mandarin','Banana','Butter','Original Pavé','10.00','9.50','8.50','8.00','0.50'])assert.ok(p.fallbackHtml.includes(word),word)
+ for(const word of ['Strawberry','Green Grape','Yakgwa','Mango','Banana','Butter','Original Pavé','10.00','9.50','8.50','8.00','0.50'])assert.ok(p.fallbackHtml.includes(word),word)
  assert.match(p.fallbackHtml,/free/i);assert.match(p.fallbackHtml,/refrigerat/i)
- assert.doesNotMatch(p.fallbackHtml,/Amande|signature.*35|Cookie reservations/i)
+ assert.doesNotMatch(p.fallbackHtml,/Amande|Mandarin|signature.*35|Cookie reservations/i)
 })
 test('SEO-03: confirmed offers use correct units and Celebrate breadcrumbs; blocked products have no offers',()=>{
  for(const path of ['/cakes/brownie-cupcakes'])assert.doesNotMatch(JSON.stringify(pages[path].structuredData),/"offers"|InStock/)
@@ -30,13 +30,15 @@ test('SEO-03: confirmed offers use correct units and Celebrate breadcrumbs; bloc
  assert.deepEqual(product.offers.map(o=>o.price),['25.00','45.00'])
  assert.equal(p.structuredData.find(x=>x['@type']==='BreadcrumbList').itemListElement[1].name,'Small Bites')
  const mochi=pages['/chocolates/chocolate-mochi'].structuredData.find(x=>x['@type']==='Product');assert.ok(mochi)
- assert.equal(mochi.offers.length,6);assert.ok(mochi.offers.every(o=>/single|1 piece/i.test(o.name)))
+ assert.equal(mochi.offers.length,7);assert.ok(mochi.offers.every(o=>/single|1 piece/i.test(o.name)))
 })
 test('SEO-05: descriptions distinguish products and llms uses confirmed catalogue terms',()=>{
  assert.match(pages['/cakes/smore-stick'].description,/6.*25.*12.*45/)
- assert.match(pages['/chocolates/chocolate-mochi'].description,/six|6/i)
+ assert.match(pages['/chocolates/chocolate-mochi'].description,/seven|7/i)
  assert.doesNotMatch(seo.renderRenewalLlms('https://example.test'),/subject to readiness|manual opening|automatic discounts/i)
- assert.match(seo.renderRenewalLlms('https://example.test'),/Banana.*9.00/)
+ const llms=seo.renderRenewalLlms('https://example.test')
+ for (const pattern of [/Banana.*9.00/, /Yakgwa Pavé Chocolate.*8.50/, /Mango Pavé Chocolate.*9.00/, /Contains milk, soy and wheat \(Yakgwa\)/]) assert.match(llms,pattern)
+ assert.doesNotMatch(llms,/Mandarin Pavé|Amande Chocolat/)
 })
 test('SEO-06: every renewal share image matches the actual asset dimensions and MIME',async()=>{
  for(const p of Object.values(pages)){

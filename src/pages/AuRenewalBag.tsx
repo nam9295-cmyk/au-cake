@@ -17,7 +17,7 @@ import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, halloweenMeringueAvailable, isH
 import { KeepsakeCouponNote } from "../components/Keepsakes";
 import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
 import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
-import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_FLAVOURS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
@@ -45,34 +45,32 @@ function displaySummary(
   );
   const pack = almondPacks[line.productId] || smoreBouquetPacks[line.productId];
   const isDotCake = card?.id === "dot-cake";
+  // The historical six-slot totals have a different layout. Count by flavour ID.
+  const counts = line.selection.flavourCounts;
+  const composition = (multiplier: number) => {
+    if (!counts) return "";
+    const ids = Object.hasOwn(counts, "mandarin")
+      ? Object.keys(counts) : MOCHI_DISPLAY_FLAVOURS.map(f => f.id);
+    const quantities: Record<string, number> = counts;
+    return ids.filter(id => quantities[id]).map(id =>
+      `${mochiFlavourName(id, ko ? "ko" : "en")} ${quantities[id] * multiplier}`,
+    ).join(", ");
+  };
   return highlightPrice([
     isDotCake ? renewalProductName(line, ko ? "ko" : "en") :
       card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
       ko ? card?.ko || renewalProductName(line, "ko") : renewalProductName(line),
     renewalSizeName(line.selection.size, ko ? "ko" : "en"),
     line.selection.chocolateType ? (line.selection.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
-    isDotCake ? null : renewalFinishName(line.selection.finish || "basic", ko ? "ko" : "en"),
+    isDotCake || line.selection.mode ? null : renewalFinishName(line.selection.finish || "basic", ko ? "ko" : "en"),
     `${line.quantity}${ko ? "팩" : " pack(s)"} / ${line.physicalQuantity}${ko ? "개" : " pieces"}`,
     line.selection.mode
       ? `${
           line.selection.mode === "gift-four"
             ? (ko ? "박스당 구성: " : "Per box: ") +
-              MOCHI_DISPLAY_FLAVOURS.filter((f) => line.selection.flavourCounts![f.id])
-                .map(
-                  (f) =>
-                    `${mochiFlavourName(f.id, ko ? "ko" : "en")} ${line.selection.flavourCounts![f.id]}`,
-                )
-                .join(", ")
-            : ko
-              ? "단품"
-              : "Singles"
-        } · ${ko ? "맛별 총수량: " : "Flavour totals: "}${MOCHI_DISPLAY_FLAVOURS
-          .map((f) => {
-            const n = line.flavourTotals[MOCHI_FLAVOURS.findIndex(stored => stored.id === f.id)];
-            return n ? `${mochiFlavourName(f.id, ko ? "ko" : "en")} ${n}` : "";
-          })
-          .filter(Boolean)
-          .join(", ")}`
+              composition(1)
+            : ko ? "단품" : "Singles"
+        } · ${ko ? "맛별 총수량: " : "Flavour totals: "}${composition(line.quantity)}`
       : null,
     parent ? `${ko ? "추가상품:" : "Extra for:"} ${parent.productName}` : null,
     line.giftBoxCount

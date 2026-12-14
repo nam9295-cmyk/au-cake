@@ -58,9 +58,13 @@ function view(v:unknown):CustomerOrderView {
         if(s.almondPackaging !== undefined && s.almondPackaging !== "pouch" && s.almondPackaging !== "triangle-box") invalid()
         if(r.format==='renewal' && (s.offerId==='mochi' || l.productId==='mochi')) {
           if(s.offerId!==l.productId || typeof r.contractVersion!=='string') invalid()
-          // The stored flavour set can contain Amande instead of Banana. Never reprice history.
+          // Validate the original six- or seven-flavour layout without repricing the order.
           try {
-            normalizeRenewalLines([s], { storedOnly:true, contractVersion:r.contractVersion })
+            const [stored]=normalizeRenewalLines([s], { storedOnly:true, contractVersion:r.contractVersion })
+            const totals=l.flavourTotals
+            const counts=Object.values(stored.flavourCounts!)
+            if(totals!==undefined && (!Array.isArray(totals) || totals.length!==counts.length ||
+              counts.some((n,i)=>totals[i]!==n*stored.quantity))) invalid()
           } catch { invalid() }
         } else if(s.flavourCounts) {
           const counts=object(s.flavourCounts); keys(counts,['strawberry','green_grape','mandarin','banana','butter_redbean','nama_chocolate'])

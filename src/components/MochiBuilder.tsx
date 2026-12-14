@@ -55,7 +55,12 @@ function FlavourCounts({
             <div>
               <strong>{name}</strong>
               <div className="au-mobile-price">{money(f.priceCents)}</div>
-              <p className="mochi-flavour-description">{f.id === "nama_chocolate" ? t("Pure nama chocolate centre · 80g", "생초콜릿을 가득 · 80g") : f.id === "butter_redbean" ? t("Red bean, butter & nama chocolate · 85g+", "앙금·버터·생초콜릿 · 85g 이상") : t("Fruit & nama chocolate · 85g+", "과일과 생초콜릿 · 85g 이상")}</p>
+              <p className="mochi-flavour-description">
+                {f.id === "nama_chocolate" ? t("Pure nama chocolate centre · 80g", "생초콜릿을 가득 · 80g")
+                  : f.id === "yakgwa" ? t("Honey-glazed yakgwa · 85g+", "꿀을 입힌 약과 · 85g 이상")
+                  : f.id === "butter_redbean" ? t("Red bean, butter & nama chocolate · 85g+", "앙금·버터·생초콜릿 · 85g 이상")
+                  : t("Fruit & nama chocolate · 85g+", "과일과 생초콜릿 · 85g 이상")}
+              </p>
             </div>
             <QuantityStepper
               label={`${prefix}${name} ${t("quantity", "수량")}`}
@@ -77,8 +82,8 @@ export function MochiReselectionNotice() {
     <aside className="mochi-reselection" role="status">
       <p>
         {t(
-          "Mochi now has six flavours and new gift-box choices. Your previous mochi selection was saved separately; please select it again. Other items in your bag are unchanged.",
-          "모찌가 6가지 맛과 새로운 선물박스 구성으로 변경되었습니다. 이전 모찌 선택은 별도 보관했으니 다시 선택해주세요. 다른 장바구니 상품은 그대로입니다.",
+          "We now offer seven flavours. Please choose a new selection for the discontinued mochi in your bag. Your other items are unchanged.",
+          "모찌가 7가지 맛으로 바뀌었어요. 판매가 종료된 맛이 포함된 구성은 다시 선택해주세요. 다른 장바구니 상품은 그대로입니다.",
         )}
       </p>
       <a href="/chocolates/chocolate-mochi">
