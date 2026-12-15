@@ -1,0 +1,20 @@
+name = "verygood-au-stripe-webhook"
+main = "src/index.mjs"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[env.test]
+name = "verygood-au-stripe-webhook-test"
+
+[env.test.vars]
+APPWRITE_ENDPOINT = "https://api.verygood-chocolate.com/v1"
+APPWRITE_PROJECT_ID = "verygood-au-account-test"
+APPWRITE_FUNCTION_ID = "ca-test-reservation-api"
+
+[env.live]
+name = "verygood-au-stripe-webhook-live"
+
+[env.live.vars]
+APPWRITE_ENDPOINT = "https://api.verygood-chocolate.com/v1"
+APPWRITE_PROJECT_ID = "verygood-au"
+APPWRITE_FUNCTION_ID = "reservation-api"
