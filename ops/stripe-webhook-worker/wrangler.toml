@@ -1,6 +1,7 @@
 name = "verygood-au-stripe-webhook"
 main = "src/index.mjs"
 compatibility_date = "2026-10-01"
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = true
 
 [env.test]

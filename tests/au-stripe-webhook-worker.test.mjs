@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { createReservationHandler } from '../appwrite-functions/reservation-api/src/main.js'
 import { completed, fixture } from './fixtures/au-stripe.mjs'
 
@@ -227,10 +228,75 @@ test('Wrangler config has only public per-environment targets and no default bin
   const source = readFileSync(new URL('src/index.mjs', workerRoot), 'utf8')
   assert.doesNotMatch(config + source, /STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|APPWRITE_API_KEY|(?:sk|rk)_(?:live|test)_|whsec_/i)
   const name = 'verygood-au-stripe-webhook'
-  const expected = ['name = "' + name + '"', 'main = "src/index.mjs"', 'compatibility_date = "2026-10-01"', 'workers_dev = true']
+  const expected = ['name = "' + name + '"', 'main = "src/index.mjs"', 'compatibility_date = "2026-10-01"',
+    'compatibility_flags = ["fetch_redirect_error"]', 'workers_dev = true']
   for (const [mode, env] of [['test', sandbox], ['live', live]]) {
     expected.push('[env.' + mode + ']', 'name = "' + name + '-' + mode + '"', '[env.' + mode + '.vars]')
     for (const [key, value] of Object.entries(env)) expected.push(key + ' = "' + value + '"')
   }
   assert.deepEqual(config.split(/\r?\n/).map(line => line.trim()).filter(Boolean), expected)
+})
+
+// Running with Wrangler's node_modules on NODE_PATH also exercises the deployed
+// config resolver and workerd without installing CLI dependencies in the app.
+const requireWorkerTool = createRequire(import.meta.url)
+function hasWorkerTool(name) {
+  try {
+    requireWorkerTool.resolve(name)
+    return true
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error
+    return false
+  }
+}
+
+function workerConfig(env) {
+  const { unstable_readConfig } = requireWorkerTool('wrangler')
+  return unstable_readConfig({ config: fileURLToPath(new URL('wrangler.toml', workerRoot)), env })
+}
+
+test('Wrangler resolves redirect rejection for both test and live', {
+  skip: !hasWorkerTool('wrangler') && 'Wrangler unavailable',
+}, () => {
+  for (const [mode, vars] of [['test', sandbox], ['live', live]]) {
+    const config = workerConfig(mode)
+    assert.equal(config.name, 'verygood-au-stripe-webhook-' + mode)
+    assert.deepEqual({ ...config.vars }, vars)
+    assert.ok(config.compatibility_flags.includes('fetch_redirect_error'), mode)
+  }
+})
+
+test('workerd reaches Appwrite and rejects redirects without following them', {
+  skip: !(hasWorkerTool('wrangler') && hasWorkerTool('miniflare')) && 'Wrangler or Miniflare unavailable',
+}, async () => {
+  const config = workerConfig('test')
+  const { Miniflare, convertV4MiniflareOptions } = requireWorkerTool('miniflare')
+  const calls = []
+  let redirect = false
+  const options = {
+    cf: false, host: '127.0.0.1', modules: true, bindings: config.vars,
+    script: readFileSync(new URL('src/index.mjs', workerRoot), 'utf8'),
+    compatibilityDate: config.compatibility_date,
+    compatibilityFlags: config.compatibility_flags,
+    async outboundService(req) {
+      calls.push(req.url)
+      if (redirect) return Response.redirect('https://other.invalid/', 302)
+      return execution(400)
+    },
+  }
+  const mf = new Miniflare(convertV4MiniflareOptions ? convertV4MiniflareOptions(options) : options)
+  const post = () => mf.dispatchFetch('https://relay.invalid' + route, {
+    method: 'POST', headers: { 'stripe-signature': 'invalid' }, body: '{}',
+  })
+  try {
+    const target = endpoint + '/functions/' + sandbox.APPWRITE_FUNCTION_ID + '/executions'
+    const first = await post()
+    assert.equal(first.status, 400)
+    assert.deepEqual(calls, [target])
+    redirect = true
+    assert.equal((await post()).status, 503)
+    assert.deepEqual(calls, [target, target])
+  } finally {
+    await mf.dispose()
+  }
 })
