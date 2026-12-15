@@ -73,6 +73,19 @@ test('card start accepts both Stripe paths for the verified session and returns 
   }
 })
 
+test('only test and live Stripe IDs bound to the supplied URL can open Checkout', async () => {
+  for (const path of ['c', 'g']) {
+    const sessionId = 'cs_live_client_42'
+    const url = 'https://checkout.stripe.com/' + path + '/pay/' + sessionId + '?lang=en#ok'
+    result = { status: 'pending', sessionId, url }
+    assert.deepEqual(await client.cardAction('checkout-start', reference), { status: 'pending', url })
+    for (const bad of ['cs_other_client_42', 'cs_live_', 'cs_test_client_42']) {
+      result = { status: 'pending', sessionId: bad, url: bad.startsWith('cs_test_') ? url : url.replace(sessionId, bad) }
+      await assert.rejects(client.cardAction('checkout-start', reference), /RESERVATION_API_INVALID_RESPONSE/)
+    }
+  }
+})
+
 test('unsafe redirects and session ID suffixes cannot cross the client boundary', async () => {
   const id = 'cs_test_client_42'
   for (const url of [

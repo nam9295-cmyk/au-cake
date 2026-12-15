@@ -1,4 +1,4 @@
-import { assertPrivateTables, providerEventId, checkoutAccess, requireSandbox, sandboxConfig, storeProviderEvent } from './au-checkout-storage.js'
+import { assertPrivateTables, providerEventId, checkoutAccess, requireCheckout, checkoutConfig, storeProviderEvent, validSessionId, validStripeKey, validWebhookSecret } from './au-checkout-storage.js'
 import { adminOrder, prepareCheckout, reconcileCheckout, reconcileRefunds } from './au-checkout-settlement.js'
 import { ReservationApiError } from './reservation-error.js'
 
@@ -12,11 +12,11 @@ const actions = new Set(['checkout-start', 'checkout-status', 'checkout-retry'])
 export const isCheckoutAction = action => actions.has(action)
 
 function requireWebhookSecret(env) {
-  if (typeof env.STRIPE_WEBHOOK_SECRET !== 'string' || !/^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET)) unavailable()
+  if (!validWebhookSecret(env.STRIPE_WEBHOOK_SECRET)) unavailable()
 }
 
-async function client(env, stripeHttpClient) {
-  if (typeof env.STRIPE_SECRET_KEY !== 'string' || !/^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_SECRET_KEY)) unavailable()
+async function client(env, checkout, stripeHttpClient) {
+  if (!validStripeKey(checkout.environment, env.STRIPE_SECRET_KEY)) unavailable()
   const { default: Stripe } = await import('stripe')
   return new Stripe(env.STRIPE_SECRET_KEY, {
     maxNetworkRetries: 0, timeout: 10_000, telemetry: false,
@@ -26,7 +26,7 @@ async function client(env, stripeHttpClient) {
 
 async function checkAccount(stripe, config) {
   // A direct-account Checkout Session doesn't carry the signing key's account.
-  if ((await stripe.accounts.retrieve()).id !== requireSandbox(config).accountId) unavailable()
+  if ((await stripe.accounts.retrieve()).id !== requireCheckout(config).accountId) unavailable()
 }
 
 export function checkoutFailure(res, error) {
@@ -45,14 +45,14 @@ export async function checkoutRequest({ body, db, config, env, userId, now, stri
       Object.keys(data).some(k => !['requestId', 'attemptId'].includes(k)) ||
       typeof data.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.requestId) ||
       typeof data.attemptId !== 'string' || !/^[a-f0-9]{32}$/.test(data.attemptId)) invalid()
-  if (action === 'checkout-status') config = { ...config, checkout: sandboxConfig(env, true) }
+  if (action === 'checkout-status') config = { ...config, checkout: checkoutConfig(env, true) }
   else {
     requireWebhookSecret(env)
     if (env.AU_RENEWAL_WRITES_ENABLED !== 'true' || env.AU_STRIPE_RETURN_ORIGIN !== auOrigin) unavailable()
   }
   const access = await checkoutAccess(db, config, data.requestId, userId, checkoutGuestToken)
   const context = { action, attemptId: data.attemptId, db, config, access, userId, now, preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' }
-  const stripe = await client(env, stripeHttpClient)
+  const stripe = await client(env, requireCheckout(config), stripeHttpClient)
   let prepared = await prepareCheckout(context, auOrigin)
   if (prepared.status && !prepared.sessionId) return { status: prepared.status }
   await checkAccount(stripe, config)
@@ -72,28 +72,29 @@ export async function stripeWebhook({ req, res, env, services, now, stripeHttpCl
     const raw = req.bodyBinary
     if (typeof signature !== 'string' || !signature || !(raw instanceof Uint8Array) || !raw.byteLength) invalid()
     requireWebhookSecret(env)
-    const stripe = await client(env, stripeHttpClient)
+    const checkout = checkoutConfig(env, true)
+    if (!checkout) unavailable()
+    const stripe = await client(env, checkout, stripeHttpClient)
     let event
     try { event = stripe.webhooks.constructEvent(raw, signature, env.STRIPE_WEBHOOK_SECRET) }
     catch { invalid() }
-    const sandbox = sandboxConfig(env, true)
-    if (!sandbox) unavailable()
     const object = event.data?.object
-    if (event.object !== 'event' || event.livemode !== false ||
-        (event.account != null && event.account !== sandbox.accountId) || typeof object?.id !== 'string') invalid()
+    if (event.object !== 'event' || event.livemode !== checkout.livemode ||
+        (object?.livemode !== undefined && object.livemode !== checkout.livemode) ||
+        (event.account != null && event.account !== checkout.accountId) || typeof object?.id !== 'string') invalid()
     let reference
     if (refunds.has(event.type)) {
-      if (object.object !== 'refund' || object.livemode === true || object.currency !== 'aud' ||
+      if (object.object !== 'refund' || object.currency !== 'aud' ||
           !/^re_[A-Za-z0-9_]{1,252}$/.test(object.id) || typeof object.payment_intent !== 'string' ||
           !/^pi_[A-Za-z0-9_]{1,252}$/.test(object.payment_intent)) invalid()
       reference = { paymentIntentId: object.payment_intent, refundId: object.id }
     } else {
       if (!sessions.has(event.type) || object.object !== 'checkout.session' ||
-          !/^cs_test_[A-Za-z0-9_]{1,247}$/.test(object.id)) invalid()
+          !validSessionId(checkout.environment, object.id)) invalid()
       reference = { sessionId: object.id }
     }
     const { db, config } = services()
-    const scoped = { ...config, checkout: sandbox }
+    const scoped = { ...config, checkout }
     const { event: receipt } = await storeProviderEvent(db, scoped, {
       eventId: event.id, type: event.type, ...reference,
     }, now)
@@ -122,8 +123,8 @@ export async function adminCheckout({ body, db, config, env, now, stripeHttpClie
   const { action, data } = body
   if (Object.keys(body).some(k => !['action','data'].includes(k)) ||
       !data || typeof data !== 'object' || Array.isArray(data)) invalid()
-  config = { ...config, checkout: sandboxConfig(env, true) }
-  const { databaseId, accountId, environment } = requireSandbox(config)
+  config = { ...config, checkout: checkoutConfig(env, true) }
+  const { databaseId, accountId, environment } = requireCheckout(config)
   await assertPrivateTables(db, databaseId)
   const context = { db, config, now, action }
   const reconcile = action === 'admin-checkout-reconcile'
@@ -135,7 +136,7 @@ export async function adminCheckout({ body, db, config, env, now, stripeHttpClie
       databaseId, collectionId: 'au_provider_events', documentId: providerEventId(config, eventId),
     })
     if (event.environment !== environment || event.accountId !== accountId || event.eventId !== eventId) invalid()
-    if (reconcile) await processReceipt({ ...context, event }, await client(env, stripeHttpClient))
+    if (reconcile) await processReceipt({ ...context, event }, await client(env, requireCheckout(config), stripeHttpClient))
     return { status: reconcile ? 'processed' : event.status }
   }
   const allowed = reconcile ? ['requestId','sessionId','releaseUnstarted']
@@ -156,7 +157,7 @@ export async function adminCheckout({ body, db, config, env, now, stripeHttpClie
   if (sessionId !== undefined && (summary.creation !== 'unknown' || typeof sessionId !== 'string' || !sessionId)) invalid()
   const id = sessionId ?? attempt.stripeSessionId
   if (!id) return summary
-  const stripe = await client(env, stripeHttpClient)
+  const stripe = await client(env, requireCheckout(config), stripeHttpClient)
   await checkAccount(stripe, config)
   await reconcileCheckout({ ...context, attemptId: attempt.$id }, stripe, id)
   const latest = await adminOrder(context, requestId)

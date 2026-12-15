@@ -121,7 +121,7 @@ export function cardAction(action: CardAction, reference: CardReference): Promis
     }
     if (action === 'checkout-start' && row.status === 'pending') {
       if (typeof row.url !== 'string') invalid()
-      const match = /^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/(cs_test_[a-zA-Z0-9_]+)(?:[?#][^\s]*)?$/.exec(row.url)
+      const match = /^https:\/\/checkout\.stripe\.com\/[cg]\/pay\/(cs_(?:test|live)_[a-zA-Z0-9_]+)(?:[?#][^\s]*)?$/.exec(row.url)
       if (!match || match[1] !== row.sessionId) invalid()
       return { status: row.status, url: row.url }
     }

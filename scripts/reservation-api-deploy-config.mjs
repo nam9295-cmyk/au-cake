@@ -1,3 +1,4 @@
+import { checkoutConfig, validStripeKey, validWebhookSecret } from '../appwrite-functions/reservation-api/src/au-checkout-storage.js'
 import { assertCustomerAccountTestTarget } from './customer-account-test-target.mjs'
 import { resolveAppwriteControlConfig } from './appwrite-control-endpoint.mjs'
 import { customCakeDeployment } from './custom-cake-deploy-config.mjs'
@@ -66,6 +67,10 @@ function transactionCompatibleRuntime(env, customerAccountTest) {
     if (env.APPWRITE_RESERVATION_API_RUNTIME !== 'node-22' || env.CUSTOMER_ACCOUNT_ENABLED === 'true' || Object.entries(env).some(([key,value]) => key.startsWith('CUSTOM_CAKE_') && key.endsWith('_ENABLED') && value === 'true')) throw new Error('Customer account test runtime/flags rejected.')
     return 'node-22'
   }
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED === 'true') {
+    if (env.APPWRITE_RESERVATION_API_RUNTIME !== 'node-22') throw new Error('APPWRITE_RESERVATION_API_RUNTIME must be node-22 for Stripe.')
+    return 'node-22'
+  }
   const value = String(env.APPWRITE_RESERVATION_API_RUNTIME || 'node-16.0').trim()
   if (env.CUSTOM_CAKE_BACKEND_DEPLOY_ENABLED === 'true') {
     if (value !== 'node-22') throw new Error('APPWRITE_RESERVATION_API_RUNTIME must explicitly be node-22 for custom backend deployment.')
@@ -105,7 +110,40 @@ function couponHmacSecret(env) {
   return encoded
 }
 
+const stripeSecrets = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET']
+const renewalFlags = ['AU_RENEWAL_WRITES_ENABLED', 'AU_RENEWAL_PREORDERS_ENABLED']
+
+function stripeRequired(env) {
+  const prefix = env.AU_STRIPE_ENVIRONMENT === 'live' ? 'AU_STRIPE_LIVE_' : 'AU_STRIPE_SANDBOX_'
+  return ['AU_STRIPE_ENVIRONMENT', 'AU_STRIPE_RETURN_ORIGIN', ...stripeSecrets,
+    prefix + 'ACCOUNT_ID', prefix + 'PROJECT_ID', prefix + 'DATABASE_ID']
+}
+
+function stripeVariables(env) {
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED !== 'true') return {}
+  const keys = [...stripeRequired(env), ...renewalFlags.filter(key => env[key] !== undefined)]
+  return {
+    AU_STRIPE_CHECKOUT_ENABLED: env.AU_STRIPE_CHECKOUT_ENABLED ?? 'false',
+    ...Object.fromEntries(keys.map(key => [key, env[key]])),
+  }
+}
+
+function validateStripeDeployment(env, variables) {
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED !== 'true') return
+  // Validate the entire input for collisions, then only forward the selected mode.
+  const scope = checkoutConfig({ ...env, ...variables, MARKET: env.MARKET ?? 'AU',
+    APPWRITE_FUNCTION_PROJECT_ID: env.APPWRITE_PROJECT_ID }, true)
+  if (!scope) throw new Error('Invalid Stripe checkout environment, account, project, database or enable flag.')
+  if (!validStripeKey(scope.environment, variables.STRIPE_SECRET_KEY)) throw new Error('Invalid STRIPE_SECRET_KEY for this environment.')
+  if (!validWebhookSecret(variables.STRIPE_WEBHOOK_SECRET)) throw new Error('Invalid STRIPE_WEBHOOK_SECRET.')
+  if (variables.AU_STRIPE_RETURN_ORIGIN !== 'https://au.verygood-chocolate.com') throw new Error('Invalid AU_STRIPE_RETURN_ORIGIN.')
+  for (const key of renewalFlags) {
+    if (key in variables && !['true', 'false'].includes(variables[key])) throw new Error(key + ' must be true or false.')
+  }
+}
+
 export function isSecretFunctionVariable(key) {
+  if (stripeSecrets.includes(key)) return true
   return key === 'CALENDAR_VIEW_PIN' || key === 'CALENDAR_TOKEN_SECRET' || key === 'REVIEW_COUPON_HMAC_SECRET' || key === 'CUSTOM_CAKE_PHOTO_TOKEN_HMAC_SECRET' || key === 'REVIEW_ADMIN_USER_IDS' || key === 'APPWRITE_ADMIN_USER_IDS'
 }
 
@@ -115,6 +153,8 @@ export function resolveDeployConfig(env = {}, { customerAccountTest = false } = 
   const custom = customCakeDeployment(env, 'api', FUNCTION_SCOPES)
   const cakeDatabaseId = resourceId(env, 'APPWRITE_CAKE_DATABASE_ID')
   const kidsDatabaseId = resourceId(env, 'APPWRITE_KIDS_DATABASE_ID')
+  const stripe = stripeVariables(env)
+  validateStripeDeployment(env, stripe)
   const pin = required(env, 'CALENDAR_VIEW_PIN')
   const tokenSecret = required(env, 'CALENDAR_TOKEN_SECRET')
   if (!/^\d{6}$/.test(pin)) throw new Error('CALENDAR_VIEW_PIN must contain exactly 6 digits.')
@@ -130,6 +170,7 @@ export function resolveDeployConfig(env = {}, { customerAccountTest = false } = 
     ...(env.CUSTOM_CAKE_BACKEND_DEPLOY_ENABLED === 'true' ? { customCakeFunctionOptions: custom.functionOptions } : {}),
     runtimeVariables: {
       ...custom.runtimeVariables,
+      ...stripe,
       CUSTOMER_ACCOUNT_ENABLED: env.CUSTOMER_ACCOUNT_ENABLED === 'true' ? 'true' : 'false',
       APPWRITE_ADMIN_USER_IDS: String(env.APPWRITE_ADMIN_USER_IDS || ''),
       MARKET: String(env.MARKET || 'AU').trim(),
@@ -166,7 +207,8 @@ export function redactReservationDeploymentDiagnostic(value, secrets = []) {
     .sort((left, right) => right.length - left.length)
   for (const secret of orderedSecrets) output = output.split(secret).join('[REDACTED]')
   output = stripControls(output
-    .replace(/(REVIEW_COUPON_HMAC_SECRET|APPWRITE_API_KEY|CALENDAR_TOKEN_SECRET)\s*[=:]\s*[^\s]+/gi, '$1=[REDACTED]'))
+    .replace(/(REVIEW_COUPON_HMAC_SECRET|APPWRITE_API_KEY|CALENDAR_TOKEN_SECRET|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)["']?\s*[=:]\s*(?:"[^"]*"|'[^']*'|[^\s]+)/gi, '$1=[REDACTED]')
+    .replace(/(?:sk_(?:test|live)_|whsec_)[A-Za-z0-9_-]+/g, '[REDACTED]'))
   return output.slice(0, 1200)
 }
 
@@ -202,8 +244,19 @@ export function buildHealthFailureDiagnostic(execution = {}, secrets = []) {
 
 export function buildDryRunPlan(env = {}) {
   const custom = customCakeDeployment(env, 'api', FUNCTION_SCOPES)
+  const stripe = stripeVariables(env)
+  const requiredKeys = [...REQUIRED_APPLY_ENVIRONMENT]
+  let invalidStripe = false
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED === 'true') {
+    requiredKeys.push('APPWRITE_RESERVATION_API_RUNTIME', ...stripeRequired(env))
+    try {
+      transactionCompatibleRuntime(env, false)
+      validateStripeDeployment(env, stripe)
+    } catch { invalidStripe = true }
+  }
   const variableValues = {
     ...custom.runtimeVariables,
+    ...stripe,
       CUSTOMER_ACCOUNT_ENABLED: env.CUSTOMER_ACCOUNT_ENABLED === 'true' ? 'true' : 'false',
       APPWRITE_ADMIN_USER_IDS: String(env.APPWRITE_ADMIN_USER_IDS || ''),
     MARKET: env.MARKET || 'AU',
@@ -221,8 +274,8 @@ export function buildDryRunPlan(env = {}) {
     network: false,
     dotenvLoaded: false,
     collectionPermissionChanges: false,
-    requiredApplyEnvironment: [...REQUIRED_APPLY_ENVIRONMENT],
-    wouldFailApply: REQUIRED_APPLY_ENVIRONMENT.some((key) => !String(env[key] || '').trim()),
+    requiredApplyEnvironment: requiredKeys,
+    wouldFailApply: invalidStripe || requiredKeys.some((key) => !String(env[key] || '').trim()),
     function: {
       id: maskValue(env.APPWRITE_RESERVATION_API_FUNCTION_ID || 'reservation-api'),
       runtime: env.APPWRITE_RESERVATION_API_RUNTIME || 'node-16.0',
@@ -230,7 +283,7 @@ export function buildDryRunPlan(env = {}) {
       scopes: custom.functionOptions.scopes || [...FUNCTION_SCOPES],
       ...(custom.functionOptions.schedule ? { schedule: custom.functionOptions.schedule, customRuntimePrerequisite: 'Operator must verify self-hosted node-22 availability before deployment.' } : {}),
       variableNames: Object.keys(variableValues),
-      maskedVariables: Object.fromEntries(Object.entries(variableValues).map(([key, value]) => [key, maskValue(value)])),
+      maskedVariables: Object.fromEntries(Object.entries(variableValues).map(([key, value]) => [key, stripeSecrets.includes(key) && value ? '••••' : maskValue(value)])),
     },
     notes: [
       'No Appwrite client or network operation is created in dry-run mode.',

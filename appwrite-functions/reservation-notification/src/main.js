@@ -1021,6 +1021,7 @@ async function checkoutMail({ req, res, event, env, createReservationRepository,
   const db = env.APPWRITE_CAKE_DATABASE_ID
   const trigger = req.headers['x-appwrite-event']
   if (trigger !== 'databases.' + db + '.collections.au_checkout_outbox.documents.' + id + '.create' &&
+      trigger !== 'tablesdb.' + db + '.tables.au_checkout_outbox.rows.' + id + '.create' &&
       trigger !== 'databases.' + db + '.tables.au_checkout_outbox.rows.' + id + '.create') return skip()
   try {
     const store = createReservationRepository({ req, env })

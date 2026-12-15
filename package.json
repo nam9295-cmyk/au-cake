@@ -61,6 +61,7 @@
     "test:csv-security": "TMP_DIR=/tmp/au-cake-csv-test-$(date +%s); VITE_MARKET=AU npx tsc tests/csv-security.test.ts --ignoreConfig --module NodeNext --moduleResolution NodeNext --target ES2022 --types node --outDir $TMP_DIR --skipLibCheck && mkdir -p $TMP_DIR/appwrite-functions/reservation-api/src && cp appwrite-functions/reservation-api/src/chocolate-products.js appwrite-functions/reservation-api/src/au-renewal.js appwrite-functions/reservation-api/src/au-renewal-reader.js appwrite-functions/reservation-api/src/au-renewal-catalog.js appwrite-functions/reservation-api/src/au-renewal-seo.js appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js appwrite-functions/reservation-api/src/reservation-error.js appwrite-functions/reservation-api/src/manual-order.js $TMP_DIR/appwrite-functions/reservation-api/src/ && VITE_MARKET=AU node --test $TMP_DIR/tests/csv-security.test.js",
     "preview": "vite preview",
     "setup:appwrite": "node scripts/setup-appwrite.mjs",
+    "migrate:au-checkout-schema": "node scripts/migrate-au-checkout-schema.mjs",
     "migrate:au-email-schema": "node scripts/migrate-au-email-schema.mjs",
     "ensure:cupcake-finish-schema": "node scripts/ensure-cupcake-finish-attribute.mjs",
     "ensure:individual-packaging-schema": "node scripts/ensure-individual-packaging-attributes.mjs",

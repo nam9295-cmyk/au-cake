@@ -1,4 +1,4 @@
-import { checkoutSchema, isPrivateCheckoutCollection } from './au-checkout-storage.js'
+import { checkoutDatabaseId, checkoutSchema, isPrivateCheckoutCollection } from './au-checkout-storage.js'
 import {Query} from 'node-appwrite'
 export const CUSTOMER_OWNER_ATTRIBUTE = Object.freeze({key:'customerUserId',type:'string',size:36,required:false})
 export const CUSTOMER_OWNER_INDEX = Object.freeze({key:'customerUser_created_idx',type:'key',attributes:['customerUserId','$createdAt'],orders:['ASC','DESC']})
@@ -54,7 +54,7 @@ export async function assertCustomerResourceInventory(databases,env,resources) {
   for(const {databaseId,collections:items} of inventories)for(const collection of items) {
     const key=`${databaseId}/${collection?.$id}`
     // An explicitly scoped payment store must stay server-only, even when card creation is switched off.
-    if (databaseId === resources.ownershipTarget.databaseId && databaseId === env.AU_STRIPE_SANDBOX_DATABASE_ID &&
+    if (databaseId === resources.ownershipTarget.databaseId && databaseId === checkoutDatabaseId(env) &&
         Object.hasOwn(checkoutSchema, collection?.$id)) {
       if (classified.has(key) || !isPrivateCheckoutCollection(collection)) throw Error('CUSTOMER_ACCOUNT_UNSAFE_ACL')
       classified.add(key)

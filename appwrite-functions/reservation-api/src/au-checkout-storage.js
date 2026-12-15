@@ -5,7 +5,7 @@ import { requireGiftCouponReader } from './au-renewal-storage.js'
 import { readRenewalDocument } from './au-renewal-reader.js'
 import { ReservationApiError } from './reservation-error.js'
 
-// Local schema only. The reservations collection gains nullable checkoutMethod,
+// Shared with the additive schema migration. The reservations collection gains nullable checkoutMethod,
 // checkoutStage, checkoutQuoteHash, checkoutAttemptNumber, refundedCents and checkoutState. A reservation's $id is its requestId.
 export const checkoutSchema = {
   au_payments: {
@@ -55,29 +55,56 @@ const unavailable = () => { throw new ReservationApiError('CHECKOUT_UNAVAILABLE'
 const conflict = () => { throw new ReservationApiError('REQUEST_ID_CONFLICT', 409) }
 const isResourceId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(value)
 
-export function sandboxConfig(env, existing = false) {
-  const enabled = env.AU_STRIPE_CHECKOUT_ENABLED === 'true' ||
-    (existing && env.AU_STRIPE_CHECKOUT_ENABLED === 'false')
-  if (env.MARKET !== 'AU' || !enabled ||
-      env.AU_STRIPE_ENVIRONMENT !== 'sandbox' || typeof env.AU_STRIPE_SANDBOX_ACCOUNT_ID !== 'string' ||
-      !/^acct_[a-zA-Z0-9]{1,59}$/.test(env.AU_STRIPE_SANDBOX_ACCOUNT_ID) ||
-      Object.entries(env).some(([key, id]) => key.endsWith('_TABLE_ID') && Object.hasOwn(checkoutSchema, id)) ||
-      !isResourceId(env.APPWRITE_FUNCTION_PROJECT_ID) ||
-      env.AU_STRIPE_SANDBOX_PROJECT_ID !== env.APPWRITE_FUNCTION_PROJECT_ID ||
-      !isResourceId(env.APPWRITE_CAKE_DATABASE_ID) || env.APPWRITE_CAKE_DATABASE_ID === 'verygood_cake_au' ||
-      env.AU_STRIPE_SANDBOX_DATABASE_ID !== env.APPWRITE_CAKE_DATABASE_ID) return null
-  return {
-    environment: 'sandbox', accountId: env.AU_STRIPE_SANDBOX_ACCOUNT_ID,
-    databaseId: env.APPWRITE_CAKE_DATABASE_ID, projectId: env.APPWRITE_FUNCTION_PROJECT_ID,
-  }
+export function checkoutDatabaseId(env) {
+  if (env.AU_STRIPE_ENVIRONMENT === 'sandbox') return env.AU_STRIPE_SANDBOX_DATABASE_ID
+  if (env.AU_STRIPE_ENVIRONMENT === 'live') return env.AU_STRIPE_LIVE_DATABASE_ID
 }
 
-export function requireSandbox(config) {
-  const sandbox = config.checkout
-  if (config.market !== 'AU' || sandbox?.environment !== 'sandbox' || sandbox.databaseId !== config.cakeDatabaseId) {
+export function checkoutConfig(env, existing = false) {
+  const environment = env.AU_STRIPE_ENVIRONMENT
+  const enabled = env.AU_STRIPE_CHECKOUT_ENABLED === 'true' ||
+    (existing === true && env.AU_STRIPE_CHECKOUT_ENABLED === 'false')
+  if (env.MARKET !== 'AU' || !enabled || !['sandbox', 'live'].includes(environment) ||
+      Object.entries(env).some(([key, id]) => key.endsWith('_TABLE_ID') && Object.hasOwn(checkoutSchema, id))) return null
+
+  const livemode = environment === 'live'
+  const prefix = livemode ? 'AU_STRIPE_LIVE_' : 'AU_STRIPE_SANDBOX_'
+  const accountId = env[prefix + 'ACCOUNT_ID']
+  const projectId = env[prefix + 'PROJECT_ID']
+  const databaseId = checkoutDatabaseId(env)
+  if (typeof accountId !== 'string' || !/^acct_[a-zA-Z0-9]{1,59}$/.test(accountId) ||
+      !isResourceId(projectId) || projectId !== env.APPWRITE_FUNCTION_PROJECT_ID ||
+      !isResourceId(databaseId) || databaseId !== env.APPWRITE_CAKE_DATABASE_ID) return null
+  if (livemode) {
+    if (databaseId === 'ca_test_cake_au' || databaseId === env.AU_STRIPE_SANDBOX_DATABASE_ID ||
+        accountId === env.AU_STRIPE_SANDBOX_ACCOUNT_ID) return null
+  } else if (databaseId === 'verygood_cake_au') return null
+  return { environment, livemode, accountId, databaseId, projectId }
+}
+
+export function requireCheckout(config) {
+  const checkout = config.checkout
+  if (config.market !== 'AU' || !['sandbox', 'live'].includes(checkout?.environment) ||
+      checkout.livemode !== (checkout.environment === 'live') || checkout.databaseId !== config.cakeDatabaseId) {
     throw new ReservationApiError('CHECKOUT_DISABLED', 503)
   }
-  return sandbox
+  return checkout
+}
+
+export function validStripeKey(environment, key) {
+  if (typeof key !== 'string') return false
+  return environment === 'live' ? /^sk_live_[A-Za-z0-9]+$/.test(key)
+    : environment === 'sandbox' && /^sk_test_[A-Za-z0-9]+$/.test(key)
+}
+
+export function validWebhookSecret(value) {
+  return typeof value === 'string' && /^whsec_[A-Za-z0-9]+$/.test(value)
+}
+
+export function validSessionId(environment, id) {
+  if (typeof id !== 'string') return false
+  return environment === 'live' ? /^cs_live_[A-Za-z0-9_]{1,247}$/.test(id)
+    : environment === 'sandbox' && /^cs_test_[A-Za-z0-9_]{1,247}$/.test(id)
 }
 
 export function isPrivateCheckoutCollection(collection) {
@@ -94,7 +121,7 @@ export async function assertPrivateTables(db, databaseId) {
 // Never sign a caller-selected ID. A lost create response can be recovered with
 // the original pair, but neither the reservation number nor the UUID is a grant.
 function guestToken(config, requestId) {
-  const { projectId, databaseId, accountId } = requireSandbox(config)
+  const { projectId, databaseId, accountId } = requireCheckout(config)
   return createHmac('sha256', config.reviewCouponHmacSecret)
     .update(JSON.stringify(['au-pickup-guest-v1', projectId, databaseId, accountId, requestId]))
     .digest('base64url')
@@ -106,7 +133,7 @@ export function issueCheckoutGuestAccess(config) {
 }
 
 export async function checkoutAccess(db, config, requestId, userId, token) {
-  const { databaseId, accountId, environment } = requireSandbox(config)
+  const { databaseId, accountId, environment } = requireCheckout(config)
   if (userId) {
     if (token !== undefined || !isResourceId(userId)) throw new ReservationApiError('INVALID_CHECKOUT')
   } else if (!secureTextEqual(token, guestToken(config, requestId))) {
@@ -226,12 +253,12 @@ export async function readCheckout(db, config, access, row, input) {
 
 // Internal insert-only inbox. Signature checking and processing are separate.
 export function providerEventId(config, eventId) {
-  const { environment, accountId } = requireSandbox(config)
+  const { environment, accountId } = requireCheckout(config)
   return hash(environment, accountId, eventId).slice(0, 32)
 }
 
 export async function storeProviderEvent(db, config, { eventId, type, sessionId = null, refundId = null, paymentIntentId = null }, now) {
-  const { environment, accountId, databaseId } = requireSandbox(config)
+  const { environment, accountId, databaseId } = requireCheckout(config)
   if (typeof eventId !== 'string' || !/^evt_[a-zA-Z0-9_]{1,251}$/.test(eventId) ||
       typeof type !== 'string' || !/^[a-z0-9_.]{1,128}$/.test(type)) throw new ReservationApiError('INVALID_PROVIDER_EVENT')
   await assertPrivateTables(db, databaseId)

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
-import { createCake, createReservationHandler } from '../../appwrite-functions/reservation-api/src/main.js'
+import { createCake, createReservationHandler, resolveReservationConfig } from '../../appwrite-functions/reservation-api/src/main.js'
 import { issueCheckoutGuestAccess } from '../../appwrite-functions/reservation-api/src/au-checkout-storage.js'
 import { checkoutDb, env, options, order } from './au-checkout-database.mjs'
 
@@ -13,18 +13,24 @@ export const expired = 'checkout.session.expired'
 
 // Only the HTTP transport is fake. Exercise the SDK's real request encoding,
 // resource methods, error handling and raw webhook signature implementation.
-export async function fixture({ guest = false, coupon = false, db = checkoutDb() } = {}) {
+export async function fixture({ live = false, guest = false, coupon = false, db = checkoutDb() } = {}) {
   const config = { ...env, AU_STRIPE_RETURN_ORIGIN: origin,
-    STRIPE_SECRET_KEY: 'sk_test_' + secret(), STRIPE_WEBHOOK_SECRET: 'whsec_' + secret() }
-  const grant = guest ? issueCheckoutGuestAccess(options.runtimeConfig) : {}
+    STRIPE_SECRET_KEY: (live ? 'sk_live_' : 'sk_test_') + secret(), STRIPE_WEBHOOK_SECRET: 'whsec_' + secret() }
+  if (live) Object.assign(config, {
+    AU_STRIPE_ENVIRONMENT: 'live', AU_STRIPE_LIVE_ACCOUNT_ID: 'acct_isolatedFixture',
+    AU_STRIPE_LIVE_PROJECT_ID: env.APPWRITE_FUNCTION_PROJECT_ID, AU_STRIPE_LIVE_DATABASE_ID: env.APPWRITE_CAKE_DATABASE_ID,
+    AU_STRIPE_SANDBOX_DATABASE_ID: 'other-db',
+  })
+  const runtimeConfig = resolveReservationConfig(config)
+  const grant = guest ? issueCheckoutGuestAccess(runtimeConfig) : {}
   const input = coupon ? db.seedCoupon(typeof coupon === 'string' ? coupon : undefined) : order(guest ? { requestId: grant.requestId } : {})
-  const created = await createCake(db, input, { ...options,
+  const created = await createCake(db, input, { ...options, runtimeConfig,
     verifiedCustomerUserId: guest ? undefined : 'member-a', checkoutGuestToken: grant.checkoutGuestToken })
   const data = { requestId: created.id, attemptId: created.checkout.attemptId }
   const calls = [], posts = [], logs = [], responses = []
   const sessions = new Map()
   const f = { config, db, input, data, posts, calls, logs, responses, sessions, grant,
-    refunds: [], now: options.now, user: guest ? null : 'member-a', account: config.AU_STRIPE_SANDBOX_ACCOUNT_ID,
+    refunds: [], now: options.now, user: guest ? null : 'member-a', account: live ? config.AU_STRIPE_LIVE_ACCOUNT_ID : config.AU_STRIPE_SANDBOX_ACCOUNT_ID,
     row: () => db.all('reservations').find(row => row.$id === data.requestId),
     attempt: () => db.all('au_payments').find(row => row.$id === data.attemptId),
     outbox: () => db.all('au_checkout_outbox'),
@@ -45,10 +51,10 @@ export async function fixture({ guest = false, coupon = false, db = checkoutDb()
         for (const [name, value] of Object.entries(values)) {
           if (name.startsWith('metadata[')) metadata[name.slice(9, -1)] = value
         }
-        const id = 'cs_test_' + key
+        const id = (live ? 'cs_live_' : 'cs_test_') + key
         if (!sessions.has(id)) sessions.set(id, {
           object: 'checkout.session', id, metadata, client_reference_id: values.client_reference_id,
-          livemode: false, mode: values.mode, status: 'open', payment_status: 'unpaid', payment_intent: null,
+          livemode: live, mode: values.mode, status: 'open', payment_status: 'unpaid', payment_intent: null,
           currency: values.currency, amount_total: Number(values['line_items[0][price_data][unit_amount]']),
           url: 'https://checkout.stripe.com/c/pay/' + id + '#fixture',
           customer_details: { email: 'private-stripe@example.invalid' },
@@ -106,7 +112,7 @@ export async function fixture({ guest = false, coupon = false, db = checkoutDb()
   f.expire = () => Object.assign(f.session, { status: 'expired', payment_status: 'unpaid', url: null })
   const signer = new Stripe(config.STRIPE_SECRET_KEY, { httpClient: stripeHttpClient })
   f.webhook = (changes = {}, alter = req => req) => {
-    const event = { id: 'evt_first', object: 'event', livemode: false, type: completed,
+    const event = { id: 'evt_first', object: 'event', livemode: live, type: completed,
       data: { object: { id: f.session?.id ?? 'cs_test_unknown', object: 'checkout.session',
         payment_status: 'paid', extra: '원문 전용 개인 데이터' } }, ...changes }
     const payload = JSON.stringify(event, null, 2) + '\n'

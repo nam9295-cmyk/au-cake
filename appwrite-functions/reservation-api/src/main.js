@@ -1,6 +1,6 @@
 import {
   beginCheckout, checkoutAccess, issueCheckoutGuestAccess, readCheckout,
-  requireSandbox, sandboxConfig, saveCheckout,
+  requireCheckout, checkoutConfig, saveCheckout, validStripeKey, validWebhookSecret,
 } from './au-checkout-storage.js'
 import { adminCheckout, checkoutFailure, isAdminCheckout, checkoutRequest, isCheckoutAction, stripeWebhook } from './au-checkout-stripe.js'
 import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
@@ -56,7 +56,7 @@ function reservationResourceConfig(env = process.env) {
   return {
     cakeDatabaseId,
     market: env.MARKET,
-    checkout: sandboxConfig(env),
+    checkout: checkoutConfig(env),
     kidsDatabaseId: env.APPWRITE_KIDS_DATABASE_ID || cakeDatabaseId,
     cakeReservationsId: env.APPWRITE_CAKE_RESERVATIONS_TABLE_ID || 'reservations',
     settingsId: env.APPWRITE_SETTINGS_TABLE_ID || 'settings',
@@ -372,7 +372,7 @@ export async function createCake(databases, input, {
   assertNotManualOrder(input)
   const card = input != null && Object.hasOwn(input, 'checkout')
   if (card) {
-    requireSandbox(runtimeConfig)
+    requireCheckout(runtimeConfig)
     if (input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('INVALID_CHECKOUT')
   } else if (checkoutGuestToken !== undefined) throw new ReservationApiError('INVALID_CHECKOUT')
   const family = familyOrderInput(input)
@@ -970,8 +970,8 @@ return async ({ req, res, log, error }) => {
         weekendApproved: true,
         stripeCheckoutEnabled: Boolean(runtimeConfig.checkout && env.AU_RENEWAL_WRITES_ENABLED === 'true' &&
           env.AU_STRIPE_RETURN_ORIGIN === 'https://au.verygood-chocolate.com' &&
-          /^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_SECRET_KEY) &&
-          /^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET)),
+          validStripeKey(runtimeConfig.checkout.environment, env.STRIPE_SECRET_KEY) &&
+          validWebhookSecret(env.STRIPE_WEBHOOK_SECRET)),
         mochiFlavours: MOCHI_FLAVOURS.map(({ id, priceCents }) => ({ id, priceCents })),
       }
     }

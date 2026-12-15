@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fixture } from './fixtures/au-stripe.mjs'
 import { checkoutDb, options, order } from './fixtures/au-checkout-database.mjs'
 import { createCake } from '../appwrite-functions/reservation-api/src/main.js'
 import { buildBookingConfirmationPayload, buildBookingDeliveryPayload, createReservationNotificationHandler } from '../appwrite-functions/reservation-notification/src/main.js'
@@ -87,5 +88,44 @@ test('a confirmed booking flag alone cannot send a card reminder, while the same
     assert.equal(summary.targetDate, row.pickupDate)
     assert.equal(sent, reservation === pending ? 0 : 1)
     assert.equal(summary.sent, sent)
+  }
+})
+
+test('checkout outbox accepts exact TablesDB and legacy creates only, then acknowledges once', async () => {
+  for (const shape of ['tablesdb.cake-db.tables.au_checkout_outbox.rows.',
+    'databases.cake-db.tables.au_checkout_outbox.rows.', 'databases.cake-db.collections.au_checkout_outbox.documents.']) {
+    const f = await fixture()
+    await f.start()
+    f.pay()
+    await f.webhook()
+    const event = structuredClone(f.outbox()[0])
+    const trigger = shape + event.$id + '.create'
+    const sent = []
+    const handle = createReservationNotificationHandler({
+      env: { ...env, APPWRITE_CAKE_DATABASE_ID: 'cake-db' },
+      createReservationRepository: () => ({
+        getCheckoutIntent: async () => f.outbox()[0], getReservation: async () => f.row(),
+        acknowledgeCheckout: async () => { f.outbox()[0].status = 'sent' },
+      }),
+      createLedgerRepository: () => ({
+        async getOrCreatePending(identity) { return { kind: 'created', delivery: { ...identity, $id: 'delivery', attempts: 0 } } },
+        async markAttempt(row) { return row }, async markSent(row) { return row },
+      }),
+      createTransport: () => ({ async send(message) {
+        sent.push(message.template)
+        return { kind: 'accepted', providerMessageId: 'mock' }
+      } }),
+    })
+    const run = name => handle({ req: { bodyJson: event, headers: { 'x-appwrite-event': name, 'x-appwrite-trigger': 'event' } },
+      res: { json: body => body } })
+    for (const wrong of ['anything', trigger.replace('cake-db', 'other'), trigger.replace(event.$id, 'other'),
+      trigger.replace('.create', '.update'), trigger + '.extra', trigger.replace('au_checkout_outbox', 'other')]) {
+      assert.equal((await run(wrong)).skipped, 'stripe_checkout')
+    }
+    assert.equal(sent.length, 0)
+    assert.equal((await run(trigger)).result?.status, 'sent')
+    await run(trigger)
+    assert.equal(sent.length, 1)
+    assert.equal(f.outbox()[0].status, 'sent')
   }
 })

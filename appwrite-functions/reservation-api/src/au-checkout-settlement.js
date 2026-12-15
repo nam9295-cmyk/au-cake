@@ -2,7 +2,7 @@ import { Query } from 'node-appwrite'
 import { validateRenewalPickup } from './au-renewal-pickup.js'
 import { readRenewalDocument } from './au-renewal-reader.js'
 import { createHash } from 'node:crypto'
-import { attemptFor, beginCheckout, paymentKey, requireSandbox, verifyCoupon } from './au-checkout-storage.js'
+import { attemptFor, beginCheckout, paymentKey, requireCheckout, validSessionId, verifyCoupon } from './au-checkout-storage.js'
 import { ReservationApiError } from './reservation-error.js'
 
 const unavailable = () => { throw new ReservationApiError('CHECKOUT_UNAVAILABLE', 503) }
@@ -50,7 +50,7 @@ function metadata(attempt) {
 }
 
 async function records(tx, { config, access, userId }, id) {
-  const { environment, accountId } = requireSandbox(config)
+  const { environment, accountId } = requireCheckout(config)
   if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id)) conflict()
   const attempt = await tx.get('au_payments', id)
   if (access && (access.reservationId !== attempt.reservationId || access.ownerHash !== attempt.ownerHash)) {
@@ -121,7 +121,7 @@ export async function prepareCheckout(context, origin, accountVerified = false) 
 }
 
 function verifySession(session, attempt) {
-  if (!attempt.creationStartedAt || !attempt.creationBodyHash || session.livemode !== false || session.mode !== 'payment' ||
+  if (!attempt.creationStartedAt || !attempt.creationBodyHash || session.livemode !== (attempt.environment === 'live') || session.mode !== 'payment' ||
       session.client_reference_id !== attempt.reservationId || session.currency?.toLowerCase() !== 'aud' ||
       session.amount_total !== attempt.payableCents ||
       Object.entries(metadata(attempt)).some(([key, value]) => session.metadata?.[key] !== value)) conflict()
@@ -229,7 +229,7 @@ async function applySession(tx, context, session) {
 // Both signed notifications and authenticated returns must come through here.
 // Neither the event name nor a browser-supplied result is payment evidence.
 export async function reconcileCheckout(context, stripe, sessionId) {
-  if (typeof sessionId !== 'string' || !/^cs_test_[A-Za-z0-9_]{1,247}$/.test(sessionId)) conflict()
+  if (!validSessionId(requireCheckout(context.config).environment, sessionId)) conflict()
   const session = await stripe.checkout.sessions.retrieve(sessionId)
   if (session.id !== sessionId || session.object !== 'checkout.session') conflict()
   const { event, now } = context
@@ -315,7 +315,7 @@ async function reserveAgain(tx, context, row, attempt) {
 }
 
 async function refundTarget(tx, context, intent) {
-  const { accountId, environment } = requireSandbox(context.config)
+  const { accountId, environment } = requireCheckout(context.config)
   const link = await tx.optional('au_payment_claims', claimId({ accountId, environment }, 'intent', intent))
   if (!link || link.kind !== 'intent' || link.accountId !== accountId || link.environment !== environment ||
       link.providerId !== intent) conflict()
@@ -327,7 +327,7 @@ async function refundTarget(tx, context, intent) {
   return pair
 }
 
-async function sumRefunds(stripe, intent, expectedId) {
+async function sumRefunds(stripe, intent, expectedId, expectedLivemode) {
   const seen = new Set()
   let cursor, total = 0
   do {
@@ -336,7 +336,7 @@ async function sumRefunds(stripe, intent, expectedId) {
         (page.has_more && !page.data.length)) unavailable()
     for (const refund of page.data) {
       if (refund.object !== 'refund' || typeof refund.id !== 'string' || !/^re_[A-Za-z0-9_]{1,252}$/.test(refund.id) ||
-          refund.payment_intent !== intent || refund.currency !== 'aud' || refund.livemode === true ||
+          refund.payment_intent !== intent || refund.currency !== 'aud' || (refund.livemode !== undefined && refund.livemode !== expectedLivemode) ||
           !Number.isSafeInteger(refund.amount) || refund.amount <= 0 || seen.has(refund.id) ||
           !['pending','requires_action','failed','canceled','succeeded'].includes(refund.status)) conflict()
       seen.add(refund.id)
@@ -356,7 +356,7 @@ export async function reconcileRefunds(context, stripe, intent) {
   const time = now.toISOString()
   for (let round = 0; round < 4; round++) {
     const before = await atomic(context, tx => refundTarget(tx, context, intent))
-    const refundedCents = await sumRefunds(stripe, intent, event?.refundId)
+    const refundedCents = await sumRefunds(stripe, intent, event?.refundId, requireCheckout(config).livemode)
     const applied = await atomic(context, async tx => {
       if (event && (await tx.get('au_provider_events', event.$id)).status === 'processed') return true
       const { attempt, row } = await refundTarget(tx, context, intent)

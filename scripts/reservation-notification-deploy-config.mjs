@@ -48,6 +48,11 @@ function endpoint(env) {
 }
 
 function runtime(env) {
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED === 'true') {
+    if (env.APPWRITE_RESERVATION_NOTIFY_RUNTIME !== 'node-22') throw new Error('APPWRITE_RESERVATION_NOTIFY_RUNTIME must be node-22 for Stripe.')
+    if ((env.MARKET ?? 'AU') !== 'AU') throw new Error('Stripe outbox requires AU.')
+    return 'node-22'
+  }
   const value = String(env.APPWRITE_RESERVATION_NOTIFY_RUNTIME || 'node-16.0').trim()
   if (env.CUSTOM_CAKE_BACKEND_DEPLOY_ENABLED === 'true') {
     if (value !== 'node-22') throw new Error('APPWRITE_RESERVATION_NOTIFY_RUNTIME must explicitly be node-22 for custom backend deployment.')
@@ -119,7 +124,7 @@ export function resolveDeployConfig(env = {}) {
   }
 }
 
-export function buildReservationCreateEventGroups(resources, env = {}) {
+function reservationEvents(resources, env) {
   if (env.APPWRITE_RESERVATION_CREATE_EVENTS) {
     return [env.APPWRITE_RESERVATION_CREATE_EVENTS.split(',').map((event) => event.trim()).filter(Boolean)]
   }
@@ -135,6 +140,20 @@ export function buildReservationCreateEventGroups(resources, env = {}) {
       `databases.${classDatabaseId}.collections.${classReservationsId}.documents.*.create`,
     ],
   ]
+}
+
+export function buildReservationCreateEventGroups(resources, env = {}) {
+  const groups = reservationEvents(resources, env)
+  if (env.AU_STRIPE_BACKEND_DEPLOY_ENABLED !== 'true') return groups
+  if ((env.MARKET ?? 'AU') !== 'AU') throw new Error('Stripe outbox requires AU.')
+  // The deployer retries with the legacy family if TablesDB events are unsupported.
+  const db = resources.cakeDatabaseId
+  return groups.map(events => {
+    const trigger = events.some(name => name.startsWith('databases.'))
+      ? 'databases.' + db + '.collections.au_checkout_outbox.documents.*.create'
+      : 'tablesdb.' + db + '.tables.au_checkout_outbox.rows.*.create'
+    return events.includes(trigger) ? events : [...events, trigger]
+  })
 }
 
 export function buildFunctionPayload(runtimeName, events, execute = [], customCakeFunctionOptions = {}) {
@@ -155,6 +174,9 @@ export function buildFunctionPayload(runtimeName, events, execute = [], customCa
 
 export function buildDryRunPlan(env = {}) {
   const custom = customCakeDeployment(env, 'notification', FUNCTION_SCOPES)
+  const stripe = env.AU_STRIPE_BACKEND_DEPLOY_ENABLED === 'true'
+  const requiredKeys = [...REQUIRED_APPLY_ENVIRONMENT]
+  if (stripe) requiredKeys.push('APPWRITE_RESERVATION_NOTIFY_RUNTIME')
   const variableValues = {
     ...custom.runtimeVariables,
     MARKET: env.MARKET || 'AU',
@@ -175,8 +197,9 @@ export function buildDryRunPlan(env = {}) {
     network: false,
     dotenvLoaded: false,
     collectionPermissionChanges: false,
-    requiredApplyEnvironment: [...REQUIRED_APPLY_ENVIRONMENT],
-    wouldFailApply: REQUIRED_APPLY_ENVIRONMENT.some((key) => !String(env[key] || '').trim()),
+    requiredApplyEnvironment: requiredKeys,
+    wouldFailApply: (stripe && (env.APPWRITE_RESERVATION_NOTIFY_RUNTIME !== 'node-22' || (env.MARKET ?? 'AU') !== 'AU')) ||
+      requiredKeys.some((key) => !String(env[key] || '').trim()),
     function: {
       id: maskValue(env.APPWRITE_RESERVATION_NOTIFY_FUNCTION_ID || 'reservation-notification'),
       runtime: env.APPWRITE_RESERVATION_NOTIFY_RUNTIME || 'node-16.0',
