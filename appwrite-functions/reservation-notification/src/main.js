@@ -998,7 +998,64 @@ function safeHeaderValue(value, field) {
   return normalized
 }
 
+function paidCard(row, env) {
+  return env.MARKET === 'AU' && row?.checkoutMethod === 'stripe' && row.checkoutState === 'paid' &&
+    row.paymentStatus === '입금확인' && row.checkoutStage === 'ready' &&
+    Number.isSafeInteger(row.totalPriceCents) && row.totalPriceCents > 0
+}
+
+function matchingIntent(intent, row) {
+  return intent?.kind === 'checkout_paid' && intent.$id === row.$id && intent.reservationId === row.$id &&
+    typeof intent.attemptId === 'string' && /^[a-f0-9]{32}$/.test(intent.attemptId)
+}
+
+// An event is a pointer, never authority for an address, a price or a payment.
+// The sender's existing unique delivery key is also the recovery mechanism
+// when provider acceptance was recorded but outbox acknowledgement failed.
+async function checkoutMail({ req, res, event, env, createReservationRepository, createLedgerRepository, createTransport, now, log, error }) {
+  const skip = () => res.json({ ok: true, skipped: 'stripe_checkout' })
+  const id = event.$id
+  if (env.MARKET !== 'AU' || !APPWRITE_RESOURCE_ID.test(id || '') ||
+      req.headers?.['x-appwrite-trigger'] !== 'event' || event.status !== 'pending' ||
+      event.reservationId !== id || event.kind !== 'checkout_paid') return skip()
+  const db = env.APPWRITE_CAKE_DATABASE_ID
+  const trigger = req.headers['x-appwrite-event']
+  if (trigger !== 'databases.' + db + '.collections.au_checkout_outbox.documents.' + id + '.create' &&
+      trigger !== 'databases.' + db + '.tables.au_checkout_outbox.rows.' + id + '.create') return skip()
+  try {
+    const store = createReservationRepository({ req, env })
+    const current = async () => {
+      const intent = await store.getCheckoutIntent(id)
+      if (intent?.status !== 'pending' || intent.attemptId !== event.attemptId) return null
+      const reservation = await store.getReservation('cake', id)
+      if (!paidCard(reservation, env) || reservation.status !== '예약신청' ||
+          !matchingIntent(intent, reservation) || isManualOrderDocument(reservation)) return null
+      return buildBookingDeliveryPayload({
+        reservation, role: 'customer', from: env.RESEND_FROM_EMAIL, replyTo: env.RESEND_REPLY_TO_EMAIL || null,
+        checkoutIntent: intent, env,
+      })
+    }
+    const payload = await current()
+    if (!payload) return skip()
+    const delivery = await deliverBookingEmail({
+      payload, repository: createLedgerRepository({ req, env }), now: now(), log, error,
+      transport: { async send(message) {
+        const fresh = await current()
+        if (!fresh || fresh.payloadHash !== message.payloadHash) throw new Error('CHECKOUT_MESSAGES_DISABLED')
+        return createTransport({ apiKey: env.RESEND_API_KEY }).send(message)
+      } },
+    })
+    if (['sent', 'already_sent'].includes(delivery.status)) {
+      await store.acknowledgeCheckout(id, event.attemptId)
+      return res.json({ ok: true, result: { status: delivery.status } })
+    }
+    if (delivery.status === 'in_progress') return skip()
+  } catch { /* Keep private checkout data and transport errors out of responses. */ }
+  return res.json({ ok: false, code: 'CHECKOUT_EMAIL_UNAVAILABLE' }, 503)
+}
+
 export function buildBookingDeliveryPayload({
+  checkoutIntent,
   reservation,
   role,
   from,
@@ -1007,11 +1064,16 @@ export function buildBookingDeliveryPayload({
   env = process.env,
 } = {}) {
   if (isManualOrderDocument(reservation)) throw new Error('MANUAL_ORDER_MESSAGES_DISABLED')
+  const card = reservation?.checkoutMethod === 'stripe'
+  if (card && (role !== 'customer' || !paidCard(reservation, env) || reservation.status !== '예약신청' ||
+      !matchingIntent(checkoutIntent, reservation) || checkoutIntent.status !== 'pending')) {
+    throw new Error('CHECKOUT_MESSAGES_DISABLED')
+  }
   if (!reservation || (role !== 'operator' && role !== 'customer')) throw new Error('INVALID_BOOKING_DELIVERY_PAYLOAD')
   const sourceType = sourceTypeForReservation(reservation)
   const sourceId = sourceIdForReservation(reservation)
   const template = BOOKING_RECEIPT_TEMPLATES[role]
-  const templateVersion = role === 'operator'
+  const templateVersion = card ? 'stripe-payment-received-v1' : role === 'operator'
     ? BOOKING_OPERATOR_RECEIPT_TEMPLATE_VERSION
     : `${template}-${sourceType}-${BOOKING_CUSTOMER_RECEIPT_TEMPLATE_VERSION}`
   const to = role === 'operator'
@@ -1143,6 +1205,10 @@ function buildBookingConfirmationHtml(reservation, sourceType, config) {
 
 export function buildBookingConfirmationPayload({ reservation, sourceType, from, replyTo = null, env = process.env } = {}) {
   if (isManualOrderDocument(reservation)) throw new Error('MANUAL_ORDER_MESSAGES_DISABLED')
+  const card = reservation?.checkoutMethod === 'stripe'
+  if (card && (sourceType !== 'cake' || !paidCard(reservation, env) || reservation.status !== '예약확정')) {
+    throw new Error('CHECKOUT_MESSAGES_DISABLED')
+  }
   if (!reservation || !['cake', 'class'].includes(sourceType) || sourceTypeForReservation(reservation) !== sourceType) {
     throw new Error('INVALID_BOOKING_CONFIRMATION_PAYLOAD')
   }
@@ -1155,7 +1221,7 @@ export function buildBookingConfirmationPayload({ reservation, sourceType, from,
   const normalizedReplyTo = replyTo === null || replyTo === undefined || !String(replyTo).trim()
     ? null
     : normalizeRecipientEmail(replyTo)
-  const templateVersion = `${BOOKING_CONFIRMATION_TEMPLATE}-${sourceType}-${BOOKING_CONFIRMATION_TEMPLATE_VERSION}`
+  const templateVersion = card ? 'stripe-booking-confirmed-v1' : `${BOOKING_CONFIRMATION_TEMPLATE}-${sourceType}-${BOOKING_CONFIRMATION_TEMPLATE_VERSION}`
   const eventKey = buildEmailDeliveryEventKey({ template: BOOKING_CONFIRMATION_TEMPLATE, sourceType, sourceId })
   const text = paymentEmail?.text ?? buildBookingConfirmationText(reservation, sourceType, config)
   const html = paymentEmail?.html ?? buildBookingConfirmationHtml(reservation, sourceType, config)
@@ -1270,6 +1336,24 @@ export function createRuntimeReservationRepository({ req, env = process.env, cre
   const cakeReservationsId = runtimeResourceId(env, 'APPWRITE_CAKE_RESERVATIONS_TABLE_ID', 'reservations')
   const classReservationsId = runtimeResourceId(env, 'APPWRITE_KIDS_RESERVATIONS_TABLE_ID', 'class_reservations')
   return {
+    async getCheckoutIntent(documentId) {
+      return databases.getDocument({ databaseId: cakeDatabaseId, collectionId: 'au_checkout_outbox', documentId })
+    },
+    async acknowledgeCheckout(documentId, attemptId) {
+      const transactionId = (await databases.createTransaction()).$id
+      if (!APPWRITE_RESOURCE_ID.test(transactionId || '')) throw new Error('CHECKOUT_TRANSACTION_REQUIRED')
+      try {
+        const args = { databaseId: cakeDatabaseId, collectionId: 'au_checkout_outbox', documentId, transactionId }
+        const intent = await databases.getDocument(args)
+        if (intent.status === 'pending' && intent.attemptId === attemptId) {
+          await databases.updateDocument({ ...args, data: { status: 'sent' } })
+        }
+        await databases.updateTransaction({ transactionId, commit: true })
+      } catch (failure) {
+        try { await databases.updateTransaction({ transactionId, rollback: true }) } catch { /* already closed */ }
+        throw failure
+      }
+    },
     async getReservation(sourceType, reservationId) {
       if (!['cake', 'class'].includes(sourceType) || !APPWRITE_RESOURCE_ID.test(reservationId || '')) {
         throw new Error('BOOKING_CONFIRMATION_INVALID_RESERVATION')
@@ -1407,9 +1491,9 @@ async function handleBookingEmailAction({
   if (!input) return res.json({ ok: false, code: 'BOOKING_CONFIRMATION_INVALID_REQUEST' })
   const emailKind = isGenericAction ? input.emailKind : BOOKING_CONFIRMATION_TEMPLATE
 
-  let reservation
+  let reservation, reservations
   try {
-    const reservations = createReservationRepository({ req, env })
+    reservations = createReservationRepository({ req, env })
     reservation = await reservations.getReservation(input.sourceType, input.reservationId)
   } catch {
     return res.json({ ok: false, code: 'BOOKING_CONFIRMATION_RESERVATION_UNAVAILABLE' })
@@ -1417,6 +1501,16 @@ async function handleBookingEmailAction({
   if (isManualOrderDocument(reservation)) return res.json({ ok: false, code: 'MANUAL_ORDER_MESSAGES_DISABLED' })
   if (!reservation || sourceTypeForReservation(reservation) !== input.sourceType) {
     return res.json({ ok: false, code: 'BOOKING_CONFIRMATION_NOT_FOUND' })
+  }
+
+  if (reservation.checkoutMethod === 'stripe') {
+    const blocked = () => res.json({ ok: false, code: 'CHECKOUT_MESSAGES_DISABLED' })
+    if (emailKind !== BOOKING_CONFIRMATION_TEMPLATE || input.sourceType !== 'cake' ||
+        !paidCard(reservation, env) || reservation.status !== '예약확정') return blocked()
+    try {
+      const intent = await reservations.getCheckoutIntent(input.reservationId)
+      if (!matchingIntent(intent, reservation) || !['pending', 'sent'].includes(intent.status)) return blocked()
+    } catch { return blocked() }
   }
 
   if (body.action === 'get-booking-confirmation-status') {
@@ -1524,7 +1618,12 @@ export function createReservationNotificationHandler({
       })
     }
     const reservation = readReservation(req)
+    if (reservation?.kind === 'checkout_paid' || reservation?.$collectionId === 'au_checkout_outbox') {
+      return checkoutMail({ req, res, event: reservation, env, createReservationRepository, createLedgerRepository,
+        createTransport, now, log, error })
+    }
     if (isManualOrderDocument(reservation)) return res.json({ ok: true, skipped: 'manual_order' })
+    if (reservation?.checkoutMethod === 'stripe') return res.json({ ok: true, skipped: 'stripe_checkout' })
     const apiKey = env.RESEND_API_KEY
     const from = env.RESEND_FROM_EMAIL
     const operatorRecipients = parseRecipients(env.RESEND_TO_EMAILS)

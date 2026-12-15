@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict'
 import { buildCakeReservation } from '../appwrite-functions/reservation-api/src/business.js'
 import { buildAdminReservationUpdate } from '../src/lib/admin-reservation-edit.js'
 import { databases } from '../src/lib/appwrite.js'
-import { listClassReservations, listReservations, toReservation, updateReservation } from '../src/lib/repository.js'
+import { listClassReservations, listReservations, toReservation, toReservationList, updateReservation } from '../src/lib/repository.js'
 
 import { buildManualOrderData } from '../appwrite-functions/reservation-api/src/manual-order.js'
 
@@ -366,4 +366,24 @@ test('partial mixed stored envelope cannot downgrade while genuine nullable lega
   const hydrated = toReservation(legacy as never)
   assert.equal(hydrated.orderLines, undefined)
   assert.equal(hydrated.quantity, 5)
+})
+
+test('card hydration, builder and stale repository saves protect all settlement and quote fields', async t => {
+  const stored = { $id: crypto.randomUUID(), reservationNumber: 'CARD', customerName: 'Synthetic', customerPhone: '0412345678',
+    pickupDate: '2026-12-24', pickupTime: '11:35', productId: 'pound-cake', quantity: 1, totalPriceCents: 6000, totalPrice: 60,
+    checkoutMethod: 'stripe', checkoutState: 'partially_refunded', refundedCents: 3500,
+    paymentStatus: '입금확인', status: '예약확정', adminMemo: '' }
+  t.mock.method(databases, 'getDocument', async () => structuredClone(stored))
+  const writes = t.mock.method(databases, 'updateDocument', async () => { throw Error('DIRECT_DB_WRITE') })
+  const [row] = toReservationList([stored as never])
+  assert.equal(row.checkoutMethod, 'stripe')
+  assert.equal(row.checkoutState, 'partially_refunded')
+  assert.equal(row.refundedCents, 3500)
+  assert.deepEqual(buildAdminReservationUpdate(row, { adminMemo: 'edit' }), { adminMemo: 'edit' })
+  for (const patch of [{ paymentStatus: '입금대기' }, { checkoutState: 'paid' }, { quantity: 2 }, { productId: 'another' },
+    { totalPriceCents: 6001 }, { refundedCents: 0 }, { pickupTime: '13:00' }, { checkoutMethod: null }]) {
+    assert.throws(() => buildAdminReservationUpdate(row, patch as never))
+    await assert.rejects(updateReservation(row.id, patch as never))
+  }
+  assert.equal(writes.mock.callCount(), 0)
 })

@@ -229,3 +229,36 @@ test('drawer passes saved payment and booking status even after both unsaved sel
     assert.equal(saved.props.status, '예약확정')
   } finally { s.cleanup() }
 })
+
+test('saved card state gates the confirmation and never offers or requests transfer receipt retry', async () => {
+  for (const checkoutState of ['paid','pending','expired','partially_refunded','refunded','needs_reconciliation'] as const) {
+    const s = setup({ receipt: eligible })
+    try {
+      const props = { ...defaults, checkoutMethod: 'stripe' as const, checkoutState }
+      const ui = mount(BookingConfirmationEmailButton, props)
+      await ui.settle()
+      assert.equal(s.calls.some(c => c.data.emailKind === 'booking-received-customer'), false)
+      assert.equal(buttons(ui.render()).length, 1)
+      assert.equal(buttons(ui.render())[0].props.disabled, checkoutState !== 'paid')
+      await buttons(ui.render())[0].props.onClick!()
+      assert.equal(s.writes().length, Number(checkoutState === 'paid'))
+    } finally { s.cleanup() }
+  }
+})
+test('card drawer separates six server states and net amount, with no repricing, bank receipt or refund controls', () => {
+  for (const [checkoutState, label] of Object.entries({ pending: '결제 대기', paid: '결제 완료', expired: '만료',
+    partially_refunded: '부분 환불', refunded: '전액 환불', needs_reconciliation: '대조 필요' })) {
+    const row = { ...reservation, checkoutMethod: 'stripe', checkoutState, totalPriceCents: 6000,
+      paymentStatus: ['expired','pending'].includes(checkoutState) ? '입금대기' : '입금확인',
+      refundedCents: checkoutState === 'partially_refunded' ? 3500 : checkoutState === 'refunded' ? 6000 : 0 } as Reservation
+    const html = renderToStaticMarkup(<ReservationDrawer reservation={row} settings={marketConfig.defaultSettings}
+      onClose={() => {}} onSave={async () => {}} onCopy={async () => {}} />)
+    assert.ok(html.includes(label))
+    assert.match(html, /예약상태/)
+    assert.doesNotMatch(html, /입금상태|PayID|BSB|type="number"|환불 실행|Booking receipt/)
+    if (checkoutState === 'partially_refunded') {
+      assert.match(html, /35\.00/)
+      assert.match(html, /25\.00/)
+    }
+  }
+})

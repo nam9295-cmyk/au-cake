@@ -213,6 +213,8 @@ function completePayload({ sourceType, sourceId, occurrence, recipient, from, re
 
 export function buildCakeReminderPayload({ reservation, from, replyTo = null } = {}) {
   if (isManualOrderDocument(reservation)) return null
+  if (reservation?.checkoutMethod === 'stripe' && (reservation.checkoutState !== 'paid' ||
+      reservation.paymentStatus !== '입금확인' || reservation.status !== CAKE_CONFIRMED_STATUS)) return null
   const sourceId = sourceIdForReservation(reservation)
   const name = plainTextCell(reservation?.customerName)
   const rows = [

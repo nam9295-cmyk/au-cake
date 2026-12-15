@@ -55,6 +55,28 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
   const phone = ko ? CONTACT.local : CONTACT.international
   const signOff = ko ? '감사합니다.' : 'Thank you,'
   const notice = ko ? '본 메일은 발송 전용으로 회신을 확인하지 않습니다. 변경사항이나 문의는 제니에게 전화·문자 또는 인스타그램으로 부탁드립니다.' : 'This is a send-only email; replies are not monitored. For changes or enquiries, please contact Jenny by phone or Instagram.'
+  if (reservation.checkoutMethod === 'stripe') {
+    const message = confirmed
+      ? ko ? '예약이 확정됐어요. 픽업 때 뵙겠습니다!' : 'Your booking is confirmed. See you at pickup!'
+      : ko ? '결제가 완료됐어요. 매장에서 예약을 확인하고 있어요.' : "Payment received. We're reviewing your booking."
+    const title = confirmed
+      ? ko ? '예약 확정' : 'Booking confirmed'
+      : ko ? '카드 결제 완료' : 'Card payment received'
+    const items = [[ko ? '결제 금액' : 'Amount paid', amount], ...rows]
+    const text = [
+      '[' + language + ']', greeting, '', message, '',
+      ...items.map(([label, value]) => label + '  ' + cell(value)),
+      locationLabel + '  ' + location.join(' — '), MAP, ...(confirmed ? [arrive] : []),
+      '', contactLabel + phone, notice,
+    ].join('\n')
+    const html = '<section lang="' + (ko ? 'ko' : 'en') + '">' + para(escape(greeting)) +
+      para('<strong>' + escape(message) + '</strong>') +
+      panel(title, table([...items.map(([label, value]) => [label, escape(value)]),
+        [locationLabel, location.map(escape).join('<br>')], [mapLabel, link(MAP, mapLabel)]])) +
+      (confirmed ? para(escape(arrive)) : '') + para(escape(contactLabel) + link(CONTACT.telephoneUri, phone)) +
+      para(escape(notice)) + '</section>'
+    return { text, html }
+  }
   const bankLines = ['BSB: 012263', 'Account: 324999682', 'Name: JEONGMIN CHEON']
   // PayID is the separately approved payment destination, not a support setting.
   const payId = 'PayID: 0421 567 776'
@@ -84,7 +106,9 @@ export function buildAuOrderPaymentEmail({ reservation, amount, detailRows, kore
   const english = section({ reservation, amount, detailRows, confirmed, ko: false })
   const korean = section({ reservation, amount, detailRows: koreanDetailRows, confirmed, ko: true })
   return {
-    subject: SUBJECTS[confirmed ? 'confirmed' : 'received'],
+    subject: reservation.checkoutMethod === 'stripe'
+      ? confirmed ? '[Verygood] Booking confirmed | 예약 확정' : '[Verygood] Payment received | 카드 결제 완료 · 매장 확인 대기'
+      : SUBJECTS[confirmed ? 'confirmed' : 'received'],
     text: `${english.text}\n\n--------------------\n\n${korean.text}`,
     html: `<div style="font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#2a1710;line-height:1.55;max-width:640px;margin:0 auto;">${english.html}<div style="border-top:1px solid #e8ded5;margin:28px 0;"></div>${korean.html}</div>`,
   }

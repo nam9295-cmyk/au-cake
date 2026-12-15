@@ -52,7 +52,8 @@ export type ReservationStatus = '예약신청' | '예약확정' | '픽업완료'
 
 export type PaymentStatus = '입금대기' | '입금확인' | '현장결제' | '환불필요'
 
-export type Reservation = {
+export type Reservation = CheckoutProjection & {
+  refundedCents?: number
   manualOrder?: ManualOrder
   id: string
   reservationNumber: string
@@ -186,7 +187,10 @@ export type ReservationApiCapabilities = {
   cakeOrderLines: 1
 }
 
-export type PublicReservation = Pick<
+export type CardState = 'pending' | 'paid' | 'expired' | 'partially_refunded' | 'refunded' | 'needs_reconciliation'
+export type CheckoutProjection = { checkoutMethod?: 'stripe'; checkoutState?: CardState }
+
+export type PublicReservation = CheckoutProjection & Pick<
   Reservation,
   | 'chocolateExtra'
   | 'brownieCreamOption'

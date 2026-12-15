@@ -1,3 +1,4 @@
+import { canonicalCheckout } from './au-checkout.js';
 import {
   RENEWAL_CONTRACT,
   isRenewalContract,
@@ -21,6 +22,7 @@ import { assertFamilyEligible, familyDiscountCents } from './family-campaign.js'
 import { validateRenewalPickup } from "./au-renewal-pickup.js";
 const requestKeys = new Set([
   "contractVersion",
+  "checkout",
   "customerName",
   "customerPhone",
   "customerEmail",
@@ -46,6 +48,8 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
   )
     fail("INVALID_REQUEST");
   if (input.privacyConsent !== true || input.website) fail("CONSENT_REQUIRED");
+  const hasCheckout = Object.hasOwn(input, "checkout");
+  if (hasCheckout && input.contractVersion !== RENEWAL_CONTRACT) fail("INVALID_CHECKOUT");
   const family = familyOrderInput(input);
   const promoCode = optionalText(input.promoCode, {
     max: 80,
@@ -55,6 +59,7 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
     fail("PROMO_CODE_INVALID");
   const request = {
     contractVersion: input.contractVersion,
+    ...(hasCheckout ? { checkout: canonicalCheckout(input.checkout) } : {}),
     customerName: requiredText(input.customerName, {
       min: 2,
       max: 80,
@@ -150,6 +155,7 @@ export function buildRenewalOrderData(
     requestNote: request.requestNote,
     status: "예약신청",
     paymentStatus: "입금대기",
+    ...(request.checkout ? { checkoutMethod: request.checkout.method } : {}),
     ...totals,
     totalPrice: quote.totalPriceCents / 100,
     orderLineCount: lines.length,

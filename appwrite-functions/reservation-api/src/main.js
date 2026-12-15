@@ -1,3 +1,8 @@
+import {
+  beginCheckout, checkoutAccess, issueCheckoutGuestAccess, readCheckout,
+  requireSandbox, sandboxConfig, saveCheckout,
+} from './au-checkout-storage.js'
+import { adminCheckout, checkoutFailure, isAdminCheckout, checkoutRequest, isCheckoutAction, stripeWebhook } from './au-checkout-stripe.js'
 import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
 import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
@@ -41,7 +46,7 @@ import { createLegacyCakeGate } from './custom-cake-legacy-gate.js'
 import { createCustomCakeRepository, resolveCustomCakePersistenceConfig } from './custom-cake-persistence.js'
 import { scanCustomCakeSnapshots } from './custom-cake-list.js'
 import { resolveReservationAppwriteEndpoint } from './appwrite-endpoint.js'
-import { checkCustomerAccountReadiness, resolveCustomerAccountResources } from './customer-account-readiness.js'
+import { checkCustomerAccountReadiness, resolveCustomerAccountResources, customerAdminUserIds } from './customer-account-readiness.js'
 import { resolveCustomerIdentity, assertCustomerOrderReplayOwner } from './customer-identity.js'
 import { getCustomerOrder, listCustomerOrders, validateCustomerOrderRequest } from './customer-orders.js'
 import { listAdminMembers } from './admin-members.js'
@@ -50,6 +55,8 @@ function reservationResourceConfig(env = process.env) {
   const cakeDatabaseId = env.APPWRITE_CAKE_DATABASE_ID || 'verygood_cake_au'
   return {
     cakeDatabaseId,
+    market: env.MARKET,
+    checkout: sandboxConfig(env),
     kidsDatabaseId: env.APPWRITE_KIDS_DATABASE_ID || cakeDatabaseId,
     cakeReservationsId: env.APPWRITE_CAKE_RESERVATIONS_TABLE_ID || 'reservations',
     settingsId: env.APPWRITE_SETTINGS_TABLE_ID || 'settings',
@@ -123,7 +130,14 @@ async function getIdempotentDocument(databases, databaseId, collectionId, docume
   }
 }
 
-function cakeRequestFingerprint(input, runtimeConfig) {
+function cakeRequestFingerprint(input, runtimeConfig, access) {
+  if (access) {
+    return digestCakeRequestPayload({
+      ...canonicalRenewalRequest(input), ...access,
+      expectedAlmondGiftBoxPriceCents: input.expectedAlmondGiftBoxPriceCents,
+      expectedChristmasGiftSetPriceCents: input.expectedChristmasGiftSetPriceCents,
+    }, runtimeConfig.reviewCouponHmacSecret, ReservationApiError)
+  }
   return digestCakeRequestPayload(
     isRenewalContract(input?.contractVersion) ? canonicalRenewalRequest(input, { allowHistorical: true }) : canonicalCakeRequestPayload(input, {
       customerEmailMode: runtimeConfig.cakeCustomerEmailMode,
@@ -225,6 +239,7 @@ function reviewCouponInput(value) {
 const LOGGABLE_ACTIONS = new Set([
   'list-admin-members',
   'customer-account-health',
+  'checkout-guest-access',
   'customer-orders',
   'customer-order',
   'health',
@@ -326,6 +341,24 @@ async function reconcileReviewCouponCommit(
   throw new ReservationApiError('PROMO_CODE_INVALID')
 }
 
+function assertOrderWritePolicy(data, smoreWritesEnabled, chocolateWritesEnabled) {
+  // Archive-specific write policies apply only to new orders. Stored orders and
+  // idempotent replays stay readable across both rollout phases.
+  const storedOrder = parseStoredOrderLines(data)
+  if (!smoreWritesEnabled && storedOrder?.lines.some(line => line.productId === 'smore-stick')) {
+    throw new ReservationApiError('SMORE_WRITES_DISABLED', 503)
+  }
+  if (!chocolateWritesEnabled && storedOrder?.lines.some(line => isChocolateProductId(line.productId) || RENEWAL_OFFERS[line.productId]?.almondTriangle)) {
+    throw new ReservationApiError('CHOCOLATE_WRITES_DISABLED', 503)
+  }
+  // Storage capacity, not a product maximum: the original Appwrite quantity
+  // attribute was created in the signed-32-bit range. Integer range PATCH does
+  // not widen that physical column. Keep pricing/line policy independent.
+  if (storedOrder?.lines.some(line => line.quantity > 2147483647)) {
+    throw new ReservationApiError('QUANTITY_STORAGE_OVERFLOW')
+  }
+}
+
 export async function createCake(databases, input, {
   now = new Date(),
   runtimeConfig = config,
@@ -334,24 +367,58 @@ export async function createCake(databases, input, {
   legacyGate,
   renewalPolicy = {},
   verifiedCustomerUserId,
+  checkoutGuestToken,
 } = {}) {
   assertNotManualOrder(input)
+  const card = input != null && Object.hasOwn(input, 'checkout')
+  if (card) {
+    requireSandbox(runtimeConfig)
+    if (input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('INVALID_CHECKOUT')
+  } else if (checkoutGuestToken !== undefined) throw new ReservationApiError('INVALID_CHECKOUT')
   const family = familyOrderInput(input)
   if (family && input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
   if (input && Object.hasOwn(input, 'orderLinesJson')) throw new ReservationApiError('MANUAL_ORDER_ADMIN_ONLY', 403)
   const documentId = documentIdForInput(input)
   const customerPhone = normalizeAustralianMobile(input?.customerPhone)
   if (!/^04\d{8}$/.test(customerPhone)) throw new ReservationApiError('INVALID_PHONE')
-  const existing = await getIdempotentDocument(
-    databases,
-    runtimeConfig.cakeDatabaseId,
-    runtimeConfig.cakeReservationsId,
-    documentId,
-    customerPhone,
-    'customerPhone',
+  const findReservation = () => getIdempotentDocument(
+    databases, runtimeConfig.cakeDatabaseId, runtimeConfig.cakeReservationsId, documentId, customerPhone, 'customerPhone',
   )
+  const existing = await findReservation()
+  if (existing && (card !== (existing.checkoutMethod === 'stripe') ||
+      (card && (existing.customerUserId || null) !== (verifiedCustomerUserId || null)))) {
+    throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+  }
+  const access = card
+    ? await checkoutAccess(databases, runtimeConfig, documentId, verifiedCustomerUserId, checkoutGuestToken)
+    : null
   let requestFingerprint
+  async function replayCheckout(row) {
+    if (!row || row.checkoutMethod !== 'stripe' || (row.customerUserId || null) !== (verifiedCustomerUserId || null)) {
+      throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+    }
+    assertRequiredMatchingRequestFingerprint(row, requestFingerprint)
+    if (row.checkoutStage === 'reserved') {
+      // A staged write may be resumed much later. Recheck availability, but
+      // never replace the original quote with a new price or discount.
+      if (renewalPolicy.enabled !== true) throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
+      const current = buildRenewalOrderData(input, { now, reservationNumber: row.reservationNumber, renewalPolicy })
+      assertOrderWritePolicy(current, smoreWritesEnabled, chocolateWritesEnabled)
+      if (current.totalPriceCents !== row.totalPriceCents || current.orderLinesJson !== row.orderLinesJson) {
+        throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+      }
+    }
+    return readCheckout(databases, runtimeConfig, access, row, input)
+  }
   if (existing) {
+    if (card) {
+      try { requestFingerprint = cakeRequestFingerprint(input, runtimeConfig, access) }
+      catch (error) {
+        if (error instanceof ReservationApiError) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+        throw error
+      }
+      return replayCheckout(existing)
+    }
     assertCustomerOrderReplayOwner(existing, verifiedCustomerUserId)
     if (family && !existing.requestFingerprint) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
     if (Object.hasOwn(existing, 'requestFingerprint')) {
@@ -368,7 +435,7 @@ export async function createCake(databases, input, {
   if (renewal && renewalPolicy.enabled !== true) throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
   const buildOrder = renewal ? (value, options) => buildRenewalOrderData(value, { ...options, renewalPolicy }) : buildCakeReservation
   if (legacyGate) await legacyGate.beforeNew(documentId)
-  requestFingerprint = cakeRequestFingerprint(input, runtimeConfig)
+  requestFingerprint = cakeRequestFingerprint(input, runtimeConfig, access)
   // Cached checkouts recognize this response and preserve the form while refreshing the retired pack.
   if (renewal && input.orderLines.some(line => line.offerId === 'almond-chocoball-80g' && line.almondPackaging === 'triangle-box')) {
     throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
@@ -387,21 +454,7 @@ export async function createCake(databases, input, {
     requestFingerprint,
     ...(verifiedCustomerUserId ? { customerUserId: verifiedCustomerUserId } : {}),
   }
-  // Archive-specific write policies apply only to new orders. Stored orders and
-  // idempotent replays stay readable across both rollout phases.
-  const storedOrder = parseStoredOrderLines(data)
-  if (!smoreWritesEnabled && storedOrder?.lines.some(line => line.productId === 'smore-stick')) {
-    throw new ReservationApiError('SMORE_WRITES_DISABLED', 503)
-  }
-  if (!chocolateWritesEnabled && storedOrder?.lines.some(line => isChocolateProductId(line.productId) || RENEWAL_OFFERS[line.productId]?.almondTriangle)) {
-    throw new ReservationApiError('CHOCOLATE_WRITES_DISABLED', 503)
-  }
-  // Storage capacity, not a product maximum: the original Appwrite quantity
-  // attribute was created in the signed-32-bit range. Integer range PATCH does
-  // not widen that physical column. Keep pricing/line policy independent.
-  if (storedOrder?.lines.some(line => line.quantity > 2147483647)) {
-    throw new ReservationApiError('QUANTITY_STORAGE_OVERFLOW')
-  }
+  assertOrderWritePolicy(data, smoreWritesEnabled, chocolateWritesEnabled)
   data.reservationNumber = await uniqueReservationNumber(
     databases,
     runtimeConfig.cakeDatabaseId,
@@ -409,7 +462,7 @@ export async function createCake(databases, input, {
     () => generateCakeReservationNumber(now),
   )
 
-  if (!normalizedReviewCode) {
+  if (!normalizedReviewCode && !card) {
     if (sharedIdentity) {
       const response = await legacyGate.createPlain(sharedIdentity, async transactionId => {
         const document = await databases.createDocument({ databaseId: runtimeConfig.cakeDatabaseId, collectionId: runtimeConfig.cakeReservationsId, documentId, data: { ...data, totalPrice: Math.round(data.totalPrice) }, transactionId })
@@ -447,47 +500,65 @@ export async function createCake(databases, input, {
     return requireGiftCouponReader(input, cakeReservationResponse(document))
   }
 
-  const transaction = await databases.createTransaction()
-  const transactionId = transaction.$id || transaction.id
-  const couponLedger = couponLedgerForCode(runtimeConfig, normalizedReviewCode)
+  let transactionId
+  if (card) {
+    transactionId = await beginCheckout(databases, Boolean(normalizedReviewCode || sharedIdentity))
+    if (!transactionId) {
+      // No coupon or cross-wire claim. The unique reservation wins before
+      // any attempt is written. Replays finish only this exact reservation.
+      try { await saveCheckout(databases, runtimeConfig, access, data, null) }
+      catch (error) { if (!isConflict(error)) throw error }
+      return replayCheckout(await findReservation())
+    }
+  } else {
+    const transaction = await databases.createTransaction()
+    transactionId = transaction.$id || transaction.id
+  }
+  const couponLedger = normalizedReviewCode ? couponLedgerForCode(runtimeConfig, normalizedReviewCode) : null
   let couponId
   let expectedReviewCouponId
   let commitAttempted = false
   try {
-    const couponDocument = await findReviewCoupon(
-      databases,
-      runtimeConfig,
-      normalizedReviewCode,
-      couponLedger.collectionId,
-      transactionId,
-    )
-    couponId = couponDocument?.$id || couponDocument?.id
-    expectedReviewCouponId = couponLedger.manual && couponId ? `manual:${couponId}` : couponId
-    const reviewCoupon = validateReviewCoupon(couponDocument, normalizedReviewCode, now, runtimeConfig.reviewCouponHmacSecret)
-    const pricingCoupon = couponLedger.manual
-      ? { ...reviewCoupon, id: `manual:${reviewCoupon.id}` }
-      : reviewCoupon
-    expectedReviewCouponId = pricingCoupon.id
-    data = {
-      ...buildOrder(safeInput, {
-        now,
-        reservationNumber: data.reservationNumber,
-        reviewCoupon: pricingCoupon,
-        customerEmailMode: runtimeConfig.cakeCustomerEmailMode,
-        cakeCatalogMode: runtimeConfig.cakeCatalogMode,
-      }),
-      requestFingerprint,
-      ...(verifiedCustomerUserId ? { customerUserId: verifiedCustomerUserId } : {}),
+    if (couponLedger) {
+      const couponDocument = await findReviewCoupon(
+        databases,
+        runtimeConfig,
+        normalizedReviewCode,
+        couponLedger.collectionId,
+        transactionId,
+      )
+      couponId = couponDocument?.$id || couponDocument?.id
+      expectedReviewCouponId = couponLedger.manual && couponId ? `manual:${couponId}` : couponId
+      const reviewCoupon = validateReviewCoupon(couponDocument, normalizedReviewCode, now, runtimeConfig.reviewCouponHmacSecret)
+      const pricingCoupon = couponLedger.manual
+        ? { ...reviewCoupon, id: `manual:${reviewCoupon.id}` }
+        : reviewCoupon
+      expectedReviewCouponId = pricingCoupon.id
+      data = {
+        ...buildOrder(safeInput, {
+          now,
+          reservationNumber: data.reservationNumber,
+          reviewCoupon: pricingCoupon,
+          customerEmailMode: runtimeConfig.cakeCustomerEmailMode,
+          cakeCatalogMode: runtimeConfig.cakeCatalogMode,
+        }),
+        requestFingerprint,
+        ...(verifiedCustomerUserId ? { customerUserId: verifiedCustomerUserId } : {}),
+      }
     }
-    await databases.createDocument({
-      databaseId: runtimeConfig.cakeDatabaseId,
-      collectionId: runtimeConfig.cakeReservationsId,
-      documentId,
-      data: { ...data, totalPrice: Math.round(data.totalPrice) },
-      transactionId,
-    })
+    if (card) {
+      await saveCheckout(databases, runtimeConfig, access, data, transactionId)
+    } else {
+      await databases.createDocument({
+        databaseId: runtimeConfig.cakeDatabaseId,
+        collectionId: runtimeConfig.cakeReservationsId,
+        documentId,
+        data: { ...data, totalPrice: Math.round(data.totalPrice) },
+        transactionId,
+      })
+    }
     if (sharedIdentity) await legacyGate.claim(transactionId, sharedIdentity, cakeReservationResponse({ ...data, $id: documentId }))
-    await databases.updateDocument({
+    if (couponLedger) await databases.updateDocument({
       databaseId: runtimeConfig.cakeDatabaseId,
       collectionId: couponLedger.collectionId,
       documentId: couponId,
@@ -511,6 +582,14 @@ export async function createCake(databases, input, {
   } catch (error) {
     try { await databases.updateTransaction({ transactionId, rollback: true }) } catch { /* already rolled back or committed */ }
     if (sharedIdentity && (commitAttempted || isConflict(error))) await legacyGate.assertNoForeignClaim(documentId)
+    if (card) {
+      // A duplicate, an already-redeemed coupon, or a lost commit response
+      // can only succeed via the identical, durable order and payment.
+      const committed = await findReservation()
+      if (committed) return replayCheckout(committed)
+      if (isConflict(error)) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+      throw error
+    }
     if (error instanceof ReservationApiError) {
       if (error.code !== 'PROMO_CODE_INVALID' || !couponId) throw error
       return reconcileReviewCouponCommit(
@@ -546,6 +625,7 @@ export async function createCake(databases, input, {
     collectionId: runtimeConfig.cakeReservationsId,
     documentId,
   })
+  if (card) return replayCheckout(document)
   assertCustomerOrderReplayOwner(document, verifiedCustomerUserId)
   return cakeReservationResponse(document)
 }
@@ -574,6 +654,7 @@ function classReplayResponse(document, input) {
 }
 
 export async function createClass(databases, input, { now = new Date(), runtimeConfig = config, bookingDateAllowed } = {}) {
+  if (input && Object.hasOwn(input, 'checkout')) throw new ReservationApiError('INVALID_CHECKOUT')
   const documentId = documentIdForInput(input)
   const existing = await getIdempotentDocument(
     databases,
@@ -650,6 +731,14 @@ export async function createClass(databases, input, { now = new Date(), runtimeC
   return classReservationResponse(document)
 }
 
+function checkoutProjection(row) {
+  if (row.checkoutMethod !== 'stripe') return {}
+  const state = row.checkoutState ?? 'pending'
+  return { checkoutMethod: 'stripe', checkoutState:
+    ['pending', 'expired', 'needs_reconciliation'].includes(state) ||
+    (['paid', 'partially_refunded', 'refunded'].includes(state) && row.paymentStatus === '입금확인') ? state : 'needs_reconciliation' }
+}
+
 export async function lookupCake(databases, input) {
   const reservationNumber = typeof input.reservationNumber === 'string' ? input.reservationNumber.trim() : ''
   const phone = typeof input.phone === 'string' ? input.phone.trim() : ''
@@ -663,7 +752,7 @@ export async function lookupCake(databases, input) {
     total: false,
   })
   const match = result.documents.find((document) => matchesLookupPhone(document.customerPhone, phone))
-  return match ? publicCakeReservation(match) : null
+  return match ? { ...publicCakeReservation(match), ...checkoutProjection(match) } : null
 }
 
 function calendarConfig(env) {
@@ -742,8 +831,17 @@ export async function getCalendarProductionDetail(databases, input, env = proces
 
 export { checkReservationReadiness } from './reservation-health.js'
 
-export function createReservationHandler({ env = process.env, servicesForRequest, now = () => new Date(), smoreWritesEnabled = SMORE_WRITES_ENABLED, chocolateWritesEnabled = CHOCOLATE_WRITES_ENABLED } = {}) {
+export function createReservationHandler({ env = process.env, servicesForRequest, stripeHttpClient, now = () => new Date(), smoreWritesEnabled = SMORE_WRITES_ENABLED, chocolateWritesEnabled = CHOCOLATE_WRITES_ENABLED } = {}) {
 return async ({ req, res, log, error }) => {
+  if (req.path === '/stripe/webhook') {
+    return stripeWebhook({
+      req, res, env, now: now(), stripeHttpClient,
+      services: () => ({
+        config: resolveReservationConfig(env),
+        db: servicesForRequest ? servicesForRequest(req).databases : new Databases(clientForRequest(req, env)),
+      }),
+    })
+  }
   let action = 'unknown'
   // Capture the submission instant before auth, storage readiness or transaction retries.
   const familySubmittedAt = req.bodyJson?.data?.familyPromoVersion === 1
@@ -765,14 +863,39 @@ return async ({ req, res, log, error }) => {
   try {
     const body = requestBody(req)
     action = body.action
+    const paymentAction = isCheckoutAction(action)
+    if (Object.hasOwn(body, 'checkout') || (!paymentAction && Object.hasOwn(body, 'checkoutGuestToken') &&
+        (action !== 'create-cake' || !body.data || !Object.hasOwn(body.data, 'checkout')))) {
+      throw new ReservationApiError('INVALID_CHECKOUT')
+    }
+    if (isAdminCheckout(action)) {
+      const services = servicesForRequest ? servicesForRequest(req) : {}
+      const { userId } = await resolveCustomerIdentity({ headers: req.headers, env, accountForJwt: services.accountForJwt })
+      let admins
+      try { admins = customerAdminUserIds(env) } catch { admins = [] }
+      if (!admins.includes(userId)) {
+        throw new ReservationApiError('CHECKOUT_UNAUTHORIZED', 403)
+      }
+      const result = await adminCheckout({
+        body, env, db: servicesForRequest ? services.databases : new Databases(clientForRequest(req, env)),
+        config: resolveReservationConfig(env), now: now(), stripeHttpClient,
+      })
+      return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
+    }
+    if (action === 'checkout-guest-access') {
+      if (Object.keys(body).length !== 1) throw new ReservationApiError('INVALID_CHECKOUT')
+      if (env.AU_RENEWAL_WRITES_ENABLED !== 'true') throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
+      const result = issueCheckoutGuestAccess(resolveReservationConfig(env))
+      return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
+    }
     if (action === 'list-admin-members') {
       if (Object.keys(body).some(key => !['action', 'data'].includes(key))) throw new ReservationApiError('INVALID_ADMIN_MEMBERS_REQUEST', 400)
       const services = servicesForRequest ? servicesForRequest(req) : { users: new Users(clientForRequest(req, env)) }
       const result = await listAdminMembers({ headers: req.headers, env, users: services.users, accountForJwt: services.accountForJwt, data: body.data })
       return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
     }
-    const memberCreate = action === 'create-cake' && Object.hasOwn(body, 'customerAccount')
-    if (memberCreate) {
+    const memberRequest = (action === 'create-cake' || paymentAction) && Object.hasOwn(body, 'customerAccount')
+    if (memberRequest) {
       if (body.customerAccount !== 'link' || !body.data || Object.hasOwn(body.data, 'customerUserId') || Object.hasOwn(body, 'customerUserId')) throw new ReservationApiError('INVALID_CUSTOMER_REQUEST', 400)
       if (env.CUSTOMER_ACCOUNT_ENABLED !== 'true') throw new ReservationApiError('CUSTOMER_ACCOUNT_DISABLED', 503)
       if (!body.data.requestId) throw new ReservationApiError('INVALID_REQUEST_ID', 400)
@@ -796,21 +919,43 @@ return async ({ req, res, log, error }) => {
       if (!health.ready) throw new ReservationApiError('CUSTOMER_ACCOUNT_NOT_READY', 503)
       const { userId } = await resolveCustomerIdentity({ headers: req.headers, env, accountForJwt: services.accountForJwt })
       const resources = resolveCustomerAccountResources(env)
+      // Strict legacy detail projection still performs the ownership check.
+      // Keep the two optional card fields from that same document read.
+      let card
       const result = action === 'customer-orders'
         ? await listCustomerOrders(services.databases, { ...input, userId }, resources)
-        : await getCustomerOrder(services.databases, { ...input, userId }, resources)
+        : await getCustomerOrder({ async getDocument(args) {
+          const row = await services.databases.getDocument(args)
+          card = checkoutProjection(row)
+          return row
+        } }, { ...input, userId }, resources)
+      if (card) Object.assign(result, card)
       return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
     }
     const runtimeConfig = resolveReservationConfig(env)
     const databases = servicesForRequest ? servicesForRequest(req).databases : new Databases(clientForRequest(req, env))
     let verifiedCustomerUserId
-    if (memberCreate) {
+    if (memberRequest) {
       const health = await checkCustomerAccountReadiness(databases, env)
       if (!health.ready) throw new ReservationApiError('CUSTOMER_ACCOUNT_NOT_READY', 503)
       const services = servicesForRequest ? servicesForRequest(req) : {}
       verifiedCustomerUserId = (await resolveCustomerIdentity({ headers: req.headers, env, accountForJwt: services.accountForJwt })).userId
     }
 
+    if (paymentAction) {
+      const result = await checkoutRequest({
+        body, db: databases, config: runtimeConfig, env, userId: verifiedCustomerUserId, now: now(), stripeHttpClient,
+      })
+      // An authorized pending attempt may still be waiting for the creation
+      // response. Do not advertise it as an open hosted session.
+      if (action === 'checkout-status' && result.status === 'pending') {
+        const attempt = await databases.getDocument({
+          databaseId: runtimeConfig.cakeDatabaseId, collectionId: 'au_payments', documentId: body.data.attemptId,
+        })
+        if (attempt.creationStartedAt && !attempt.stripeSessionId) result.checkoutState = 'checking'
+      }
+      return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
+    }
     let result
     if (action === 'renewal-health') {
       const serverNow = now()
@@ -823,6 +968,10 @@ return async ({ req, res, log, error }) => {
         preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true',
         pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
         weekendApproved: true,
+        stripeCheckoutEnabled: Boolean(runtimeConfig.checkout && env.AU_RENEWAL_WRITES_ENABLED === 'true' &&
+          env.AU_STRIPE_RETURN_ORIGIN === 'https://au.verygood-chocolate.com' &&
+          /^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_SECRET_KEY) &&
+          /^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET)),
         mochiFlavours: MOCHI_FLAVOURS.map(({ id, priceCents }) => ({ id, priceCents })),
       }
     }
@@ -830,7 +979,11 @@ return async ({ req, res, log, error }) => {
     else if (action === 'create-cake') {
       const services = servicesForRequest ? servicesForRequest(req) : { databases, storage: new Storage(clientForRequest(req, env)) }
       const legacyGate = createLegacyCakeGate({ env, services })
-      result = await createCake(databases, body.data, { runtimeConfig: { ...runtimeConfig, market: env.MARKET }, now: familySubmittedAt ?? now(), smoreWritesEnabled, chocolateWritesEnabled, legacyGate, verifiedCustomerUserId, renewalPolicy: { enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true', preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' } })
+      result = await createCake(databases, body.data, {
+        runtimeConfig, now: familySubmittedAt ?? now(), smoreWritesEnabled, chocolateWritesEnabled, legacyGate,
+        verifiedCustomerUserId, checkoutGuestToken: body.checkoutGuestToken,
+        renewalPolicy: { enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true', preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' },
+      })
     }
     else if (action === 'create-class') result = await createClass(databases, body.data)
     else if (action === 'lookup-cake') result = await lookupCake(databases, body.data || {})
@@ -840,9 +993,10 @@ return async ({ req, res, log, error }) => {
     else throw new ReservationApiError('UNKNOWN_ACTION', 404)
 
     log(`reservation-api completed: ${safeReservationLogAction(action)}`)
-    if (action.startsWith('calendar-')) return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
+    if (action.startsWith('calendar-') || (action === 'create-cake' && body.data?.checkout)) return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
     return res.json({ ok: true, result }, 200)
   } catch (caught) {
+    if (isCheckoutAction(action) || isAdminCheckout(action)) return checkoutFailure(res, caught)
     if (action === 'list-admin-members') {
       const allowed = new Set(['CUSTOMER_UNAUTHORIZED', 'ADMIN_MEMBERS_FORBIDDEN', 'INVALID_ADMIN_MEMBERS_REQUEST', 'ADMIN_MEMBERS_UNAVAILABLE'])
       const known = caught instanceof ReservationApiError && allowed.has(caught.code)

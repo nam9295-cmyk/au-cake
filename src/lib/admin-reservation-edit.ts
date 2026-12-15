@@ -210,11 +210,43 @@ function reservationPromoKind(reservation: Reservation): ReservationPromoKind | 
   return historicalTotal !== null && storedCents === toCurrencyCents(historicalTotal) ? kind : null
 }
 
+export function cardPaymentSummary(row: Reservation) {
+  const state = row.checkoutState ?? 'pending'
+  const label = { pending: '결제 대기', paid: '결제 완료', expired: '만료', partially_refunded: '부분 환불',
+    refunded: '전액 환불', needs_reconciliation: '대조 필요' }[state]
+  if (row.paymentStatus !== '입금확인') return '카드 · ' + label
+  const total = row.totalPriceCents
+  const refunded = row.refundedCents ?? (state === 'paid' ? 0 : undefined)
+  if (total == null || refunded == null || !Number.isSafeInteger(total) || !Number.isSafeInteger(refunded) ||
+      refunded < 0 || refunded > total) return '카드 · ' + label
+  return '카드 · ' + label + ' · 누적 환불 AUD ' + (refunded / 100).toFixed(2) +
+    ' · 잔액 AUD ' + ((total - refunded) / 100).toFixed(2)
+}
+
+export function canSetCardBooking(row: Reservation, status: string) {
+  return row.checkoutMethod !== 'stripe' || status === row.status || status === '취소' ||
+    (row.checkoutState === 'paid' && row.paymentStatus === '입금확인')
+}
+
+export function assertCardOperation(row: Reservation, edits: AdminReservationEditInput) {
+  if (row.checkoutMethod !== 'stripe') return
+  if (Reflect.ownKeys(edits).some(key => key !== 'status' && key !== 'adminMemo') ||
+      (Object.hasOwn(edits, 'status') && (!edits.status ||
+        !['예약신청','예약확정','픽업완료','취소'].includes(edits.status) || !canSetCardBooking(row, edits.status))) ||
+      (Object.hasOwn(edits, 'adminMemo') && typeof edits.adminMemo !== 'string')) {
+    throw new Error('CARD_RESERVATION_EDIT_UNAVAILABLE')
+  }
+}
+
 export function buildAdminReservationUpdate(
   reservation: Reservation,
   edits: AdminReservationEditInput,
   approval?: ManualPickupApproval,
 ): AdminReservationUpdate {
+  if (reservation.checkoutMethod === 'stripe') {
+    assertCardOperation(reservation, edits)
+    return { ...edits }
+  }
   assertReservationRepricingAllowed(reservation, edits)
   assertAdminPickupAllowed(reservation, edits, approval)
   if (isManualOrderDocument(reservation)) return { ...edits }

@@ -1,6 +1,12 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { RenewalSelection } from '../../appwrite-functions/reservation-api/src/au-renewal'
+import type { useCart } from '../CartProvider'
+import type { CardState } from './types'
+
 import type {CustomerCheckoutDraft,CustomerProfile} from './customer-account-types'
 import {MARKET} from './market'
-import {scopedCartSignature,type CartOwner} from './customer-cart-storage'
+import { addRenewalLines } from './renewal-cart'
+import {CART_EVENT_PREFIX,scopedCartSignature,type CartOwner} from './customer-cart-storage'
 export type DraftStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 export const CUSTOMER_DRAFT_PREFIX='verygood-au-customer-checkout-v1:'
 const returnPrefix='verygood-au-customer-return-v1:'
@@ -104,4 +110,242 @@ export function saveCheckoutForRefresh(storage:DraftStorage,draft:CustomerChecko
   const url=new URL(href)
   url.searchParams.set('customerResume',draft.flowId)
   return url.pathname+url.search+url.hash
+}
+
+export function offerCard(market: string, display: unknown, available: boolean, confirmed: boolean) {
+  return market === 'AU' && display === 'true' && available === true && confirmed
+}
+
+type CardTransport = typeof import('./renewal-client')
+type Draft = Awaited<ReturnType<CardTransport['createCardOrder']>> & {
+  owner: string
+  checkoutGuestToken?: string
+  lines: RenewalSelection[]
+  displayedCents: number
+  approved: boolean
+  cleaned?: boolean
+  previousRemovals?: string[]
+}
+type Panel = { state: CardState | 'review' | 'checking'; draft?: Draft }
+type Input = Parameters<CardTransport['createCardOrder']>[0] & { orderLines: RenewalSelection[] }
+const database = 'verygood-au-card-checkout-v1'
+
+// A tab-only auth return draft cannot restore a closed tab. Keep the limited
+// guest grant with this order only, outside URLs, form drafts and cart events.
+async function pending(owner: string, write?: Draft | null): Promise<Draft | undefined> {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(database, 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('orders')
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('orders', write === undefined ? 'readonly' : 'readwrite')
+      const store = tx.objectStore('orders')
+      const read = write === undefined ? store.get(owner) : undefined
+      if (write === null) store.delete(owner)
+      else if (write) store.put(write, owner)
+      tx.oncomplete = () => resolve(read?.result)
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally { db.close() }
+}
+
+// CartProvider appends a durable localStorage event synchronously. Remember
+// matching events *before* subtraction so a crash before the IndexedDB ack
+// cannot subtract the same quantities again on the next visit.
+function removalIds(owner: CartOwner, lines: RenewalSelection[]) {
+  const prefix = CART_EVENT_PREFIX + owner + ':'
+  const submitted = JSON.stringify(addRenewalLines([], lines))
+  const ids: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (!key?.startsWith(prefix)) continue
+    const raw = localStorage.getItem(key)
+    if (!raw?.includes('renewal-submitted')) continue
+    try {
+      const entry = JSON.parse(raw)
+      if (entry.version === 1 && key === prefix + entry.id && entry.action?.type === 'renewal-submitted' &&
+          JSON.stringify(entry.action.lines) === submitted) ids.push(entry.id)
+    } catch { /* The cart reader also ignores malformed journal entries. */ }
+  }
+  return ids
+}
+
+function returning() {
+  return typeof window !== 'undefined' &&
+    ['success', 'cancel'].includes(new URLSearchParams(window.location?.search).get('checkout') ?? '')
+}
+
+function clearReturn() {
+  if (!returning()) return
+  const url = new URL(window.location.href)
+  url.searchParams.delete('checkout')
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+}
+
+export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTransport, configured: boolean) {
+  const { checkoutOwner, isCurrent, removeRenewalSubmitted, ready } = cart
+  const owner = checkoutOwner === 'guest' ? 'guest' : 'member:' + checkoutOwner.slice(5)
+  const supported = MARKET === 'AU' && configured && 'cardAction' in client && typeof window !== 'undefined' &&
+    !!window.navigator?.locks && 'indexedDB' in window
+  const [storageReady, setStorageReady] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    supported || (MARKET === 'AU' && returning()) ? { state: 'checking' } : null)
+  const [working, setWorking] = useState(false)
+  const active = useRef(false)
+  const locked = useRef(false)
+  const grant = useRef<{ key: string; requestId: string; checkoutGuestToken: string } | null>(null)
+  const current = useCallback(() => active.current && isCurrent(), [isCurrent])
+
+  // A single owner lock covers read, status, synchronous cart journal append
+  // and acknowledgement. Another tab always re-reads after acquiring the lock.
+  const run = useCallback(async (command: 'check' | 'continue' | 'dismiss' | 'create',
+    submission?: { input: Input; displayedCents: number; member: boolean }, expected?: Draft) => {
+    if (!current() || locked.current) return
+    locked.current = true
+    setWorking(true)
+    let draft: Draft | undefined
+    try {
+      await navigator.locks.request(database + ':' + owner, async () => {
+        if (!current()) return
+        draft = await pending(owner)
+        if (!current()) return
+        setStorageReady(true)
+        if (draft && (draft.owner !== owner || !Array.isArray(draft.lines) ||
+            (owner === 'guest' && !draft.checkoutGuestToken))) {
+          draft = undefined
+          setStorageReady(false)
+          setPanel({ state: 'checking' })
+          return
+        }
+        const sameOrder = draft && expected && draft.requestId === expected.requestId &&
+          draft.attemptId === expected.attemptId && draft.payableCents === expected.payableCents
+        if (command === 'dismiss' && draft && sameOrder && !draft.cleaned) {
+          const { status } = await client.cardAction('checkout-status', draft)
+          if (!current()) return
+          if (['expired', 'partially_refunded', 'refunded'].includes(status)) {
+            await pending(owner, null)
+            clearReturn()
+            if (current()) setPanel(null)
+            return
+          }
+        }
+        if (command === 'dismiss' && (!draft || (sameOrder && draft.cleaned))) {
+          if (draft) await pending(owner, null)
+          clearReturn()
+          if (current()) setPanel(null)
+          return
+        }
+        let start = command === 'continue' && sameOrder
+        if (!draft && submission) {
+          const { input, displayedCents, member } = submission
+          let token
+          let requestId = input.requestId
+          if (!member) {
+            if (grant.current?.key !== requestId) grant.current = { key: requestId, ...await client.requestGuestCheckout() }
+            if (!current()) return
+            token = grant.current.checkoutGuestToken
+            requestId = grant.current.requestId
+          }
+          const saved = await client.createCardOrder({ ...input, requestId }, token)
+          draft = { ...saved, owner, checkoutGuestToken: token, lines: input.orderLines,
+            displayedCents, approved: saved.payableCents === displayedCents }
+          await pending(owner, draft)
+          grant.current = null
+          start = draft.approved
+        }
+        if (!current()) return
+        if (!draft) {
+          setPanel(returning() ? { state: 'checking' } : null)
+          return
+        }
+        clearReturn()
+        if (!draft.approved && !start && submission) { setPanel({ state: 'review', draft }); return }
+        if (start && !draft.approved) {
+          draft.approved = true
+          await pending(owner, draft)
+        }
+        if (!current()) return
+        if (start && !submission) {
+          const { status } = await client.cardAction('checkout-status', draft)
+          if (!current()) return
+          if (status === 'expired') {
+            const next = await client.cardAction('checkout-retry', draft)
+            if (next.attemptNumber !== draft.attemptNumber + 1 || !next.attemptId) throw Error('INVALID_CHECKOUT')
+            draft = { ...draft, attemptId: next.attemptId, attemptNumber: next.attemptNumber }
+            await pending(owner, draft)
+          } else if (status !== 'pending') {
+            start = false
+          }
+        }
+        if (!current()) return
+        if (start) {
+          const next = await client.cardAction('checkout-start', draft)
+          if (!current()) return
+          if (next.url) {
+            setPanel({ state: 'checking', draft })
+            window.location.assign(next.url)
+            return
+          }
+        }
+        const { status } = await client.cardAction('checkout-status', draft)
+        if (!current()) return
+        if (status === 'paid' && !draft.cleaned) {
+          const ids = removalIds(checkoutOwner, draft.lines)
+          if (!draft.previousRemovals) {
+            draft.previousRemovals = ids
+            await pending(owner, draft)
+          }
+          if (!current()) return
+          const before = draft.previousRemovals
+          if (!ids.some(id => !before.includes(id))) {
+            const removed: unknown = removeRenewalSubmitted(draft.lines)
+            if (removed === false) throw Error('CART_SAVE_FAILED')
+          }
+          draft.cleaned = true
+          draft.lines = []
+          await pending(owner, draft)
+        }
+        if (current()) setPanel({ state: status === 'pending' && !draft.approved ? 'review' : status, draft })
+      })
+    } catch {
+      if (!current()) return
+      if (submission && !draft) throw Error('CARD_REQUEST_FAILED')
+      if (!draft && !returning() && command === 'check') {
+        setStorageReady(false)
+        setPanel(null)
+      } else setPanel({ state: 'checking', draft })
+    } finally {
+      locked.current = false
+      if (active.current) setWorking(false)
+    }
+  }, [checkoutOwner, client, current, owner, removeRenewalSubmitted])
+
+  useEffect(() => {
+    active.current = true
+    if (!ready || !supported) return () => { active.current = false }
+    const check = () => { void run('check') }
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) check() }
+    let cancelled = false
+    queueMicrotask(() => { if (!cancelled) check() })
+    window.addEventListener('pageshow', restore)
+    window.addEventListener('popstate', check)
+    window.addEventListener('focus', check)
+    return () => {
+      active.current = false
+      cancelled = true
+      window.removeEventListener('pageshow', restore)
+      window.removeEventListener('popstate', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [ready, supported, run])
+  return {
+    storageReady, panel, working,
+    check: () => run('check'),
+    resume: () => run('continue', undefined, panel?.draft),
+    dismiss: () => run('dismiss', undefined, panel?.draft),
+    submit: (input: Input, displayedCents: number, member: boolean) => run('create', { input, displayedCents, member }),
+  }
 }

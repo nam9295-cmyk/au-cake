@@ -1,0 +1,209 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { CustomerOrderDetail } from '../src/components/CustomerOrderDetail'
+import { RenewalPaymentNotice } from '../src/components/RenewalPaymentNotice'
+import { DEFAULT_SETTINGS } from '../src/lib/constants'
+import { functions } from '../src/lib/appwrite'
+import { getCustomerOrder } from '../src/lib/customer-orders'
+import BagPage from '../src/pages/AuRenewalBag'
+import { mount } from './family-client-mount.jsx'
+import { AuLanguageContext } from '../src/lib/au-language'
+import { CustomerAccountContext, disabledCustomerAccount } from '../src/lib/customer-account-context'
+import { offerCard, saveCheckoutDraft } from '../src/lib/customer-checkout-draft'
+import * as client from '../src/lib/renewal-client'
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal'
+import { RENEWAL_PICKUP_POLICY_VERSION } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy'
+
+const noBank = /PayID|BSB|bank transfer|transfer reference|계좌|입금|이체|0421 567 776/i
+const requestId = crypto.randomUUID(), attemptId = 'a'.repeat(32)
+const access = { requestId, checkoutGuestToken: 'X'.repeat(43) }
+const reference = { ...access, attemptId }
+const calls = []
+let result
+functions.createExecution = async ({ body }) => {
+  calls.push(JSON.parse(body))
+  return { responseStatusCode: 200, responseBody: JSON.stringify({ ok: true, result }) }
+}
+const checkout = { method: 'stripe', version: 1, fulfilment: 'pickup' }
+const quote = { id: requestId, reservationNumber: 'TEST-AU-ORDER', status: '예약신청', paymentStatus: '입금대기',
+  totalPriceCents: 6000, checkout: { ...checkout, attemptNumber: 1, status: 'pending', attemptId, currency: 'AUD', deliveryFeeCents: 0, payableCents: 6000 } }
+
+test('card display requires AU, explicit browser enablement, server enablement and a confirmed pickup quote', async () => {
+  const health = { contractVersion: RENEWAL_CONTRACT, pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+    enabled: true, preordersEnabled: true, weekendApproved: true }
+  for (const flag of [true, false, undefined, 'true']) {
+    result = { ...health, stripeCheckoutEnabled: flag }
+    assert.equal((await client.renewalCapabilities()).stripeCheckoutEnabled, flag === true)
+  }
+  for (const market of ['AU', 'KR']) for (const display of ['true', 'false', undefined])
+    for (const available of [true, false]) for (const confirmed of [true, false]) {
+      assert.equal(offerCard(market, display, available, confirmed),
+        market === 'AU' && display === 'true' && available && confirmed)
+    }
+})
+
+test('guest and member use strict, separate top-level authorization on all card requests', async () => {
+  result = access
+  assert.deepEqual(await client.requestGuestCheckout(), access)
+  assert.deepEqual(calls.at(-1), { action: 'checkout-guest-access' })
+  for (const ref of [reference, { requestId, attemptId }]) {
+    const auth = ref.checkoutGuestToken ? { checkoutGuestToken: ref.checkoutGuestToken } : { customerAccount: 'link' }
+    result = quote
+    const input = { requestId, orderLines: [{ offerId: 'almond-triangle-6pack', quantity: 1, lineId: 'test' }] }
+    assert.equal((await client.createCardOrder(input, ref.checkoutGuestToken)).payableCents, 6000)
+    assert.deepEqual(calls.at(-1), { action: 'create-cake', data: { ...input, checkout }, ...auth })
+    for (const action of ['checkout-start', 'checkout-status', 'checkout-retry']) {
+      result = action === 'checkout-start' ? { status: 'pending', sessionId: 'cs_test_ok', url: 'https://checkout.stripe.com/c/pay/cs_test_ok#test' }
+        : action === 'checkout-retry' ? { status: 'pending', attemptId: 'b'.repeat(32), attemptNumber: 2 } : { status: 'paid' }
+      await client.cardAction(action, ref)
+      assert.deepEqual(calls.at(-1), { action, data: { requestId, attemptId }, ...auth })
+    }
+  }
+})
+
+test('card start accepts both Stripe paths for the verified session and returns only the original URL and status', async () => {
+  const id = 'cs_test_client_42'
+  for (const path of ['g', 'c']) {
+    for (const suffix of ['', '?lang=en', '#fragment', '?lang=en#fragment']) {
+      const url = 'https://checkout.stripe.com/' + path + '/pay/' + id + suffix
+      result = { status: 'pending', sessionId: id, url }
+      assert.deepEqual(await client.cardAction('checkout-start', reference), { status: 'pending', url })
+    }
+  }
+})
+
+test('unsafe redirects and session ID suffixes cannot cross the client boundary', async () => {
+  const id = 'cs_test_client_42'
+  for (const url of [
+    'https://checkout.stripe.com/x/pay/' + id,
+    'https://checkout.stripe.com/c/pay/' + id + 'another',
+    'https://checkout.stripe.com/g/pay/' + id + 'extra',
+    'https://checkout.stripe.com/g/pay/' + id + '/..',
+    'https://checkout.stripe.com/g/../g/pay/' + id,
+    'https://checkout.stripe.com/g/%2e%2e/g/pay/' + id,
+    'https://checkout.stripe.com/g/pay/' + id + '%2Fother',
+    'https://checkout.stripe.com/g/pay/' + id + '/other',
+    'http://checkout.stripe.com/g/pay/' + id,
+    'https://checkout.stripe.com.invalid/g/pay/' + id,
+    'https://checkout.stripe.com:443/g/pay/' + id,
+    'https://checkout.stripe.com:8443/g/pay/' + id,
+    'https://user@checkout.stripe.com/g/pay/' + id,
+    'https://checkout.stripe.com@invalid.example/g/pay/' + id,
+    'https://checkout.stripe.com/g/pay/' + id + '#bad value',
+    'https://checkout.stripe.com.invalid/c/pay/' + id,
+    'https://checkout.stripe.com@invalid.example/c/pay/' + id,
+    'https://checkout.stripe.com/c/pay/' + id + '/../other',
+    'javascript:alert(1)', '',
+  ]) {
+    result = { status: 'pending', sessionId: id, url }
+    await assert.rejects(client.cardAction('checkout-start', reference), /RESERVATION_API_INVALID_RESPONSE/)
+  }
+  for (const sessionId of [undefined, 'cs_test_other', 'cs_live_fake']) {
+    result = { status: 'pending', sessionId, url: 'https://checkout.stripe.com/g/pay/' + id }
+    await assert.rejects(client.cardAction('checkout-start', reference), /RESERVATION_API_INVALID_RESPONSE/)
+  }
+})
+
+test('forged amounts and unknown status cannot cross the client boundary', async () => {
+  for (const changes of [{ payableCents: 1 }, { payableCents: '6000' }, { currency: 'USD' }, { attemptId: '' }]) {
+    result = { ...quote, checkout: { ...quote.checkout, ...changes } }
+    await assert.rejects(client.createCardOrder({ requestId }, access.checkoutGuestToken))
+  }
+  result = { status: 'success', paid: true }
+  await assert.rejects(client.cardAction('checkout-status', reference))
+})
+
+test('card method and owner detail hide all transfer copy in both languages, preserving the default notice', async () => {
+  for (const language of ['ko', 'en']) {
+    const props = { language, settings: DEFAULT_SETTINGS }
+    assert.match(renderToStaticMarkup(<RenewalPaymentNotice {...props} />), /PayID/)
+    assert.doesNotMatch(renderToStaticMarkup(<RenewalPaymentNotice {...props} checkoutMethod="stripe" />), noBank)
+    for (const checkoutState of ['pending','paid','expired','partially_refunded','refunded','needs_reconciliation']) {
+      result = { checkoutMethod: 'stripe', checkoutState, id: requestId, reservationNumber: 'TEST-AU-ORDER',
+        createdAt: '2026-12-15T00:00:00Z', pickupDate: '2026-12-18', pickupTime: '13:00', status: '예약신청',
+        paymentStatus: checkoutState === 'paid' ? '입금확인' : '입금대기', totalPriceCents: 6000,
+        contact: { name: 'Test', phone: '', email: '' }, requestNote: '', view: { format: 'renewal', contractVersion: RENEWAL_CONTRACT, orderLines: [] } }
+      const detail = await getCustomerOrder(requestId)
+      const text = renderToStaticMarkup(<CustomerOrderDetail detail={detail} language={language} onClose={() => {}} />)
+      assert.doesNotMatch(text, noBank)
+      assert.match(text, { pending: /카드 결제 대기|Card payment pending/, paid: /매장에서 예약을 확인|reviewing your booking/,
+        partially_refunded: /부분 환불|partially refunded/i, refunded: /전액 환불|fully refunded/i,
+        expired: /만료|expired/, needs_reconciliation: /문의|contact the store/i }[checkoutState])
+    }
+  }
+})
+
+test('a pending attempt with an unknown creation outcome must not advertise an open session', async () => {
+  result = { status: 'pending', checkoutState: 'checking' }
+  assert.equal((await client.cardAction('checkout-status', reference)).status, 'checking')
+})
+
+test('changing the payment radio never breaks an account sign-in draft or persists card credentials in it', async t => {
+  const handlers = { addEventListener() {}, removeEventListener() {}, setInterval() {}, clearInterval() {}, setTimeout() {}, clearTimeout() {} }
+  const previous = { document: globalThis.document, window: globalThis.window, HTMLInputElement: globalThis.HTMLInputElement, localStorage: globalThis.localStorage }
+  class PaymentInput { name = 'payment' }
+  Object.assign(globalThis, { document: handlers, window: { ...handlers, location: new URL('https://example.invalid/cart') },
+    HTMLInputElement: PaymentInput, localStorage: { getItem: () => null } })
+  t.after(() => Object.assign(globalThis, previous))
+  t.mock.method(globalThis, 'FormData', function(target) { return target })
+  let capture
+  const account = { ...disabledCustomerAccount, enabled: true, registerCheckout(read) { capture = read } }
+  const cart = { checkoutOwner: 'guest', owner: 'guest', ready: true, isCurrent: () => true,
+    renewalLines: [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }],
+    lines: [], paveReselectionLines: [], almondReselectionLines: [] }
+  const context = ctx => ctx === CustomerAccountContext ? account : ctx === AuLanguageContext ? { language: 'en' } : cart
+  const bag = mount(BagPage, { settings: DEFAULT_SETTINGS }, context).render()
+  const page = mount(bag.type, bag.props, context)
+  await page.flush()
+  const form = page.find(node => node.type === 'form')
+  form.props.ref.current = new Map()
+  form.props.onChange({ target: new PaymentInput() })
+  const draft = capture()
+  assert.equal(saveCheckoutDraft({ setItem() {} }, draft).ok, true)
+  assert.doesNotMatch(JSON.stringify(draft), /checkoutGuestToken|payment|stripe/i)
+})
+
+test('dismissal rechecks the same refunded/expired attempt and drops only its pending record, never the cart', async t => {
+  const { useCardCheckout } = await import('../src/lib/customer-checkout-draft')
+  const old = ['window', 'indexedDB', 'navigator'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis,key)])
+  let saved, state, removes = 0
+  const store = { get: () => ({ result: structuredClone(saved) }), delete: () => { saved = undefined } }
+  const db = { close() {}, transaction() {
+    const tx = { objectStore: () => store }
+    queueMicrotask(() => tx.oncomplete())
+    return tx
+  } }
+  const indexedDB = { open() {
+    const request = { result: db }
+    queueMicrotask(() => request.onsuccess())
+    return request
+  } }
+  const navigator = { locks: { request: (_, run) => run() } }
+  const window = { indexedDB, navigator, addEventListener() {}, removeEventListener() {}, location: new URL('https://example.invalid/cart') }
+  t.after(() => {
+    for (const [key, descriptor] of old) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  })
+  for (const [key, value] of Object.entries({ window, navigator, indexedDB })) Object.defineProperty(globalThis, key, { configurable: true, value })
+  const cart = { checkoutOwner: 'guest', ready: true, isCurrent: () => true, removeRenewalSubmitted() { removes++ } }
+  const transport = { cardAction: async () => ({ status: state }) }
+  for (const final of ['expired','partially_refunded','refunded']) {
+    saved = { ...reference, owner: 'guest', payableCents: 6000, approved: true, lines: [] }
+    state = final
+    const page = mount(() => useCardCheckout(cart, transport, true), {})
+    await page.flush()
+    assert.equal(page.render().panel.state, final)
+    state = 'needs_reconciliation'
+    await page.render().dismiss()
+    assert.ok(saved)
+    state = final
+    await page.render().check()
+    await page.render().dismiss()
+    assert.equal(page.render().panel, null)
+    assert.equal(saved, undefined)
+    assert.equal(removes, 0)
+  }
+})

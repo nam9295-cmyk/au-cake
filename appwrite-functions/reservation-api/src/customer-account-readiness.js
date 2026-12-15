@@ -1,3 +1,4 @@
+import { checkoutSchema, isPrivateCheckoutCollection } from './au-checkout-storage.js'
 import {Query} from 'node-appwrite'
 export const CUSTOMER_OWNER_ATTRIBUTE = Object.freeze({key:'customerUserId',type:'string',size:36,required:false})
 export const CUSTOMER_OWNER_INDEX = Object.freeze({key:'customerUser_created_idx',type:'key',attributes:['customerUserId','$createdAt'],orders:['ASC','DESC']})
@@ -35,7 +36,6 @@ export function assertCustomerPublicReadOnlyAcl(collection,adminUserIds) {
   if(collection.$permissions.some(permission=>!allowed.has(permission))) throw Error('CUSTOMER_ACCOUNT_UNSAFE_PUBLIC_WRITE')
 }
 export async function assertCustomerResourceInventory(databases,env,resources) {
-  void env
   const classified=new Set(resources.privacyAuditTargets.map(t=>`${t.databaseId}/${t.collectionId}`))
   for(const t of resources.publicReadTargets)classified.add(`${t.databaseId}/${t.collectionId}`)
   const knownDatabases=new Set(resources.privacyAuditTargets.map(t=>t.databaseId))
@@ -53,6 +53,12 @@ export async function assertCustomerResourceInventory(databases,env,resources) {
   const collections=new Map()
   for(const {databaseId,collections:items} of inventories)for(const collection of items) {
     const key=`${databaseId}/${collection?.$id}`
+    // An explicitly scoped payment store must stay server-only, even when card creation is switched off.
+    if (databaseId === resources.ownershipTarget.databaseId && databaseId === env.AU_STRIPE_SANDBOX_DATABASE_ID &&
+        Object.hasOwn(checkoutSchema, collection?.$id)) {
+      if (classified.has(key) || !isPrivateCheckoutCollection(collection)) throw Error('CUSTOMER_ACCOUNT_UNSAFE_ACL')
+      classified.add(key)
+    }
     if(!classified.has(key)||collections.has(key)) throw Error('CUSTOMER_ACCOUNT_UNCLASSIFIED_RESOURCE')
     collections.set(key,collection)
   }

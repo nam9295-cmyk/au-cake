@@ -5,7 +5,8 @@ import { Clipboard } from 'lucide-react'
 import { OrderDetailRows } from './components/ProductDetailRows'
 import { ReviewInviteButton } from './ReviewInviteButton'
 import { BookingConfirmationEmailButton } from './BookingConfirmationEmailButton'
-import { buildAdminReservationUpdate, isAdminPickupAllowed, isAppointment } from './lib/admin-reservation-edit'
+import { reconcileCardOrder } from './lib/renewal-client'
+import { cardPaymentSummary, canSetCardBooking, buildAdminReservationUpdate, isAdminPickupAllowed, isAppointment } from './lib/admin-reservation-edit'
 import { formatAdminOrderQuantity } from './lib/order-lines'
 import {
   CAKE_SIZE_OPTIONS,
@@ -44,11 +45,13 @@ export function ReservationDrawer({
   reservation,
   onClose,
   onSave,
+  onReconciled,
   onCopy,
   settings,
 }: {
   reservation: Reservation
   onClose: () => void
+  onReconciled?: () => Promise<void>
   onSave: (...args: Parameters<typeof updateReservation>) => Promise<void>
   onCopy: (reservation: Reservation) => Promise<void>
   settings: StoreSettings
@@ -71,6 +74,24 @@ export function ReservationDrawer({
   const [status, setStatus] = useState(reservation.status)
   const [paymentStatus, setPaymentStatus] = useState(reservation.paymentStatus)
   const [memo, setMemo] = useState(reservation.adminMemo)
+  const card = reservation.checkoutMethod === 'stripe'
+  const [checking, setChecking] = useState(false)
+  const [creation, setCreation] = useState('')
+  const [sessionId, setSessionId] = useState('')
+  async function reconcile(releaseUnstarted = false) {
+    if (checking) return
+    setChecking(true)
+    setSaveError('')
+    try {
+      const result = await reconcileCardOrder(reservation.id, releaseUnstarted ? { releaseUnstarted } :
+        creation === 'unknown' && sessionId.trim() ? { sessionId: sessionId.trim() } : {})
+      setCreation(result.creation)
+      setSessionId('')
+      await onReconciled?.()
+    } catch {
+      setSaveError('결제 내역을 대조할 수 없습니다. 주문과 결제 기록을 다시 확인해 주세요.')
+    } finally { setChecking(false) }
+  }
   const isManualOrder = Boolean(reservation.manualOrder)
   const hasOneTimeCoupon = Boolean(reservation.reviewCouponId)
   const isVersionedOrder = Array.isArray(reservation.orderLines)
@@ -85,7 +106,8 @@ export function ReservationDrawer({
     ? '리뷰'
     : reservation.promotionKind === 'manual-coupon' ? '쿠폰' : '프로모션'
 
-  const edits = isVersionedOrder ? { status, paymentStatus, adminMemo: memo } : {
+  const edits = card ? { ...(status !== reservation.status && canSetCardBooking(reservation, status) && { status }), adminMemo: memo }
+    : isVersionedOrder ? { status, paymentStatus, adminMemo: memo } : {
     productId,
     cakeSize,
     chocolateType,
@@ -109,7 +131,7 @@ export function ReservationDrawer({
   const originalTime = !isAu ? pickupTime : pickupDate === reservation.pickupDate ? reservation.pickupTime : ''
   const needsApproval = manualTime && !isAdminPickupAllowed(reservation, draftReservation)
   const approval = needsApproval && approved ? { id: reservation.id, pickupDate, pickupTime } : undefined
-  const canSave = !isAu || (Boolean(pickupDate && pickupTime) && isAdminPickupAllowed(reservation, draftReservation, approval))
+  const canSave = card ? !checking && canSetCardBooking(reservation, status) : !isAu || (Boolean(pickupDate && pickupTime) && isAdminPickupAllowed(reservation, draftReservation, approval))
 
   function changeDate(date: string) {
     setPickupDate(date)
@@ -129,7 +151,7 @@ export function ReservationDrawer({
     if (!canSave) return
     setSaveError('')
     try {
-      const update = buildAdminReservationUpdate(reservation, { ...edits, pickupDate, pickupTime }, approval)
+      const update = buildAdminReservationUpdate(reservation, card ? edits : { ...edits, pickupDate, pickupTime }, approval)
       await onSave(reservation.id, update, approval)
       setManualTime(false)
       setApproved(false)
@@ -216,7 +238,21 @@ export function ReservationDrawer({
 
         <section className="admin-edit-card" aria-label="예약 수정">
           <h3>예약 내용 수정</h3>
-          {(hasOneTimeCoupon || isVersionedOrder) && (
+          {card && <>
+            <p><strong>{cardPaymentSummary(reservation)}</strong></p>
+            <p className="notice-line">예약 취소로 자동 환불되지 않습니다. 환불은 Stripe 대시보드에서 처리하세요.</p>
+            {creation === 'unknown' && <label>발급 결과 불명 · 확인한 Checkout 세션 ID
+              <input value={sessionId} autoComplete="off" onChange={event => setSessionId(event.target.value)} />
+            </label>}
+            <div className="button-row">
+              <button className="secondary-button" type="button" disabled={checking} onClick={() => void reconcile()}>
+                {checking ? '대조 중…' : '결제 내역 대조'}
+              </button>
+              {creation === 'unstarted' && <button className="secondary-button" type="button" disabled={checking}
+                onClick={() => void reconcile(true)}>세션 미발급 예약 취소 및 점유 해제</button>}
+            </div>
+          </>}
+          {!card && (hasOneTimeCoupon || isVersionedOrder) && (
             <p className="notice-line" role="status">
               {isManualOrder ? '관리자 수동 예약 · 고정 총액. 픽업·상태·입금·메모만 변경하세요. 자동 메시지와 리뷰 보상은 사용하지 않습니다.' : isVersionedOrder
                 ? '서버 산출 주문은 제품·옵션·수량을 수정할 수 없습니다. 픽업·상태·입금·메모만 변경하세요.'
@@ -224,7 +260,7 @@ export function ReservationDrawer({
             </p>
           )}
           <div className="admin-edit-grid">
-            {!isManualOrder && <fieldset disabled={hasOneTimeCoupon || isVersionedOrder} className="admin-repricing-fields">
+            {!card && !isManualOrder && <fieldset disabled={hasOneTimeCoupon || isVersionedOrder} className="admin-repricing-fields">
             <label>
               제품
               <select value={productId} onChange={(event) => setProductId(event.target.value as ProductId)}>
@@ -309,11 +345,11 @@ export function ReservationDrawer({
             <label>
               픽업 날짜
               {isAu && <AuPickupNotice language="ko" driver />}
-              <input type="date" value={pickupDate} onChange={(event) => changeDate(event.target.value)} />
+              <input type="date" disabled={card} value={pickupDate} onChange={(event) => changeDate(event.target.value)} />
             </label>
             <label>
               픽업 시간
-              <select value={manualTime ? 'exception' : pickupTime} onChange={(event) => {
+              <select disabled={card} value={manualTime ? 'exception' : pickupTime} onChange={(event) => {
                 const exception = event.target.value === 'exception'
                 setManualTime(exception)
                 changeTime(exception ? '' : event.target.value)
@@ -341,20 +377,20 @@ export function ReservationDrawer({
             <label>
               예약상태
               <select value={status} onChange={(event) => setStatus(event.target.value as Reservation['status'])}>
-                {RESERVATION_STATUSES.map((option) => <option value={option} key={option}>{option}</option>)}
+                {RESERVATION_STATUSES.map((option) => <option disabled={!canSetCardBooking(reservation, option)} value={option} key={option}>{option}</option>)}
               </select>
             </label>
-            <label>
+            {!card && <label>
               입금상태
               <select value={paymentStatus} onChange={(event) => setPaymentStatus(event.target.value as Reservation['paymentStatus'])}>
                 {PAYMENT_STATUSES.map((option) => <option value={option} key={option}>{option}</option>)}
               </select>
-            </label>
+            </label>}
           </div>
           {isAu && !pickupTime && <p role="status" className="notice-line">픽업 가능한 날짜와 시간을 선택해 주세요.</p>}
           {saveError && <p role="alert" className="notice-line">{saveError}</p>}
           <div className="admin-edit-price-row">
-            <span>수정 후 금액</span>
+            <span>{card ? '주문 금액' : '수정 후 금액'}</span>
             <strong>{formatCurrency(draftReservation.totalPrice)}</strong>
           </div>
         </section>
@@ -371,17 +407,19 @@ export function ReservationDrawer({
           reservationId={reservation.id}
           status={reservation.status}
           paymentStatus={reservation.paymentStatus}
+          checkoutMethod={reservation.checkoutMethod}
+          checkoutState={reservation.checkoutState}
           recipientEmail={reservation.customerEmail}
         />}
         <div className="button-row">
-          {!isManualOrder && <button className="secondary-button" type="button" disabled={!canSave} onClick={() => onCopy(draftReservation)}>
+          {!card && !isManualOrder && <button className="secondary-button" type="button" disabled={!canSave} onClick={() => onCopy(draftReservation)}>
             <Clipboard size={16} /> 확정 문자 복사
           </button>}
           <button className="primary-button" type="button" disabled={!canSave} onClick={saveAll}>
             예약 수정 저장
           </button>
         </div>
-        {!isManualOrder && canSave && <div className="sms-preview">
+        {!card && !isManualOrder && canSave && <div className="sms-preview">
           <pre>{buildSmsMessage(draftReservation, settings)}</pre>
         </div>}
       </aside>

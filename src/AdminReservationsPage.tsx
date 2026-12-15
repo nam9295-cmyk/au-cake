@@ -6,6 +6,7 @@ import {
   Download,
   Search,
 } from 'lucide-react'
+import { canSetCardBooking, cardPaymentSummary } from './lib/admin-reservation-edit'
 import AdminFrame from './AdminFrame'
 import { ReservationDrawer } from './ReservationDrawer'
 import type { Page } from './lib/app-routes'
@@ -245,7 +246,7 @@ export function AdminReservationsPage({
               <th>픽업시간</th>
               <th>요청사항</th>
               <th>예약상태</th>
-              <th>입금상태</th>
+              <th>결제 상태</th>
               <th>관리</th>
             </tr>
           </thead>
@@ -282,14 +283,14 @@ export function AdminReservationsPage({
                     }
                   >
                     {RESERVATION_STATUSES.map((status) => (
-                      <option value={status} key={status}>
+                      <option value={status} key={status} disabled={!canSetCardBooking(reservation, status)}>
                         {status}
                       </option>
                     ))}
                   </select>
                 </td>
                 <td>
-                  <select
+                  {reservation.checkoutMethod === 'stripe' ? <span>{cardPaymentSummary(reservation)}</span> : <select
                     value={reservation.paymentStatus}
                     onChange={(event) =>
                       saveReservation(reservation.id, {
@@ -302,11 +303,11 @@ export function AdminReservationsPage({
                         {status}
                       </option>
                     ))}
-                  </select>
+                  </select>}
                 </td>
                 <td>
                   <div className="table-actions">
-                    {!reservation.manualOrder && <button type="button" onClick={() => copySms(reservation)} title="문자 복사">
+                    {reservation.checkoutMethod !== 'stripe' && !reservation.manualOrder && <button type="button" onClick={() => copySms(reservation)} title="문자 복사">
                       <Clipboard size={16} />
                     </button>}
                     <button type="button" onClick={() => setSelected(reservation)}>
@@ -329,10 +330,15 @@ export function AdminReservationsPage({
 
           {selected && (
             <ReservationDrawer
-              key={selected.id}
+              key={selected.checkoutMethod === 'stripe' ? selected.id + selected.status : selected.id}
               reservation={selected}
               onClose={() => setSelected(null)}
               onSave={saveReservation}
+              onReconciled={async () => {
+                const rows = await listReservations(filters, setReviewCount)
+                setReservations(rows)
+                setSelected(current => current?.id === selected.id ? rows.find(row => row.id === selected.id) ?? null : current)
+              }}
               onCopy={copySms}
               settings={settings}
             />

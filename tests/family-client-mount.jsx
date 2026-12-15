@@ -10,6 +10,11 @@ export function mount(Component, props, context = ctx => ctx._currentValue) {
     useState(initial){ const i=index++; if(!(i in slots)) slots[i]=typeof initial==='function'?initial():initial
       return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v}] },
     useRef(value){return hooks.useState(()=>({current:value}))[0]},
+    useCallback(fn,deps){
+      const i=index++,previous=slots[i]
+      if(!previous || !deps || deps.length!==previous.deps?.length || deps.some((d,j)=>!Object.is(d,previous.deps[j]))) slots[i]={fn,deps}
+      return slots[i].fn
+    },
     useId(){return hooks.useState(()=>`fixture-${index}`)[0]},
     useEffect(fn,deps){const i=index++;if(!slots[i]||deps.some((d,j)=>d!==slots[i][j])){slots[i]=deps;effects.push(fn)}},
   }

@@ -1,3 +1,4 @@
+import { CardStatus } from '../components/RenewalPaymentNotice'
 import { AuPickupNotice } from '../components/AuPickupNotice'
 import { useRef, useState } from 'react'
 import { OrderDetailRows } from '../components/ProductDetailRows'
@@ -148,11 +149,13 @@ export function LookupPage({
             <dl className="detail-list">
               <div>
                 <dt>{copy.bookingStatus}</dt>
-                <dd>{formatReservationStatus(reservation.status)}</dd>
+                <dd>{reservation.checkoutMethod === 'stripe' && language === 'ko' ? reservation.status : formatReservationStatus(reservation.status)}</dd>
               </div>
               <div>
                 <dt>{copy.paymentStatus}</dt>
-                <dd>{formatPaymentStatus(reservation.paymentStatus)}</dd>
+                <dd>{reservation.checkoutMethod === 'stripe'
+                  ? <CardStatus state={reservation.checkoutState ?? 'pending'} booking={reservation.status} language={language} />
+                  : formatPaymentStatus(reservation.paymentStatus)}</dd>
               </div>
               <OrderDetailRows reservation={reservation} language={language} />
               {totalPriceCents !== null && (

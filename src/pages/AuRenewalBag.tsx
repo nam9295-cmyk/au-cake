@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import { useCustomerAccount } from "../lib/customer-account-context";
-import { readCheckoutResume, acknowledgeCheckoutResume, saveCheckoutForRefresh, checkoutCartSignature, fillUntouchedContact } from "../lib/customer-checkout-draft";
+import { offerCard, useCardCheckout, readCheckoutResume, acknowledgeCheckoutResume, saveCheckoutForRefresh, checkoutCartSignature, fillUntouchedContact } from "../lib/customer-checkout-draft";
 import { CheckoutAccountPrompt } from "../components/CheckoutAccountPrompt";
 import { GuestCartImport } from "../components/GuestCartImport";
 import { QuantityStepper } from "../components/ProductOptionControls";
 import { MochiBuilder, MochiReselectionNotice } from "../components/MochiBuilder";
 import { AuPickupNotice } from "../components/AuPickupNotice";
 import { RenewalPickupDatePicker } from "../components/RenewalPickupDatePicker";
-import { RenewalPaymentNotice } from "../components/RenewalPaymentNotice";
+import { CardStatus, RenewalPaymentNotice } from "../components/RenewalPaymentNotice";
 import { isAppwriteConfigured } from "../lib/appwrite";
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
@@ -19,6 +19,8 @@ import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
 import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
 import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
+import * as renewalClient from "../lib/renewal-client";
+import { MARKET } from "../lib/market";
 import { createRenewalOrder, renewalCapabilities } from "../lib/renewal-client";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
@@ -99,6 +101,8 @@ type BagProps = {
 function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagProps) {
   const customer = useCustomerAccount();
   const cart = useCart();
+  const card = useCardCheckout(cart, renewalClient, isAppwriteConfigured);
+  const [byCard, setByCard] = useState(false);
   const localPickupPreview = !isAppwriteConfigured && typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(window.location?.hostname ?? '');
   const {registerCheckout} = customer;
@@ -117,6 +121,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     [editingMochi, setEditingMochi] = useState<string | null>(null);
   const [caps, setCaps] = useState({
     enabled: false,
+    stripeCheckoutEnabled: false,
     preordersEnabled: false,
     weekendApproved: true,
     serverOffsetMs: 0,
@@ -155,7 +160,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     return () => { cancelled = true; };
   }, [guest, customer.state]);
   useEffect(() => {
-    if (!cart.renewalLines.length || result) return;
+    if (!cart.renewalLines.length || result || card.panel) return;
     return registerCheckout(() => {
     if (!formElement.current || lock.current || !cart.isCurrent()) throw Error('AUTH_DRAFT_UNAVAILABLE');
     const values = new FormData(formElement.current);
@@ -163,7 +168,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
       form:{name:String(values.get('name')||''),phone:String(values.get('phone')||''),email:String(values.get('email')||''),date,time:renewalPickupSlots([...cart.renewalLines],date,currentOrderTime(caps.serverOffsetMs),caps).includes(time)?time:'',note:String(values.get('note')||''),promo:String(values.get('promo')||''),privacy:values.get('privacy')==='on'},
       dirtyFields:[...dirty.current],checkoutContext:{},cartSnapshot:[...cart.renewalLines],cartSignature:checkoutCartSignature('renewal',cart.owner||'guest')};
     }, () => setGuest(true));
-  }, [registerCheckout, cart, date, time, result, caps]);
+  }, [registerCheckout, cart, date, time, result, caps, card.panel]);
   useEffect(() => {
     if (availability === 'failed') {
       const retry = () => setAvailability('checking');
@@ -204,7 +209,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   const hasPromoField = lines.length > 0 && (!onlyCouponExcluded || mustRemoveCode);
   useEffect(() => {
     const owner = cart.owner;
-    if (!owner || !cart.ready || result) return;
+    if (!owner || !cart.ready || result || card.panel) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled || !cart.isCurrent()) return;
@@ -216,7 +221,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
       if (initialPromoCode && pending.consumed) onInitialPromoConsumed?.();
     });
     return () => { cancelled = true; };
-  }, [cart, initialPromoCode, hasPromoField, extras.promo, result, onInitialPromoConsumed]);
+  }, [cart, initialPromoCode, hasPromoField, extras.promo, result, card.panel, onInitialPromoConsumed]);
   const giftPriceChanged = t("The gift box price has changed. Review your updated total before sending your request.", "선물 박스 가격이 변경되었습니다. 새 주문 합계를 확인한 뒤 예약 요청을 보내주세요.");
   // A disconnected loopback preview can demonstrate the existing pickup rules,
   // but never grants reservation capability or reaches the submission transport.
@@ -230,9 +235,12 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
   const newProducts = lines.some((l) => RENEWAL_OFFERS[l.offerId].newProduct);
   const openForRequests = availability === 'checked' && caps.enabled &&
     (!newProducts || caps.preordersEnabled) && !provisional;
+  const offer = card.storageReady && openForRequests && !seasonalClosed &&
+    offerCard(MARKET, import.meta.env.VITE_AU_STRIPE_CHECKOUT_ENABLED, caps.stripeCheckoutEnabled,
+      !!quote && quote.totalPriceCents > 0 && quote.lines.every(line => line.priceStatus === 'confirmed'));
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
+    if (card.panel || card.working || (byCard && !offer) || localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
     if (!cart.isCurrent() || lock.current || editingMochi !== null || cartChanged || (customer.enabled && !guest && customer.state.status === 'checking')) return;
     const submitNow = currentOrderTime(caps.serverOffsetMs);
     if ((giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) ||
@@ -251,7 +259,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     setError("");
     try {
       const values = new FormData(event.currentTarget);
-      const response = await createRenewalOrder({
+      const input = {
         contractVersion: RENEWAL_CONTRACT,
         customerName: values.get("name"),
         customerPhone: values.get("phone"),
@@ -266,11 +274,21 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
         orderLines: lines,
         ...(singleSet && {expectedChristmasGiftSetPriceCents: singleSet.unitPriceCents}),
         ...(giftLine && {expectedAlmondGiftBoxPriceCents: giftLine.unitPriceCents}),
-      }, customer.enabled && !guest && customer.state.status === 'authenticated' ? {customerAccount:'link'} : undefined);
+      };
+      const member = customer.enabled && !guest && customer.state.status === 'authenticated';
+      if (byCard) {
+        await card.submit(input, quote.totalPriceCents, member);
+        return;
+      }
+      const response = await createRenewalOrder(input, member ? {customerAccount:'link'} : undefined);
       if(!cart.isCurrent())return;
       setResult(response);
       cart.removeRenewalSubmitted(lines);
     } catch (e) {
+      if (byCard) {
+        setError(t('We could not start your card payment. Check your details and try again.', '카드 결제를 시작하지 못했어요. 입력 내용을 확인한 뒤 다시 시도해 주세요.'));
+        return;
+      }
       if (e instanceof Error && e.cause === "RENEWAL_REQUESTS_CLOSED") {
         setCaps(current => ({ ...current, enabled: false }));
         return;
@@ -308,6 +326,37 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     }
   }
   if(!cart.ready)return <main className="renewal-page" role="status">{t('Checking your account…','계정을 확인하고 있습니다…')}</main>;
+  if (card.panel) {
+    const { state, draft } = card.panel;
+    const checking = state === 'checking', review = state === 'review';
+    const canStart = state === 'pending' || state === 'expired' || review;
+    return <main className="renewal-page renewal-cart">
+      <h1>{review ? t('Review your total', '결제 금액 확인') : t('Card payment', '카드 결제')}</h1>
+      <section className="renewal-checkout">
+        {draft && <dl className="detail-list">
+          <div><dt>{t('Booking number', '예약 번호')}</dt><dd>{draft.reservationNumber}</dd></div>
+          {review && <div><dt>{t('Displayed total', '표시 금액')}</dt><dd>{formatAudCents(draft.displayedCents)}</dd></div>}
+          <div><dt>{t('Final total', '최종 금액')}</dt><dd>{formatAudCents(draft.payableCents)}</dd></div>
+        </dl>}
+        <div className="renewal-payment-notice" role="status">
+          <p>{checking ? t('Checking your payment. Please do not pay again.', '결제 상태를 확인하고 있어요. 다시 결제하지 마세요.')
+            : review ? t('The total has changed. Please confirm the new amount before continuing to Stripe.', '주문 금액이 변경됐어요. Stripe로 이동하기 전에 최종 금액을 확인해 주세요.')
+            : <CardStatus state={state} booking="예약신청" language={language} />}</p>
+        </div>
+        {canStart && <button type="button" disabled={card.working} onClick={() => void card.resume()}>
+          {review ? t('Confirm total and pay', '금액 확인 후 결제') : state === 'expired'
+            ? t('Try payment again', '다시 결제하기') : t('Resume payment', '이어서 결제하기')}
+        </button>}
+        {(checking || state === 'pending') && <button type="button" disabled={card.working} onClick={() => void card.check()}>
+          {t('Check payment status', '결제 상태 확인')}
+        </button>}
+        {(['paid', 'expired', 'partially_refunded', 'refunded'].includes(state) || (checking && !draft && card.storageReady)) && <button type="button" disabled={card.working} onClick={() => {
+          setByCard(false); requestId.current = crypto.randomUUID(); void card.dismiss();
+        }}>{t('Back to your bag', '장바구니로 돌아가기')}</button>}
+        <a href="/lookup">{t('Order lookup', '주문 조회')}</a>
+      </section>
+    </main>
+  }
   if (result)
     return (
       <main className="renewal-page">
@@ -458,7 +507,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
             onSubmit={submit}
             onChange={(event) => {
               const target = event.target;
-              if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) && target.name) dirty.current.add(target.name);
+              if ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) && target.name && target.name !== 'payment') dirty.current.add(target.name);
               if (!lock.current && !cartChanged) requestId.current = crypto.randomUUID();
             }}
           >
@@ -566,10 +615,21 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                 </p>
               )}
             </fieldset>
-            <RenewalPaymentNotice settings={settings} language={language} />
+            {offer && <fieldset className="renewal-checkout-fields" disabled={busy}>
+              <legend>{t("Payment method", "결제 방법")}</legend>
+              <label className="renewal-check">
+                <input type="radio" style={{width:'auto'}} name="payment" value="transfer" checked={!byCard} onChange={() => setByCard(false)} />
+                {t("Pay later", "나중에 결제")}
+              </label>
+              <label className="renewal-check">
+                <input type="radio" style={{width:'auto'}} name="payment" value="stripe" checked={byCard} onChange={() => setByCard(true)} />
+                {t("Pay by card", "카드 결제")}
+              </label>
+            </fieldset>}
+            <RenewalPaymentNotice settings={settings} language={language} checkoutMethod={byCard ? 'stripe' : undefined} />
             <button
               disabled={
-                localPickupPreview || busy ||
+                localPickupPreview || busy || card.working || (byCard && !offer) ||
                 cartChanged ||
                 (customer.enabled && !guest && customer.state.status === 'checking') ||
                 !openForRequests ||
@@ -581,7 +641,7 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
             >
               {busy
                 ? t("Submitting…", "접수 중…")
-                : t("Send request", "예약 요청 보내기")}
+                : byCard ? t("Continue to card payment", "카드 결제 계속하기") : t("Send request", "예약 요청 보내기")}
             </button>
           </form>
         </>

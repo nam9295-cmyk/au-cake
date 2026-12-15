@@ -12,10 +12,22 @@ import { CLASS_STATUS_OPTIONS, CLASS_TYPE_ID, calculateClassPricing, filterClass
 import type { CakeOrderRequest, CakeOrderReservation, CacaoPercent, ClassPaymentStatus, ClassReservation, ClassReservationFilters, ClassReservationInput, ClassReservationStatus, PaymentStatus, ProductId, PublicReservation, Reservation, ReservationFilters, ReservationInput, ReservationStatus, StoreSettings } from './types'
 import { generateReservationNumber, isCakePickupServiceTime, isPickupTimeAllowed, isValidPhone, normalizePhone, PICKUP_TIME_TOO_SOON_ERROR, PICKUP_TIME_UNAVAILABLE_ERROR, todayInputValue } from './utils'
 import { buildCakeOrderRequest, buildCakeReservationRequest, normalizeReviewCouponCode, parseCakeOrderResult, parseCakeReservationResult, parseReservationApiCapabilities } from './review-coupon-client'
-import { assertAdminPickupAllowed, assertReservationRepricingAllowed, isAppointment, type ManualPickupApproval } from './admin-reservation-edit'
+import { assertCardOperation, assertAdminPickupAllowed, assertReservationRepricingAllowed, isAppointment, type ManualPickupApproval } from './admin-reservation-edit'
 import { toReservation, toPublicReservation, type AppwriteReservationDocument } from './stored-order-reader'
 import { normalizeLocalStoredReservation as normalizeReservation } from './stored-order-reader'
 export { toReservation } from './stored-order-reader'
+
+const cardStates = ['pending', 'paid', 'expired', 'partially_refunded', 'refunded', 'needs_reconciliation']
+
+function adminReservation(document: AppwriteReservationDocument): Reservation {
+  const row = toReservation(document)
+  if (document.checkoutMethod !== 'stripe') return row
+  const state = document.checkoutState ?? 'pending'
+  const valid = cardStates.includes(state) && (!['paid', 'partially_refunded', 'refunded'].includes(state) ||
+    row.paymentStatus === '입금확인')
+  return { ...row, checkoutMethod: 'stripe', checkoutState: valid ? state : 'needs_reconciliation',
+    refundedCents: document.refundedCents ?? undefined }
+}
 
 const LOCAL_RESERVATIONS_KEY = `verygood-cake-reservations-${MARKET.toLowerCase()}`
 const LOCAL_CLASS_RESERVATIONS_KEY = `verygood-class-reservations-${MARKET.toLowerCase()}`
@@ -87,11 +99,30 @@ function shouldUseReservationApi(scope: 'lookup' | 'all') {
   return appwriteConfig.reservationApiMode === 'lookup' || appwriteConfig.reservationApiMode === 'all'
 }
 
-export type CustomerOrderTransport = { customerAccount?: 'link' }
+export type CustomerOrderTransport = { customerAccount?: 'link'; checkoutGuestToken?: never }
+  | { customerAccount?: never; checkoutGuestToken: string }
+
+function checkoutTransport(action: string, options?: CustomerOrderTransport) {
+  if (!['create-cake', 'checkout-start', 'checkout-status', 'checkout-retry'].includes(action)) return {}
+  if (options?.customerAccount === 'link') return { customerAccount: 'link' }
+  return options?.checkoutGuestToken ? { checkoutGuestToken: options.checkoutGuestToken } : {}
+}
+
+// Strip only these validated extensions before invoking the existing strict
+// customer detail / historical receipt readers. Keep their other checks intact.
+function parseCardProjection<T>(value: unknown, parse: (value: unknown) => T): T {
+  if (!value || typeof value !== 'object' || !('checkoutMethod' in value)) return parse(value)
+  const { checkoutMethod, checkoutState, ...receipt } = value as Record<string, unknown>
+  if (checkoutMethod !== 'stripe' || typeof checkoutState !== 'string' ||
+    !cardStates.includes(checkoutState)) {
+    throw Error('RESERVATION_API_INVALID_RESPONSE')
+  }
+  return { ...parse(receipt), checkoutMethod, checkoutState }
+}
 export async function executeReservationApi<T>(action: string, data?: unknown, parseResult?: (value: unknown) => T, options?: CustomerOrderTransport): Promise<T> {
   const execution = await functions.createExecution({
     functionId: appwriteConfig.reservationApiFunctionId,
-    body: JSON.stringify({ action, data, ...(action === 'create-cake' && options?.customerAccount === 'link' ? { customerAccount: 'link' } : {}) }),
+    body: JSON.stringify({ action, data, ...checkoutTransport(action, options) }),
     async: false,
     xpath: '/',
     method: ExecutionMethod.POST,
@@ -106,6 +137,7 @@ export async function executeReservationApi<T>(action: string, data?: unknown, p
   if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300 || response.ok !== true) {
     throw new Error(response.code || 'RESERVATION_API_UNAVAILABLE')
   }
+  if (action === 'customer-order' && parseResult) return parseCardProjection(response.result, parseResult)
   return parseResult ? parseResult(response.result) : response.result as T
 }
 
@@ -644,7 +676,7 @@ function checkCakeRow(row: Reservation) {
 }
 
 export function toReservationList(documents: AppwriteReservationDocument[], report?: ReportReviewCount): Reservation[] {
-  return readAdminRows(documents, document => checkCakeRow(toReservation(document)), report)
+  return readAdminRows(documents, document => checkCakeRow(adminReservation(document)), report)
 }
 
 export async function listReservations(filters?: ReservationFilters, report?: ReportReviewCount): Promise<Reservation[]> {
@@ -680,7 +712,7 @@ export async function getReservationByNumber(reservationNumber: string, phone: s
       reservationNumber,
       phone,
     })
-    return reservation ? toPublicReservation(reservation) : null
+    return reservation ? parseCardProjection(reservation, row => toPublicReservation(row as PublicReservation)) : null
   }
 
   if (!isAppwriteConfigured) {
@@ -758,6 +790,7 @@ export async function updateReservation(
     const reservations = readLocalReservations()
     const index = reservations.findIndex((reservation) => reservation.id === id)
     if (index < 0) throw new Error('예약을 찾을 수 없습니다.')
+    assertCardOperation(reservations[index], updateSnapshot)
     assertReservationRepricingAllowed(reservations[index], updateSnapshot)
     assertAdminPickupAllowed(reservations[index], updateSnapshot, approvalSnapshot)
     reservations[index] = { ...reservations[index], ...nextUpdates }
@@ -770,7 +803,15 @@ export async function updateReservation(
     appwriteConfig.reservationsCollectionId,
     id,
   )
-  const current = toReservation(currentDocument as unknown as AppwriteReservationDocument)
+  const current = adminReservation(currentDocument as unknown as AppwriteReservationDocument)
+  if (current.checkoutMethod === 'stripe') {
+    assertCardOperation(current, updateSnapshot)
+    await executeReservationApi('admin-checkout-update', { requestId: id, changes: updateSnapshot }, value => {
+      if ((value as { updated?: unknown })?.updated !== true) throw Error('INVALID_RESERVATION_UPDATE')
+    })
+    const saved = await databases.getDocument(appwriteConfig.databaseId, appwriteConfig.reservationsCollectionId, id)
+    return adminReservation(saved as unknown as AppwriteReservationDocument)
+  }
   assertReservationRepricingAllowed(current, updateSnapshot)
   assertAdminPickupAllowed(current, updateSnapshot, approvalSnapshot)
 

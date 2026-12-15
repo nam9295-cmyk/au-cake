@@ -20,6 +20,8 @@ type Props = {
   reservationId: string
   status: string
   paymentStatus?: string
+  checkoutMethod?: 'stripe'
+  checkoutState?: string
   recipientEmail?: string
 }
 
@@ -54,7 +56,7 @@ function executor() {
   }
 }
 
-export function BookingConfirmationEmailButton({ sourceType, reservationId, status, paymentStatus, recipientEmail }: Props) {
+export function BookingConfirmationEmailButton({ sourceType, reservationId, status, paymentStatus, checkoutMethod, checkoutState, recipientEmail }: Props) {
   const [receipt, setReceipt] = useState<BookingEmailDeliveryResult | null>(null)
   const [confirmation, setConfirmation] = useState<BookingEmailDeliveryResult | null>(null)
   const [loading, setLoading] = useState(Boolean(appwriteConfig.reservationNotificationFunctionId))
@@ -64,16 +66,19 @@ export function BookingConfirmationEmailButton({ sourceType, reservationId, stat
   const functionId = appwriteConfig.reservationNotificationFunctionId
   const recipientAvailable = bookingConfirmationRecipientAvailable(recipientEmail)
   const requiresPayment = marketConfig.market === 'AU' && sourceType === 'cake'
-  const statusAllowed = isConfirmationStatus(sourceType, status) && (!requiresPayment || paymentStatus === '입금확인')
-  const confirmationLabel = requiresPayment ? 'Payment confirmation' : 'Confirmation'
+  const card = checkoutMethod === 'stripe'
+  const statusAllowed = isConfirmationStatus(sourceType, status) && (!requiresPayment || paymentStatus === '입금확인') &&
+    (!card || (requiresPayment && checkoutState === 'paid'))
+  const confirmationLabel = card ? 'Booking confirmation' : requiresPayment ? 'Payment confirmation' : 'Confirmation'
 
   const load = useCallback(async () => {
     if (!functionId) return null
+    if (card && !statusAllowed) return [null, null]
     return Promise.all([
-      getBookingEmailStatus(executor(), functionId, sourceType, reservationId, 'booking-received-customer'),
+      card ? null : getBookingEmailStatus(executor(), functionId, sourceType, reservationId, 'booking-received-customer'),
       getBookingEmailStatus(executor(), functionId, sourceType, reservationId, 'booking-confirmed-customer'),
     ])
-  }, [functionId, reservationId, sourceType])
+  }, [card, functionId, reservationId, sourceType, statusAllowed])
 
   const refresh = useCallback(async () => {
     const deliveries = await load()
@@ -118,7 +123,7 @@ export function BookingConfirmationEmailButton({ sourceType, reservationId, stat
   }
 
   async function retry(emailKind: BookingEmailKind) {
-    if (!functionId || retrying || !recipientAvailable) return
+    if (!functionId || retrying || !recipientAvailable || (card && emailKind !== 'booking-confirmed-customer')) return
     if (emailKind === 'booking-confirmed-customer' && requiresPayment && !statusAllowed) return
     setRetrying(emailKind)
     setRequestError(null)
@@ -134,18 +139,18 @@ export function BookingConfirmationEmailButton({ sourceType, reservationId, stat
 
   const notice = requestError ||
     (!recipientAvailable ? 'Email address is missing' : null) ||
-    (!statusAllowed ? requiresPayment
+    (!statusAllowed ? card ? 'Card payment and a confirmed booking are required.' : requiresPayment
       ? 'Save payment received and confirmed status before sending email.'
       : 'Save the final confirmation status before sending email.' : null)
 
   return (
     <div className="booking-confirmation-email">
       <button className="primary-button" type="button" disabled={disabled} onClick={send}>
-        {sending ? 'Sending…' : confirmation?.status === 'sent' ? `${confirmationLabel} email sent` : requiresPayment ? 'Send payment confirmation email' : 'Send confirmation email'}
+        {sending ? 'Sending…' : confirmation?.status === 'sent' ? `${confirmationLabel} email sent` : requiresPayment && !card ? 'Send payment confirmation email' : 'Send confirmation email'}
       </button>
       <div className="booking-email-delivery-status" aria-live="polite">
-        <p>{deliveryCopy('Booking receipt', receipt)}</p>
-        {receipt?.retry === 'eligible' && <button className="secondary-button" type="button" disabled={Boolean(retrying)} onClick={() => void retry('booking-received-customer')}>
+        {!card && <p>{deliveryCopy('Booking receipt', receipt)}</p>}
+        {!card && receipt?.retry === 'eligible' && <button className="secondary-button" type="button" disabled={Boolean(retrying)} onClick={() => void retry('booking-received-customer')}>
           {retrying === 'booking-received-customer' ? 'Retrying…' : 'Retry email'}
         </button>}
         <p>{deliveryCopy(confirmationLabel, confirmation)}</p>
