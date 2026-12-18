@@ -3,7 +3,7 @@ import {
   requireCheckout, checkoutConfig, saveCheckout, validStripeKey, validWebhookSecret,
 } from './au-checkout-storage.js'
 import { adminCheckout, checkoutFailure, isAdminCheckout, checkoutRequest, isCheckoutAction, stripeWebhook } from './au-checkout-stripe.js'
-import { RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
+import { activeAuClosureWindow, RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
 import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
 import { FAMILY_WRITES_ENABLED, familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
@@ -884,7 +884,7 @@ return async ({ req, res, log, error }) => {
     }
     if (action === 'checkout-guest-access') {
       if (Object.keys(body).length !== 1) throw new ReservationApiError('INVALID_CHECKOUT')
-      if (env.AU_RENEWAL_WRITES_ENABLED !== 'true') throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
+      if (env.AU_RENEWAL_WRITES_ENABLED !== 'true' || activeAuClosureWindow(now())) throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
       const result = issueCheckoutGuestAccess(resolveReservationConfig(env))
       return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
     }
@@ -959,16 +959,17 @@ return async ({ req, res, log, error }) => {
     let result
     if (action === 'renewal-health') {
       const serverNow = now()
+      const renewalEnabled = env.AU_RENEWAL_WRITES_ENABLED === 'true' && !activeAuClosureWindow(serverNow)
       result = {
         contractVersion: RENEWAL_CONTRACT,
         serverNow: serverNow.toISOString(),
         familyPromoReaderVersion: 1,
         familyPromoWritesEnabled: FAMILY_WRITES_ENABLED,
-        enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true',
+        enabled: renewalEnabled,
         preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true',
         pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
         weekendApproved: true,
-        stripeCheckoutEnabled: Boolean(runtimeConfig.checkout && env.AU_RENEWAL_WRITES_ENABLED === 'true' &&
+        stripeCheckoutEnabled: Boolean(runtimeConfig.checkout && renewalEnabled &&
           env.AU_STRIPE_RETURN_ORIGIN === 'https://au.verygood-chocolate.com' &&
           validStripeKey(runtimeConfig.checkout.environment, env.STRIPE_SECRET_KEY) &&
           validWebhookSecret(env.STRIPE_WEBHOOK_SECRET)),
@@ -979,10 +980,14 @@ return async ({ req, res, log, error }) => {
     else if (action === 'create-cake') {
       const services = servicesForRequest ? servicesForRequest(req) : { databases, storage: new Storage(clientForRequest(req, env)) }
       const legacyGate = createLegacyCakeGate({ env, services })
+      const orderNow = familySubmittedAt ?? now()
       result = await createCake(databases, body.data, {
-        runtimeConfig, now: familySubmittedAt ?? now(), smoreWritesEnabled, chocolateWritesEnabled, legacyGate,
+        runtimeConfig, now: orderNow, smoreWritesEnabled, chocolateWritesEnabled, legacyGate,
         verifiedCustomerUserId, checkoutGuestToken: body.checkoutGuestToken,
-        renewalPolicy: { enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true', preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' },
+        renewalPolicy: {
+          enabled: env.AU_RENEWAL_WRITES_ENABLED === 'true' && !activeAuClosureWindow(orderNow),
+          preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true',
+        },
       })
     }
     else if (action === 'create-class') result = await createClass(databases, body.data)

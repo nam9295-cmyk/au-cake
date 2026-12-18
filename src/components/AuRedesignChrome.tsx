@@ -12,7 +12,10 @@ export function AuRedesignHeader({ cartItemCount, home = false }: { cartItemCoun
 export function AuRedesignFooter() {
   const { t, language } = useAuLanguage()
   const today = getSydneyDateValue()
-  const notices = RENEWAL_PICKUP_SCHEDULE.specialWindows
+  const notices = [
+    ...RENEWAL_PICKUP_SCHEDULE.specialWindows,
+    ...RENEWAL_PICKUP_SCHEDULE.closureWindows,
+  ]
     .filter(({ endDate }) => today <= endDate)
     .map(({ notice }) => notice[language])
   return <footer className="au-redesign-footer">

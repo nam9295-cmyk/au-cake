@@ -354,3 +354,42 @@ test('the payment tables cannot overlap existing resources, even on a nominal sa
   }
   assert.equal(db.writes.length, 0)
 })
+
+test('AU temporary closure (21–31 Dec 2026) pauses new online orders and reopens automatically on 1 Jan 2027', async () => {
+  const closedInvoke = (iso) => {
+    const handler = createReservationHandler({
+      env,
+      now: () => new Date(iso),
+      servicesForRequest: () => ({ databases: checkoutDb() }),
+    })
+    return async (body) => {
+      let status = 200, out
+      await handler({
+        req: { path: '/', headers: {}, bodyJson: body, bodyText: JSON.stringify(body) },
+        res: { json: (payload, code = 200) => { status = code; out = payload; return payload } },
+        log() {}, error() {},
+      })
+      return { status, body: out }
+    }
+  }
+  const before = closedInvoke('2026-12-20T12:59:59Z')
+  assert.equal((await before({ action: 'renewal-health' })).body.result.enabled, true)
+
+  for (const closedAt of ['2026-12-20T13:00:00Z', '2026-12-25T00:00:00Z', '2026-12-31T12:59:59Z']) {
+    const during = closedInvoke(closedAt)
+    const health = await during({ action: 'renewal-health' })
+    assert.equal(health.body.result.enabled, false, closedAt)
+    assert.equal(health.body.result.stripeCheckoutEnabled, false, closedAt)
+    const guest = await during({ action: 'checkout-guest-access' })
+    assert.equal(guest.status, 503, closedAt)
+    assert.equal(guest.body.code, 'RENEWAL_WRITES_DISABLED', closedAt)
+    const transferRes = await during({ action: 'create-cake', data: transfer(order({ pickupDate: '2027-01-02', pickupTime: '10:00' })) })
+    assert.equal(transferRes.status, 503, closedAt)
+    assert.equal(transferRes.body.code, 'RENEWAL_WRITES_DISABLED', closedAt)
+  }
+
+  const reopened = closedInvoke('2026-12-31T13:00:00Z')
+  const reopenedHealth = await reopened({ action: 'renewal-health' })
+  assert.equal(reopenedHealth.body.result.enabled, true)
+  assert.equal((await reopened({ action: 'checkout-guest-access' })).status, 200)
+})

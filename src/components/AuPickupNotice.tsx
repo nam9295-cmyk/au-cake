@@ -15,6 +15,9 @@ export function AuPickupNotice({
       {RENEWAL_PICKUP_SCHEDULE.specialWindows
         .filter(({ endDate }) => today <= endDate)
         .map(({ startDate, notice }) => <p key={startDate}>{notice[language]}</p>)}
+      {RENEWAL_PICKUP_SCHEDULE.closureWindows
+        .filter(({ endDate }) => today <= endDate)
+        .map(({ startDate, notice }) => <p key={`closure-${startDate}`}>{notice[language]}</p>)}
       <p>{copy.hours}</p>
       {driver && <p>{copy.driver}</p>}
     </div>

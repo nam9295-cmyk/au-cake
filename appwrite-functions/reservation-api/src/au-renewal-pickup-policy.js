@@ -7,12 +7,22 @@ export const RENEWAL_PICKUP_SCHEDULE = Object.freeze({
   specialWindows: Object.freeze([
     Object.freeze({
       startDate: "2026-12-13",
-      endDate: "2026-12-23",
+      endDate: "2026-12-20",
       open: "09:00",
       close: "21:00",
       notice: Object.freeze({
-        en: "Holiday extended pickup (13–23 Dec 2026): Daily 09:00–21:00 (Sydney time).",
-        ko: "연말 특별 픽업(12월 13~23일): 매일 09:00–21:00 (시드니 시간).",
+        en: "Holiday extended pickup (13–20 Dec 2026): Daily 09:00–21:00 (Sydney time).",
+        ko: "연말 특별 픽업(12월 13~20일): 매일 09:00–21:00 (시드니 시간).",
+      }),
+    }),
+  ]),
+  closureWindows: Object.freeze([
+    Object.freeze({
+      startDate: "2026-12-21",
+      endDate: "2026-12-31",
+      notice: Object.freeze({
+        en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.",
+        ko: "임시 휴무 안내 (12월 21~31일): 해당 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
       }),
     }),
   ]),
@@ -43,6 +53,25 @@ function windowSlots(hours) {
   slotsByWindow.set(hours, slots);
   return slots;
 }
+const sydneyDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: RENEWAL_PICKUP_SCHEDULE.timezone,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function activeAuClosureWindow(dateOrNow = new Date()) {
+  const date = typeof dateOrNow === "string"
+    ? dateOrNow
+    : Number.isFinite(new Date(dateOrNow).getTime())
+      ? sydneyDateFormatter.format(new Date(dateOrNow))
+      : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return RENEWAL_PICKUP_SCHEDULE.closureWindows.find(
+    ({ startDate, endDate }) => date >= startDate && date <= endDate,
+  ) ?? null;
+}
+
 export function renewalServiceSlots(
   date,
   { closedDates = [], closedIntervals = {} } = {},
@@ -52,7 +81,8 @@ export function renewalServiceSlots(
   if (
     !Number.isFinite(value.getTime()) ||
     value.toISOString().slice(0, 10) !== date ||
-    closedDates.includes(date)
+    closedDates.includes(date) ||
+    Boolean(activeAuClosureWindow(date))
   )
     return [];
   const hours = RENEWAL_PICKUP_SCHEDULE.specialWindows.find(

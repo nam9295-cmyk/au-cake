@@ -1,3 +1,4 @@
+import { activeAuClosureWindow } from './au-renewal-pickup-policy.js'
 import { assertPrivateTables, providerEventId, checkoutAccess, requireCheckout, checkoutConfig, storeProviderEvent, validSessionId, validStripeKey, validWebhookSecret } from './au-checkout-storage.js'
 import { adminOrder, prepareCheckout, reconcileCheckout, reconcileRefunds } from './au-checkout-settlement.js'
 import { ReservationApiError } from './reservation-error.js'
@@ -48,7 +49,7 @@ export async function checkoutRequest({ body, db, config, env, userId, now, stri
   if (action === 'checkout-status') config = { ...config, checkout: checkoutConfig(env, true) }
   else {
     requireWebhookSecret(env)
-    if (env.AU_RENEWAL_WRITES_ENABLED !== 'true' || env.AU_STRIPE_RETURN_ORIGIN !== auOrigin) unavailable()
+    if (env.AU_RENEWAL_WRITES_ENABLED !== 'true' || activeAuClosureWindow(now) || env.AU_STRIPE_RETURN_ORIGIN !== auOrigin) unavailable()
   }
   const access = await checkoutAccess(db, config, data.requestId, userId, checkoutGuestToken)
   const context = { action, attemptId: data.attemptId, db, config, access, userId, now, preordersEnabled: env.AU_RENEWAL_PREORDERS_ENABLED === 'true' }

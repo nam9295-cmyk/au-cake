@@ -9,8 +9,18 @@ export const RENEWAL_PICKUP_SCHEDULE: Readonly<{
     close: string;
     notice: Readonly<Record<"en" | "ko", string>>;
   }>[];
+  closureWindows: readonly Readonly<{
+    startDate: string;
+    endDate: string;
+    notice: Readonly<Record<"en" | "ko", string>>;
+  }>[];
   weekdays: Readonly<Record<number, Readonly<{ open: string; close: string }>>>;
 }>;
+export function activeAuClosureWindow(dateOrNow?: Date | string): Readonly<{
+  startDate: string;
+  endDate: string;
+  notice: Readonly<Record<"en" | "ko", string>>;
+}> | null;
 export interface RenewalServicePolicy {
   closedDates?: readonly string[];
   closedIntervals?: Readonly<

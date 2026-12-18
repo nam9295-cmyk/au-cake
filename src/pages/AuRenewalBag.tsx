@@ -18,6 +18,7 @@ import { KeepsakeCouponNote } from "../components/Keepsakes";
 import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
 import { useChristmasGiftSetPromo } from "../lib/use-gift-promotions";
 import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { activeAuClosureWindow } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import { renewalPickupSlots } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import * as renewalClient from "../lib/renewal-client";
 import { MARKET } from "../lib/market";
@@ -223,17 +224,18 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
     return () => { cancelled = true; };
   }, [cart, initialPromoCode, hasPromoField, extras.promo, result, card.panel, onInitialPromoConsumed]);
   const giftPriceChanged = t("The gift box price has changed. Review your updated total before sending your request.", "선물 박스 가격이 변경되었습니다. 새 주문 합계를 확인한 뒤 예약 요청을 보내주세요.");
+  const activeClosure = activeAuClosureWindow(orderNow);
   // A disconnected loopback preview can demonstrate the existing pickup rules,
   // but never grants reservation capability or reaches the submission transport.
   const pickupPolicy = localPickupPreview
-    ? { ...caps, enabled: true, preordersEnabled: true }
-    : caps;
+    ? { ...caps, enabled: !activeClosure, preordersEnabled: true }
+    : { ...caps, enabled: caps.enabled && !activeClosure };
   const slots = renewalPickupSlots(lines, date, orderNow, pickupPolicy);
   const seasonalClosed = lines.some(l => isHalloweenMeringue(l.offerId)) && !halloweenMeringueAvailable(orderNow);
   const selectedTime = slots.includes(time) ? time : '';
   const provisional = quote?.lines.some((l) => l.priceStatus === "provisional");
   const newProducts = lines.some((l) => RENEWAL_OFFERS[l.offerId].newProduct);
-  const openForRequests = availability === 'checked' && caps.enabled &&
+  const openForRequests = availability === 'checked' && caps.enabled && !activeClosure &&
     (!newProducts || caps.preordersEnabled) && !provisional;
   const offer = card.storageReady && openForRequests && !seasonalClosed &&
     offerCard(MARKET, import.meta.env.VITE_AU_STRIPE_CHECKOUT_ENABLED, caps.stripeCheckoutEnabled,
@@ -606,6 +608,10 @@ function Bag({ settings, initialPromoCode = '', onInitialPromoConsumed }: BagPro
                   )}</p>
                   <button type="button" onClick={() => setAvailability('checking')}>{t("Try again", "다시 시도")}</button>
                 </div>
+              ) : activeClosure ? (
+                <p role="status">
+                  {activeClosure.notice[language]} {t("Your bag is saved.", "장바구니는 보관됩니다.")}
+                </p>
               ) : !openForRequests && (
                 <p role="status">
                   {t(

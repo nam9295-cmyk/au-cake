@@ -180,7 +180,7 @@ test('AU admin preserves only the original appointment and checks a complete dat
   }
   const override = { pickupDate: '2026-12-24', pickupTime: '12:45' }
   assert.throws(() => buildAdminReservationUpdate(original, override, { id: original.id, ...override }), /PICKUP_TIME_UNAVAILABLE/)
-  for (const [pickupDate, pickupTime] of [['2026-12-13', '09:00'], ['2026-12-17', '21:00'], ['2026-12-23', '21:00'], ['2026-12-25', '20:00']]) {
+  for (const [pickupDate, pickupTime] of [['2026-12-13', '09:00'], ['2026-12-17', '21:00'], ['2026-12-20', '21:00'], ['2027-01-01', '20:00']]) {
     const result = buildAdminReservationUpdate(original, { pickupDate, pickupTime })
     assert.equal(result.pickupDate, pickupDate)
     assert.equal(result.pickupTime, pickupTime)

@@ -50,7 +50,7 @@ test("calendar and full time list agree with individual order validation at cuto
 });
 
 test("cached service windows keep closures and mutable results isolated between calls", () => {
-  const date = "2026-12-23";
+  const date = "2026-12-20";
   const intervals = [{ start: "09:00", end: "21:00" }];
   const policy = { closedIntervals: { [date]: intervals } };
   p.renewalServiceSlots(date).splice(0);
@@ -278,22 +278,30 @@ test("evening weekday slots respect closures and Mochi's 24-hour lead time", () 
   assert.throws(() => validateRenewalPickup(mochi, "2026-10-21", "20:00", new Date(exactly24HoursBefore.getTime() + 1), open), /PICKUP_TIME_TOO_SOON/);
 });
 
-test("December extended hours cover all eleven Sydney dates with inclusive quarter-hour slots", () => {
+test("December extended hours cover 13–20 Dec, 21–31 Dec is closed, and 1 Jan 2027 reopens", () => {
   const before = new Date("2026-12-11T00:00:00Z");
   const expected = Array.from({ length: 49 }, (_, index) =>
     String(9 + Math.floor(index / 4)).padStart(2, "0") + ":" + ["00", "15", "30", "45"][index % 4]);
-  for (let day = 13; day <= 23; day++) {
+  for (let day = 13; day <= 20; day++) {
     const date = `2026-12-${day}`;
     assert.deepEqual(renewalPickupSlots(cake, date, before), expected);
     assert.doesNotThrow(() => validateRenewalPickup(cake, date, "21:00", before));
     assert.throws(() => validateRenewalPickup(cake, date, "21:15", before), /PICKUP_TIME_UNAVAILABLE/);
   }
-  for (const [day, last] of [[12, "13:00"], [24, undefined], [25, "20:00"], [26, "13:00"]]) {
-    assert.equal(renewalPickupSlots(cake, `2026-12-${day}`, before).at(-1), last);
+  for (let day = 21; day <= 31; day++) {
+    const date = `2026-12-${day}`;
+    assert.deepEqual(renewalPickupSlots(cake, date, before), []);
+    assert.throws(() => validateRenewalPickup(cake, date, "12:00", before), /PICKUP_TIME_UNAVAILABLE/);
+    assert.ok(p.activeAuClosureWindow(date));
   }
-  for (const [date, time] of [["2026-12-24", "09:00"], ["2026-12-25", "20:15"]]) {
-    assert.throws(() => validateRenewalPickup(cake, date, time, before), /PICKUP_TIME_UNAVAILABLE/);
-  }
+  assert.equal(renewalPickupSlots(cake, "2026-12-12", before).at(-1), "13:00");
+  assert.equal(renewalPickupSlots(cake, "2027-01-01", before).at(-1), "20:00");
+  assert.equal(p.activeAuClosureWindow("2026-12-20"), null);
+  assert.equal(p.activeAuClosureWindow("2027-01-01"), null);
+  assert.equal(p.activeAuClosureWindow(new Date("2026-12-20T12:59:59Z")), null);
+  assert.ok(p.activeAuClosureWindow(new Date("2026-12-20T13:00:00Z")));
+  assert.ok(p.activeAuClosureWindow(new Date("2026-12-31T12:59:59Z")));
+  assert.equal(p.activeAuClosureWindow(new Date("2026-12-31T13:00:00Z")), null);
 });
 
 test("holiday hours respect operator closures and preparation time", () => {

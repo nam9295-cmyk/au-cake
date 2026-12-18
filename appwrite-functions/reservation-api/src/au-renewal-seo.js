@@ -1,5 +1,5 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
-import { RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
+import { activeAuClosureWindow, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
 import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
 import { RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,14 +110,23 @@ function pickupClock(time) {
 function publicPickup(now) {
   const pickup = renewalPickupCopy('en');
   const today = pickupDayKey.format(now);
-  const notices = RENEWAL_PICKUP_SCHEDULE.specialWindows
-    .filter(({ endDate }) => today <= endDate)
-    .map(({ startDate, endDate, open, close }) => {
-      const end = new Date(endDate);
-      const range = pickupDate.formatRange(new Date(startDate), end).replace(/\s*–\s*/g, '–');
-      end.setUTCDate(end.getUTCDate() + 1);
-      return `Holiday Extended Pickup Hours: ${range}, daily ${pickupClock(open)}–${pickupClock(close)} (Sydney time). Regular pickup hours resume from ${pickupDayMonth.format(end)}.`;
-    });
+  const notices = [
+    ...RENEWAL_PICKUP_SCHEDULE.specialWindows
+      .filter(({ endDate }) => today <= endDate)
+      .map(({ startDate, endDate, open, close }) => {
+        const end = new Date(endDate);
+        const range = pickupDate.formatRange(new Date(startDate), end).replace(/\s*–\s*/g, '–');
+        end.setUTCDate(end.getUTCDate() + 1);
+        const nextDate = end.toISOString().slice(0, 10);
+        const suffix = activeAuClosureWindow(nextDate)
+          ? ''
+          : ` Regular pickup hours resume from ${pickupDayMonth.format(end)}.`;
+        return `Holiday Extended Pickup Hours: ${range}, daily ${pickupClock(open)}–${pickupClock(close)} (Sydney time).${suffix}`;
+      }),
+    ...RENEWAL_PICKUP_SCHEDULE.closureWindows
+      .filter(({ endDate }) => today <= endDate)
+      .map(({ notice }) => notice.en),
+  ];
   return { ...pickup, hours: [...notices, pickup.hours].join(' ') };
 }
 

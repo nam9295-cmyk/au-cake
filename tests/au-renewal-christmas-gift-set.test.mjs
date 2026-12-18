@@ -40,15 +40,16 @@ test('Sydney launch changes only the single set, including the last millisecond 
     }
   }
   assert.deepEqual(renewalPickupSlots([gift()], '2026-12-13', start), [])
-  const slots = renewalPickupSlots([gift()], '2026-12-23', start)
+  const slots = renewalPickupSlots([gift()], '2026-12-20', start)
   assert.deepEqual([slots[0], slots.at(-1)], ['09:00','21:00'])
-  assert.ok(renewalPickupSlots([gift()], '2026-12-25', end).includes('10:00'))
+  assert.deepEqual(renewalPickupSlots([gift()], '2026-12-23', start), [])
+  assert.ok(renewalPickupSlots([gift()], '2027-01-01', end).includes('10:00'))
 })
 
 function book(orderLines, now, fields = {}, reviewCoupon) {
   return buildRenewalOrderData({
     contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
-    customerEmail: 'buyer@example.com', privacyConsent: true, pickupDate: '2026-12-23', pickupTime:'10:00',
+    customerEmail: 'buyer@example.com', privacyConsent: true, pickupDate: '2027-01-01', pickupTime:'10:00',
     orderLines, ...fields,
   }, {now, reservationNumber:'VG-TEST', reviewCoupon})
 }

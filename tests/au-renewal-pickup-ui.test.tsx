@@ -185,21 +185,28 @@ test("admin retains an approved 12:40 appointment alongside weekend slots throug
   assert.equal(JSON.stringify(doc), original);
 });
 
-test("holiday notice appears before and through the window and expires at Sydney midnight", (t) => {
+test("holiday and temporary closure notices appear before and through each window and expire at Sydney midnight", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-11T00:00:00Z") });
-  const notices = {
-    en: "Holiday extended pickup (13–23 Dec 2026): Daily 09:00–21:00 (Sydney time).",
-    ko: "연말 특별 픽업(12월 13~23일): 매일 09:00–21:00 (시드니 시간).",
+  const holidayNotices = {
+    en: "Holiday extended pickup (13–20 Dec 2026): Daily 09:00–21:00 (Sydney time).",
+    ko: "연말 특별 픽업(12월 13~20일): 매일 09:00–21:00 (시드니 시간).",
   };
-  for (const [instant, visible] of [
-    ["2026-12-11T00:00:00Z", true],
-    ["2026-12-23T12:59:59Z", true],
-    ["2026-12-23T13:00:00Z", false],
+  const closureNotices = {
+    en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.",
+    ko: "임시 휴무 안내 (12월 21~31일): 해당 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
+  };
+  for (const [instant, showHoliday, showClosure] of [
+    ["2026-12-11T00:00:00Z", true, true],
+    ["2026-12-20T12:59:59Z", true, true],
+    ["2026-12-20T13:00:00Z", false, true],
+    ["2026-12-31T12:59:59Z", false, true],
+    ["2026-12-31T13:00:00Z", false, false],
   ] as const) {
     t.mock.timers.setTime(Date.parse(instant));
     for (const language of ["en", "ko"] as const) {
       const html = renderToStaticMarkup(<AuPickupNotice language={language} />);
-      assert.equal(html.includes(notices[language]), visible);
+      assert.equal(html.includes(holidayNotices[language]), showHoliday);
+      assert.equal(html.includes(closureNotices[language]), showClosure);
     }
   }
 });

@@ -106,15 +106,19 @@ test('after the promotion the only four-box price in HTML, schema and llms is AU
   }
 });
 
-test('holiday pickup rolls off both static formats at Sydney midnight after 23 December', () => {
-  for (const [at, show] of [
-    ['2026-12-12T09:00:00+11:00', true], ['2026-12-23T12:59:59.999Z', true],
-    ['2026-12-23T13:00:00Z', false], ['2026-12-25T09:00:00+11:00', false],
+test('holiday pickup and temporary closure notices roll off at Sydney midnight', () => {
+  for (const [at, showHoliday, showClosure] of [
+    ['2026-12-12T09:00:00+11:00', true, true],
+    ['2026-12-20T12:59:59.999Z', true, true],
+    ['2026-12-20T13:00:00Z', false, true],
+    ['2026-12-31T12:59:59.999Z', false, true],
+    ['2026-12-31T13:00:00Z', false, false],
   ]) {
     const rendered = seo.renewalSeoPages(origin, content, home, at);
     for (const text of [rendered['/'].fallbackHtml, rendered[path].fallbackHtml, seo.renderRenewalLlms(origin, [], at)]) {
-      assert.equal(text.includes('13–23 December 2026, daily 9am–9pm (Sydney time). Regular pickup hours resume from 24 December.'), show, at);
-      assert.equal(text.includes('Holiday Extended Pickup Hours'), show, at);
+      assert.equal(text.includes('13–20 December 2026, daily 9am–9pm (Sydney time).'), showHoliday, at);
+      assert.equal(text.includes('Holiday Extended Pickup Hours'), showHoliday, at);
+      assert.equal(text.includes('Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.'), showClosure, at);
       assert.match(text, /Friday 09:00–20:00/);
     }
   }

@@ -20,6 +20,7 @@ import { marketConfig } from '../lib/market.js'
 import { AuRedesignHeader } from '../components/AuRedesignChrome'
 import { BookingPromoField } from '../components/BookingPromoField'
 import { AuCustomCakeIntro } from '../components/AuCustomCakeIntro'
+import { activeAuClosureWindow } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 
 type SingleTierSize = '6in' | '8in' | '10in'
 type DoubleTierSize = '4in+6in' | '6in+8in' | '8in+10in'
@@ -76,6 +77,8 @@ export function CustomCakePage({
     return () => { active = false }
   }, [])
   const [tier, setTier] = useState<'single' | 'double'>(() => isAuRedesign ? getCustomCakeInitialTier(typeof window === 'undefined' ? '' : window.location.search) : 'single')
+  const activeClosure = marketConfig.market === 'AU' ? activeAuClosureWindow() : null
+  const customCakeClosed = Boolean(activeClosure)
   useEffect(() => {
     if (!isAuRedesign || typeof window === 'undefined') return
     const sync = () => setTier(getCustomCakeInitialTier(window.location.search))
@@ -131,7 +134,7 @@ export function CustomCakePage({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!intent || !ready || submitting) return
+    if (customCakeClosed || !intent || !ready || submitting) return
     setErrorMessage('')
 
     if (isAuRedesign && !flavour) {
@@ -727,7 +730,9 @@ export function CustomCakePage({
               </div>
             </fieldset>
 
-            {(!ready || !intent) && <p role="status">{language === 'ko' ? '현재 온라인 접수가 불가능합니다. 매장으로 문의해 주세요.' : 'Online requests are currently unavailable. Please contact the shop.'}</p>}
+            {activeClosure ? (
+              <p role="status">{activeClosure.notice[language]}</p>
+            ) : (!ready || !intent) && <p role="status">{language === 'ko' ? '현재 온라인 접수가 불가능합니다. 매장으로 문의해 주세요.' : 'Online requests are currently unavailable. Please contact the shop.'}</p>}
             {locked && <p>{language === 'ko' ? '재시도 시 최초 접수 내용이 그대로 전송됩니다.' : 'Retry sends the same saved request. Contact and selections are locked.'}</p>}
             {locked && <button type="button" className="secondary-button" disabled={submitting} onClick={startNewIntent}>{language === 'ko' ? '별도 요청 시작' : 'Start a separate request'}</button>}
             {errorMessage && (
@@ -740,7 +745,7 @@ export function CustomCakePage({
               <button
                 type="submit"
                 className="primary-button cake-detail-request custom-cake-submit-cta"
-                disabled={submitting || !ready || !intent}
+                disabled={submitting || customCakeClosed || !ready || !intent}
               >
                 {submitting
                   ? (language === 'ko' ? '접수 처리 중...' : 'Submitting Request...')

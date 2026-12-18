@@ -149,11 +149,12 @@ test('a restored date in the past opens the current month without changing the s
   assert.equal(calendar.day('2026-11-04').props.disabled, false)
 })
 
-test('calendar opens all December holiday dates and restores the usual Thursday closure', () => {
+test('calendar opens 13–20 Dec holiday dates, disables 21–31 Dec closure, and reopens 1 Jan 2027', () => {
   const calendar = mountCalendar({ value: '', onChange() {}, lines: cake, policy: openPolicy, language: 'en', now: new Date('2026-12-11T00:00:00Z') })
-  for (let day = 13; day <= 23; day++) assert.equal(calendar.day(`2026-12-${day}`).props.disabled, false)
-  assert.equal(calendar.day('2026-12-24').props.disabled, true)
-  assert.equal(calendar.day('2026-12-25').props.disabled, false)
+  for (let day = 13; day <= 20; day++) assert.equal(calendar.day(`2026-12-${day}`).props.disabled, false)
+  for (let day = 21; day <= 31; day++) assert.equal(calendar.day(`2026-12-${day}`).props.disabled, true)
+  calendar.update({ now: new Date('2027-01-01T00:00:00+11:00') })
+  assert.equal(calendar.day('2027-01-02').props.disabled, false)
 })
 
 test('static calendar restrictions skip product checks for every disabled cell', () => {

@@ -12,7 +12,7 @@ const cake = { lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }
 function book(orderLines, promoCode, reviewCoupon) {
   return buildRenewalOrderData({
     contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
-    customerEmail: 'buyer@example.com', privacyConsent: true, pickupDate: '2026-12-21', pickupTime: '21:00',
+    customerEmail: 'buyer@example.com', privacyConsent: true, pickupDate: '2026-12-20', pickupTime: '21:00',
     orderLines, promoCode, ...(promoCode === '1SFAMILY' && { familyPromoVersion: 1 }),
   }, { now: new Date('2026-12-14T01:00:00Z'), reservationNumber: 'VG-TEST', reviewCoupon })
 }

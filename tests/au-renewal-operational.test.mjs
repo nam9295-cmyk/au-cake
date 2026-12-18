@@ -104,7 +104,7 @@ test('Dot Cake accepts bulk orders and Family discounts under the current contra
     const item = { lineId: 'dot', offerId: 'dot-cake-' + pieces, quantity: 7 }
     const row = buildRenewalOrderData({
       contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
-      customerEmail: 'buyer@example.com', pickupDate: '2026-12-21', pickupTime: '21:00', privacyConsent: true,
+      customerEmail: 'buyer@example.com', pickupDate: '2026-12-20', pickupTime: '21:00', privacyConsent: true,
       orderLines: [item], promoCode: '1SFAMILY', familyPromoVersion: 1,
     }, { now: new Date('2026-12-14T01:00:00Z'), reservationNumber: 'VG-TEST' })
     row.$id = 'dot-test'
