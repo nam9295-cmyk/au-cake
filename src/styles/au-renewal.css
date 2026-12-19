@@ -423,7 +423,7 @@
 .home-redesign-wrap.au-home-v02 .home-campaign-notice p { margin: 0; font-size: 14px; line-height: 1.5; }
 .home-campaign-order { display: flex; justify-content: center; align-items: center; min-height: 44px; margin-top: auto; padding: 6px; box-sizing: border-box; background: #234d35; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; text-align: center; }
 .home-campaign-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; background: #fff; color: #234d35; font-size: 24px; cursor: pointer; }
-#smore-bouquet-launch-title, #christmas-gift-set-promo-title { min-height: 36px; }
+#christmas-gift-set-promo-title { min-height: 36px; }
 #christmas-gift-set-promo-title, #christmas-gift-set-promo-description { text-wrap: balance; word-break: keep-all; }
 .home-campaign-footer { display: grid; gap: 4px; border-top: 1px solid #ddd; padding-top: 12px; text-align: center; }
 .home-campaign-card > p:not(.home-campaign-price) { min-height: 3em; }
