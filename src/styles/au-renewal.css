@@ -429,11 +429,30 @@
 .home-campaign-card > p:not(.home-campaign-price) { min-height: 3em; }
 .home-campaign-actions { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #ddd; }
 .home-campaign-actions button { min-height: 44px; padding: 4px 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.home-campaign-editorial { display: grid; grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr); gap: 22px; align-items: center; }
+.home-campaign-editorial-media { min-width: 0; }
+.home-campaign-editorial-photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+.home-campaign-editorial-copy { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 6px 0; word-break: keep-all; }
+.home-redesign-wrap.au-home-v02 .home-campaign-notice .home-campaign-eyebrow { margin: 0; padding-right: 40px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #766561; }
+#artarmon-reopening-2027-title { padding-right: 40px; text-wrap: balance; }
+#artarmon-reopening-2027-description { color: #2b3b31; }
+.home-campaign-meta { display: grid; gap: 10px; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid #ddd; }
+.home-campaign-meta > div { display: grid; gap: 2px; }
+.home-campaign-meta dt { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #766561; }
+.home-campaign-meta dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: #234d35; }
+.home-redesign-wrap.au-home-v02 .home-campaign-notice .home-campaign-note { font-size: 12px; color: #626963; }
 .home-campaign-notice :focus-visible { outline: 2px solid #234d35; outline-offset: 3px; }
 .home-campaign-order:focus-visible { outline-offset: -5px; outline-color: #fff; }
 @media (max-width: 600px) {
   .home-campaign-content { padding: 14px; gap: 12px; }
   .home-campaign-grid { gap: 10px; }
+  .home-campaign-editorial { grid-template-columns: 1fr; gap: 14px; }
+  .home-campaign-editorial-media { padding-top: 30px; }
+  .home-campaign-editorial-photo { width: auto; max-width: 100%; max-height: 44dvh; margin: 0 auto; }
+  .home-campaign-editorial-copy { gap: 10px; padding: 0; }
+  .home-redesign-wrap.au-home-v02 .home-campaign-notice .home-campaign-eyebrow { padding-right: 0; }
+  #artarmon-reopening-2027-title { padding-right: 0; }
+  .home-campaign-meta dd { font-size: 13px; }
   .home-redesign-wrap.au-home-v02 .home-campaign-notice h2 { font-size: 18px; }
   .home-redesign-wrap.au-home-v02 .home-campaign-notice h3 { font-size: 14px; }
   .home-redesign-wrap.au-home-v02 .home-campaign-notice p { font-size: 12px; }

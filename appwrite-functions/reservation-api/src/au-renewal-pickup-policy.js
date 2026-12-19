@@ -21,8 +21,8 @@ export const RENEWAL_PICKUP_SCHEDULE = Object.freeze({
       startDate: "2026-12-21",
       endDate: "2026-12-31",
       notice: Object.freeze({
-        en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.",
-        ko: "임시 휴무 안내 (12월 21~31일): 해당 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
+        en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused while we prepare to reopen in Artarmon, Sydney from 1 Jan 2027.",
+        ko: "임시 휴무 안내 (12월 21~31일): 2027년 1월 1일부터 시드니 아타몬(Artarmon)에서 새롭게 시작합니다. 휴무 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
       }),
     }),
   ]),

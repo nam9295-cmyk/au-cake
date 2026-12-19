@@ -133,9 +133,9 @@ test('Bouquet notice uses live prices and only reads the active session and Sydn
   const originalLocal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const hiddenDays = new Map<string, string>()
   const seenDays = new Map<string, string>()
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-smore-bouquet-launch-hidden-day', 'au-christmas-gift-set-promo-hidden-day'].includes(key)); return hiddenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-artarmon-reopening-2027-hidden-day', 'au-smore-bouquet-launch-hidden-day', 'au-christmas-gift-set-promo-hidden-day'].includes(key)); return hiddenDays.get(key) } } })
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-smore-bouquet-launch-seen-v1', 'au-christmas-gift-set-promo-seen-v1'].includes(key)); return seenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-artarmon-reopening-2027-seen-v1', 'au-smore-bouquet-launch-seen-v1', 'au-christmas-gift-set-promo-seen-v1'].includes(key)); return seenDays.get(key) } } })
   try {
     for (const language of ['en', 'ko'] as const) {
       const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
@@ -173,9 +173,25 @@ test('Bouquet notice uses live prices and only reads the active session and Sydn
     assert.equal(notice(), '')
     hiddenDays.clear()
     assert.match(notice(), /data-campaign="bouquet"/)
+    t.mock.timers.setTime(Date.parse('2026-12-19T00:00:00+11:00'))
+    for (const language of ['en', 'ko'] as const) {
+      const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
+      assert.match(html, /data-campaign="artarmon"/)
+      assert.ok(html.includes('artarmon-2027-480.webp 480w, /products/artarmon-reopening/artarmon-2027-960.webp 960w'))
+      assert.match(html, language === 'ko' ? /2027년 1월 1일, 아타몬에서 만나요/ : /See you in Artarmon, 2027/)
+      assert.match(html, language === 'ko' ? /시드니 아타몬/ : /Artarmon, Sydney/)
+    }
     t.mock.timers.setTime(Date.parse('2026-12-20T23:59:59.999+11:00'))
+    assert.match(notice(), /data-campaign="artarmon"/)
+    seenDays.set('au-artarmon-reopening-2027-seen-v1', '2026-12-20')
     assert.match(notice(), /data-campaign="christmas"/)
     t.mock.timers.setTime(Date.parse('2026-12-21T00:00:00+11:00'))
+    assert.match(notice(), /data-campaign="artarmon"/)
+    hiddenDays.set('au-artarmon-reopening-2027-hidden-day', '2026-12-21')
+    assert.equal(notice(), '')
+    t.mock.timers.setTime(Date.parse('2026-12-31T23:59:59.999+11:00'))
+    assert.match(notice(), /data-campaign="artarmon"/)
+    t.mock.timers.setTime(Date.parse('2027-01-01T00:00:00+11:00'))
     assert.match(notice(), /data-campaign="bouquet"/)
   } finally {
     if (originalLocal) Object.defineProperty(globalThis, 'localStorage', originalLocal)

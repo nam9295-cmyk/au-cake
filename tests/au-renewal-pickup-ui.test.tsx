@@ -192,8 +192,8 @@ test("holiday and temporary closure notices appear before and through each windo
     ko: "연말 특별 픽업(12월 13~20일): 매일 09:00–21:00 (시드니 시간).",
   };
   const closureNotices = {
-    en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.",
-    ko: "임시 휴무 안내 (12월 21~31일): 해당 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
+    en: "Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused while we prepare to reopen in Artarmon, Sydney from 1 Jan 2027.",
+    ko: "임시 휴무 안내 (12월 21~31일): 2027년 1월 1일부터 시드니 아타몬(Artarmon)에서 새롭게 시작합니다. 휴무 기간 동안 온라인 주문 및 픽업이 일시 중단됩니다.",
   };
   for (const [instant, showHoliday, showClosure] of [
     ["2026-12-11T00:00:00Z", true, true],

@@ -118,7 +118,7 @@ test('holiday pickup and temporary closure notices roll off at Sydney midnight',
     for (const text of [rendered['/'].fallbackHtml, rendered[path].fallbackHtml, seo.renderRenewalLlms(origin, [], at)]) {
       assert.equal(text.includes('13–20 December 2026, daily 9am–9pm (Sydney time).'), showHoliday, at);
       assert.equal(text.includes('Holiday Extended Pickup Hours'), showHoliday, at);
-      assert.equal(text.includes('Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused during this period.'), showClosure, at);
+      assert.equal(text.includes('Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused while we prepare to reopen in Artarmon, Sydney from 1 Jan 2027.'), showClosure, at);
       assert.match(text, /Friday 09:00–20:00/);
     }
   }
