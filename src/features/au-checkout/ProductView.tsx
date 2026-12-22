@@ -41,7 +41,7 @@ function Gallery({ card, selection, language }: { card: RenewalCard, selection: 
 }
 
 export function ProductView({ card, language, now, editing, linked, totalCents, error, onSave }: Props) {
-  const [item, setItem] = useState(() => editing ?? defaultItem(card.offers[0], crypto.randomUUID()))
+  const [item, setItem] = useState(() => editing ?? defaultItem(card.offers[0], 'selection'))
   const [extras, setExtras] = useState(linked)
   const [saved, setSaved] = useState(false)
   const ko = language === 'ko'
@@ -60,6 +60,17 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
   const patch = (changes: Partial<RenewalSelection>) => {
     setSaved(false)
     setItem({ ...item, ...changes })
+  }
+  function save() {
+    if (editing) {
+      setSaved(onSave(selections))
+      return
+    }
+    // Repeated adds are new lines. Only an explicit bag edit reuses an existing id.
+    const id = crypto.randomUUID()
+    setSaved(onSave([{ ...item, lineId: id }, ...extras.map(extra => ({
+      ...extra, lineId: id + '-' + extra.offerId, parentLineId: id,
+    }))]))
   }
   function choices(label: string, keys: string[], selected: string | undefined, labelFor: (key: string) => string, select: (key: string) => void) {
     return <fieldset><legend>{label}</legend><div className="au-options">
@@ -148,7 +159,7 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
         <a className="au-primary" href="#/cart">{ko ? '장바구니 보기' : 'View bag'} · {amount(totalCents)}</a>
       </> : <>
         {error && <span role="alert">{error}</span>}
-        <button className="au-primary" disabled={!quote} onClick={() => setSaved(onSave(selections))}>
+        <button className="au-primary" disabled={!quote} onClick={save}>
           {quote ? (editing ? (ko ? '변경 저장' : 'Save changes') : (ko ? '장바구니 담기' : 'Add to bag')) + ' · ' + amount(quote.totalPriceCents)
             : gift ? (ko ? '4개를 선택해 주세요' : 'Choose four pieces') : (ko ? '맛을 선택해 주세요' : 'Choose a flavour')}
         </button>

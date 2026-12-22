@@ -36,7 +36,7 @@ export function BagView({ language, quote, totalCents, feeCents, actions, needsR
       </div>}
       <a href="#/cakes">{ko ? '메뉴 보기' : 'Browse menu'}</a>
       {error && <p role="alert">{error}</p>}
-      {action && <ActionBar><button className="au-primary" onClick={action.run}>{action.label}</button></ActionBar>}
+      {!needsReview && action && <ActionBar><button className="au-primary" onClick={action.run}>{action.label}</button></ActionBar>}
     </section>
   )
 }

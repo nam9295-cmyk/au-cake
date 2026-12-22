@@ -131,7 +131,7 @@ export function PreviewApp() {
     return true
   }
   const actions = {
-    onQuantity: (id: string, quantity: number) => update(lines.map(line => line.lineId === id ? { ...line, quantity } : line)),
+    onQuantity: (item: RenewalSelection) => update(lines.map(line => line.lineId === item.lineId ? item : line)),
     onRemove: (id: string) => {
       if (id === 'changed' && needsReview) setNeedsReview(false)
       else update(removeGroup(lines, id))
@@ -211,7 +211,8 @@ export function PreviewApp() {
           <ProductView key={route + revision} language={language} card={card} editing={editing}
             linked={editing ? lines.filter(l => l.parentLineId === editing.lineId) : []}
             totalCents={totalCents} error={error} now={now} onSave={items => {
-              if (!update(replaceGroup(lines, items))) return false
+              const next = editing ? replaceGroup(lines, items) : [...lines, ...items]
+              if (!update(next)) return false
               if (editing) {
                 if (editId === 'changed') { setNeedsReview(false); setRevision(n => n + 1) }
                 window.location.hash = '/cart'

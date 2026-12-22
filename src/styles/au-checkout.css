@@ -29,6 +29,8 @@
   :is(a, button, summary, select) { cursor: pointer; font-weight: 650; }
   a { display: inline-flex; align-items: center; text-underline-offset: 4px; }
   button:disabled { opacity: .55; cursor: default; }
+  :is(button, a, input, select, textarea, summary) { scroll-margin-block: 12px calc(16px + var(--action-height, 0px)); }
+  dialog { --action-height: 0px; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   input { display: block; margin-top: 4px; width: 100%; border-color: #899e95; }
   .au-primary {
@@ -192,7 +194,7 @@
       gap: 8px;
       button { padding: 8px 4px; font-size: 15px; }
     }
-    .au-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .au-times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     [aria-pressed=true] {
       border-color: var(--green);
       background: var(--green);
@@ -265,7 +267,7 @@
     strong:last-child { white-space: nowrap; }
     small { margin-top: 4px; }
   }
-  .au-tools { margin-top: 8px; gap: 8px; flex-wrap: wrap; }
+  .au-tools { justify-content: end; margin-top: 8px; gap: 8px; flex-wrap: wrap; }
   .au-tools .au-stepper, .au-tools span { margin-right: auto; }
   .au-linked { margin-left: 24px; }
   .au-linked img { width: 48px; height: 48px; }
@@ -287,6 +289,7 @@
     button img { width: 44px; height: 44px; display: block; }
     button[aria-pressed=true] { border-color: var(--green); outline: 1px solid var(--green); }
   }
+  .au-flavour { margin-top: 8px; flex-wrap: wrap; }
   .au-config {
     display: grid; gap: 18px;
     h1 { margin: 0; font-size: clamp(23px, 2.4vw, 34px); }
@@ -297,7 +300,7 @@
   }
   .au-options {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(182px, 100%), 1fr));
     gap: 8px;
     label {
       display: flex; align-items: center; gap: 8px;
@@ -320,7 +323,9 @@
   }
   @media (max-width: 760px) {
     .au-detail { grid-template-columns: 1fr; gap: 20px; }
-    .au-gallery > img { height: min(28vh, 240px); }
+    .au-gallery > img { height: min(26vh, 230px); }
+    .au-config { gap: 14px; }
+    .au-config .au-options label { font-size: 14px; padding: 8px 6px; gap: 6px; }
     .au-gallery button img { width: 38px; height: 38px; }
     .au-options { grid-template-columns: 1fr 1fr; }
     .au-compact { font-size: 15px; gap: 8px; margin-bottom: 18px; }

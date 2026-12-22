@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BagView } from '../src/features/au-checkout/BagView'
 import { CheckoutView } from '../src/features/au-checkout/CheckoutView'
-import { initialBag, previewQuote } from '../src/dev/au-checkout/fixtures'
+import { deliveryDemo, mochi, initialBag, previewQuote } from '../src/dev/au-checkout/fixtures'
 import { blankDraft, previewPayment, previewPromo, toggleMember } from '../src/dev/au-checkout/payment'
 import { PaymentResult } from '../src/dev/au-checkout/PaymentResult'
 import { checkoutErrors } from '../src/features/au-checkout/checkout'
 import { amount, dateLabel, timeLabel } from '../src/features/au-checkout/model'
 import { orderTotal, replaceGroup, removeGroup } from '../src/features/au-checkout/products'
-import { deliveryDemo } from '../src/dev/au-checkout/fixtures'
-import { checkDelivery, switchMode } from '../src/features/au-checkout/availability'
+import { FulfilmentBar } from '../src/features/au-checkout/FulfilmentBar'
+import { checkDelivery, switchMode, pickupAvailability } from '../src/features/au-checkout/availability'
 
 const quote = previewQuote(initialBag('/cart'))
 const actions = { onEdit: () => {}, onRemove: () => {}, onQuantity: () => {} }
@@ -133,4 +133,33 @@ test('preview payment states keep handoff, interruption, cancellation, receipt a
     if (state === 'paid') assert.match(html, /Awaiting store confirmation/)
     if (state === 'transfer') assert.match(html, /VG-DEMO/)
   }
+})
+
+test('single mochi steppers adjust flavour counts while keeping the catalog quantity at one', () => {
+  const html = renderToStaticMarkup(<BagView {...order} quote={previewQuote([mochi])} totalCents={1000} />)
+  assert.match(html, /Increase Strawberry/)
+  assert.match(html, /Decrease Strawberry"[^>]*disabled|disabled=""[^>]*Decrease Strawberry/)
+})
+
+test('invalid pickup opens with a proposed alternative but keeps the original in the summary', () => {
+  const choice = { date: '2027-01-08', time: '10:30' }
+  const availability = pickupAvailability([mochi], new Date('2027-01-07T14:00:00+11:00'), { enabled: true, preordersEnabled: true }, choice)
+  const html = renderToStaticMarkup(<FulfilmentBar language="en" compact editing setEditing={() => {}}
+    availability={availability} value={{ mode: 'pickup', pickup: choice }} onChange={() => {}} onRetry={() => {}} />)
+  assert.match(html, /10:30 am/)
+  assert.match(html, /24 hours/)
+  assert.match(html, /aria-pressed="true">2:00 pm/)
+  assert.doesNotMatch(html, /Sending your own driver/)
+})
+
+test('changed selections stay visible, excluded, and blocked until explicitly resolved', () => {
+  const html = renderToStaticMarkup(<BagView {...order} needsReview action={{ label: 'Checkout', run: () => {} }} />)
+  assert.match(html, /Needs your attention/)
+  assert.match(html, /Choose again/)
+  assert.match(html, /A\$37.00/)
+  assert.doesNotMatch(html, />Checkout</)
+})
+
+test('clearing the bag after a checked promo never prices an empty order', () => {
+  assert.equal(previewPromo([], new Date('2027-01-07T10:00:00+11:00'), 'DEMO10', true).quote, null)
 })

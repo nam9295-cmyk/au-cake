@@ -18,11 +18,17 @@ export function ActionBar({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const bar = ref.current!
+    const scope = bar.closest<HTMLElement>('.au-checkout')
     const resize = new ResizeObserver(() => {
-      bar.parentElement!.style.height = bar.offsetHeight + 'px'
+      const height = bar.offsetHeight + 'px'
+      if (bar.parentElement) bar.parentElement.style.height = height
+      scope?.style.setProperty('--action-height', height)
     })
     resize.observe(bar)
-    return () => resize.disconnect()
+    return () => {
+      resize.disconnect()
+      scope?.style.removeProperty('--action-height')
+    }
   }, [])
   return <div className="au-action-space"><div ref={ref} className="au-action">
     <div>{children}</div>
