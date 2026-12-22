@@ -3,6 +3,7 @@ import {
   MOCHI_DISPLAY_FLAVOURS, RENEWAL_OFFERS, renewalFinishName, renewalSizeName, renewalProductName,
   type MochiCounts, type RenewalQuote, type RenewalLine, type RenewalSelection,
 } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { almondPacks } from '../../lib/almond-packs'
 import type { Language } from '../../lib/i18n'
 import type { Fulfilment } from './model'
 
@@ -37,8 +38,25 @@ export function options(line: RenewalLine, language: Language) {
   return details.filter(Boolean).join(' · ')
 }
 
-export const productLabel = (productId: string, language: Language) =>
-  renewalProductName({ productId, productName: RENEWAL_OFFERS[productId].name }, language)
+const koreanExtras: Record<string, string> = {
+  'addon-pave': '파베 초콜릿 · 100g',
+  'addon-cream': '생크림 박스 · 100g',
+  'addon-almond': '아몬드 초콜릿 · 80g',
+  'addon-eiffel': '에펠탑 초콜릿 · 6개입',
+}
+
+export function productLabel(productId: string, language: Language) {
+  const offer = RENEWAL_OFFERS[productId]
+  const name = renewalProductName({ productId, productName: offer.name }, language)
+  if (language === 'en') return name
+  const card = cardFor(productId)
+  if (!card) return koreanExtras[productId] ?? name
+  if (card.id === 'almond') return card.ko + ' · ' + almondPacks[productId].ko
+  if (name !== offer.name) return name
+  if (offer.bundle) return card.ko + ' · 5+1'
+  if (card.id === 'pave-chocolate' || card.offers.length === 1) return card.ko
+  return card.ko + ' · ' + offer.pieces + '개입'
+}
 
 export function defaultItem(offerId: string, lineId: string): RenewalSelection {
   const offer = RENEWAL_OFFERS[offerId]

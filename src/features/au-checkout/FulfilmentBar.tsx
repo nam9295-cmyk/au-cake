@@ -147,7 +147,7 @@ export function FulfilmentBar(props: Props) {
         <div aria-live="polite">
           <strong>{[label, area].filter(Boolean).join(' · ')}</strong>
           {detail && <span>{detail}</span>}
-          {!delivery && slot.kind === 'invalid' && <p>
+          {!delivery && slot.kind === 'invalid' && <p className="au-slot-warning" role="alert">
             {warnings[slot.reason][language]} {slot.alternatives[0] && (ko ? '가능한 시간 · ' : 'Next available · ') + describe(slot.alternatives[0])}
           </p>}
         </div>
@@ -180,12 +180,9 @@ export function FulfilmentBar(props: Props) {
           <div aria-live="polite">
             {pickup && <strong>{describe(pickup)}</strong>}
             {slot.kind === 'provisional' && <p>{ko ? '일반 상품 기준 예상 시간' : 'Estimated for general items'}</p>}
-            {slot.kind === 'invalid' && <>
-              <p>{warnings[slot.reason][language]}</p>
-              {slot.alternatives.length > 0 && <p>
-                {ko ? '가능한 시간' : 'Next available'} · {describe(slot.alternatives[0])}
-              </p>}
-            </>}
+            {slot.kind === 'invalid' && <p className="au-slot-warning" role="alert">
+              {warnings[slot.reason][language]} {slot.alternatives[0] && (ko ? '가능한 시간 · ' : 'Next available · ') + describe(slot.alternatives[0])}
+            </p>}
             {!dates.length && <p>{ko ? '가능한 시간이 없습니다. 상품을 변경해 보세요.' : 'No times available. Try changing your items.'}</p>}
           </div>
           {dates.length > 0 && <button type="button" className="au-primary" aria-haspopup="dialog"

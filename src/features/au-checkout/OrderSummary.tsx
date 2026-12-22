@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { renewalProductName } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { amount, type OrderView } from './model'
-import { options, photo } from './products'
+import { options, photo, productLabel } from './products'
 
 export type SummaryProps = OrderView & { feeCents: number | null, adjustment: number }
 
@@ -27,7 +26,7 @@ export function OrderSummary({ language, quote, totalCents, feeCents, adjustment
         <h2>{title}</h2>
         {quote.lines.map(line => <div className="au-between" key={line.selection.lineId}>
           <img alt="" width="52" height="52" src={photo(line.selection)} />
-          <div>{renewalProductName(line, language)} × {line.quantity}<small>{options(line, language)}</small></div>
+          <div>{productLabel(line.productId, language)} × {line.quantity}<small>{options(line, language)}</small></div>
           <span>{amount(line.subtotalCents)}</span>
         </div>)}
         {row(ko ? '상품 소계' : 'Subtotal', quote.subtotalCents)}

@@ -6,6 +6,8 @@ import {
   blankDraft, paymentCases, previewPayment, previewPromo, toggleMember,
   type PaymentCase, type PaymentState,
 } from './payment'
+import { AuLanguageContext } from '../../lib/au-language'
+import { PreviewHeader } from './PreviewHeader'
 import { Menu } from './Menu'
 import { ProductView } from '../../features/au-checkout/ProductView'
 import { cardFor, cards, defaultItem, orderTotal, productPath, removeGroup, replaceGroup } from '../../features/au-checkout/products'
@@ -13,13 +15,25 @@ import { BagView } from '../../features/au-checkout/BagView'
 import { CheckoutView } from '../../features/au-checkout/CheckoutView'
 import { FulfilmentBar } from '../../features/au-checkout/FulfilmentBar'
 import { fulfilmentReady, pendingDelivery, pickupAvailability, switchMode } from '../../features/au-checkout/availability'
-import { amount, type Fulfilment } from '../../features/au-checkout/model'
+import { amount, dateLabel, timeLabel, type Fulfilment, type OrderAvailability } from '../../features/au-checkout/model'
 import type { Language } from '../../lib/i18n'
 import {
   deliveryDemo, initialBag, mochi, previewQuote, scenarios, scenarioTime, type Scenario,
 } from './fixtures'
 
 const readPath = () => window.location.hash.slice(1) || '/cakes'
+
+function photoLabel(value: Fulfilment, availability: OrderAvailability, language: Language) {
+  const ko = language === 'ko'
+  if (availability.kind === 'closed') return ko ? '임시 휴무' : 'Temporarily closed'
+  if (availability.kind !== 'open') return ko ? '수령 시간 확인 필요' : 'Check availability'
+  if (value.mode === 'delivery') {
+    const area = [value.delivery.suburb, value.delivery.postcode].filter(Boolean).join(' ')
+    return [ko ? '배송' : 'Delivery', area].filter(Boolean).join(' · ')
+  }
+  if (!value.pickup || availability.slot.kind === 'invalid') return ko ? '픽업 시간 확인' : 'Check pickup times'
+  return dateLabel(value.pickup.date, language) + ' · ' + timeLabel(value.pickup.time, language)
+}
 
 export function PreviewApp() {
   const [route, setPath] = useState(readPath)
@@ -64,6 +78,10 @@ export function PreviewApp() {
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
+
+  useEffect(() => {
+    if (path !== '/cakes') document.getElementById(path.slice(1))?.scrollIntoView()
+  }, [path])
 
   function changeScenario(next: Scenario) {
     recheck()
@@ -161,66 +179,67 @@ export function PreviewApp() {
   const bagView = <BagView {...order} error={error} actions={actions} feeCents={fee} needsReview={needsReview} action={action} />
 
   return (
-    <div className="au-checkout" lang={language}>
-      <details className="au-scenarios" lang="en">
-        <summary>Preview only · No orders or payments</summary>
-        <div>
-          <label>Scenario
-            <select value={offline ? 'Offline' : scenario} onChange={event => changeScenario(event.target.value as Scenario)}>
-              {scenarios.map(name => <option key={name}>{name}</option>)}
-            </select>
-          </label>
-          <label>Payment preview
-            <select value={paymentCase} onChange={e => changePayment(e.target.value as PaymentCase)}>
-              <option value="" disabled>Choose another preview</option>
-              {paymentCases.map(name => <option key={name}>{name}</option>)}
-            </select>
-          </label>
-          {scenario === 'Cut-off' && <button onClick={() => {
-            setAfterCutOff(!afterCutOff)
-            recheck()
-          }}>{afterCutOff ? '20:00 → 19:59' : '19:59 → 20:00'}</button>}
-          <button onClick={() => {
-            update(hasMochi ? lines.filter(line => line.lineId !== mochi.lineId) : [...lines, mochi])
-          }}>{hasMochi ? 'Remove mochi' : 'Add mochi'}</button>
-          <button aria-pressed={needsReview} onClick={() => { setNeedsReview(!needsReview); recheck() }}>Changed item</button>
-          <button onClick={() => setLanguage(ko ? 'en' : 'ko')}>{ko ? 'EN' : 'KO'}</button>
-          <button onClick={reset}>Reset</button>
-          <p>{now.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short' })} Sydney · Try Chatswood 2067 for delivery.</p>
-          <p>Reload resets demo data. Use fictional details only.</p>
-        </div>
-      </details>
-      <nav>
-        <a href="#/cakes" className="au-brand">verygood</a>
-        <a href="#/cart" className="au-bag-link">{ko ? '장바구니' : 'Bag'} ({quote?.orderItemCount ?? 0})</a>
-      </nav>
-      <main className={bag ? 'au-cart-page' : undefined}>
-        {!card && <h1>{heading}</h1>}
-        {(!checkout || closed || !quote || needsReview) && summary}
-        {bag || checkout ? (
-          bag || !quote || closed || needsReview ? bagView : result !== 'form' ? (
-            <PaymentResult state={result} language={language} totalCents={totalCents - adjustment} onChange={showResult} />
-          ) : (
-            <CheckoutView {...order} totalCents={totalCents - adjustment} feeCents={fee} adjustment={adjustment}
-              draft={draft} onDraft={setDraft} onMember={() => setDraft(toggleMember(draft))}
-              fulfilment={summary} canSubmit={ready && !editingTime} promoStatus={promo.status}
-              choose={!ready && availability.kind === 'open' ? choose : undefined}
-              onChoose={() => setEditingTime(true)} onPayment={() => showResult(previewPayment(draft.method))} />
-          )
-        ) : card ? (
-          <ProductView key={route + revision} language={language} card={card} editing={editing}
-            linked={editing ? lines.filter(l => l.parentLineId === editing.lineId) : []}
-            totalCents={totalCents} error={error} now={now} onSave={items => {
-              const next = editing ? replaceGroup(lines, items) : [...lines, ...items]
-              if (!update(next)) return false
-              if (editing) {
-                if (editId === 'changed') { setNeedsReview(false); setRevision(n => n + 1) }
-                window.location.hash = '/cart'
-              }
-              return true
-            }} />
-        ) : <Menu language={language} />}
-      </main>
-    </div>
+    <AuLanguageContext.Provider value={{ language, setLanguage }}>
+      <div className="au-checkout">
+        <details className="au-scenarios" lang="en">
+          <summary>Preview only · No orders or payments</summary>
+          <div>
+            <label>Scenario
+              <select value={offline ? 'Offline' : scenario} onChange={event => changeScenario(event.target.value as Scenario)}>
+                {scenarios.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <label>Payment preview
+              <select value={paymentCase} onChange={e => changePayment(e.target.value as PaymentCase)}>
+                <option value="" disabled>Choose another preview</option>
+                {paymentCases.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            {scenario === 'Cut-off' && <button onClick={() => {
+              setAfterCutOff(!afterCutOff)
+              recheck()
+            }}>{afterCutOff ? '20:00 → 19:59' : '19:59 → 20:00'}</button>}
+            <button onClick={() => {
+              update(hasMochi ? lines.filter(line => line.lineId !== mochi.lineId) : [...lines, mochi])
+            }}>{hasMochi ? 'Remove mochi' : 'Add mochi'}</button>
+            <button aria-pressed={needsReview} onClick={() => { setNeedsReview(!needsReview); recheck() }}>Changed item</button>
+            <button onClick={reset}>Reset</button>
+            <p>{now.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short' })} Sydney · Try Chatswood 2067 for delivery.</p>
+            <p>Reload resets demo data. Use fictional details only.</p>
+          </div>
+        </details>
+      </div>
+      <div className="app-shell au-redesign-shell" lang={language}>
+        <PreviewHeader count={quote?.orderItemCount ?? 0} />
+        <main className={card ? 'renewal-page renewal-detail au-product-detail' : 'au-checkout' + (bag ? ' au-cart-page' : '')}>
+          {!card && <h1>{heading}</h1>}
+          {!card && (!checkout || closed || !quote || needsReview) && summary}
+          {bag || checkout ? (
+            bag || !quote || closed || needsReview ? bagView : result !== 'form' ? (
+              <PaymentResult state={result} language={language} totalCents={totalCents - adjustment} onChange={showResult} />
+            ) : (
+              <CheckoutView {...order} totalCents={totalCents - adjustment} feeCents={fee} adjustment={adjustment}
+                draft={draft} onDraft={setDraft} onMember={() => setDraft(toggleMember(draft))}
+                fulfilment={summary} canSubmit={ready && !editingTime} promoStatus={promo.status}
+                choose={!ready && availability.kind === 'open' ? choose : undefined}
+                onChoose={() => setEditingTime(true)} onPayment={() => showResult(previewPayment(draft.method))} />
+            )
+          ) : card ? (
+            <ProductView key={route + revision} language={language} card={card} editing={editing}
+              fulfilment={summary} fulfilmentLabel={photoLabel(fulfilment, availability, language)}
+              linked={editing ? lines.filter(l => l.parentLineId === editing.lineId) : []}
+              totalCents={totalCents} error={error} now={now} onSave={items => {
+                const next = editing ? replaceGroup(lines, items) : [...lines, ...items]
+                if (!update(next)) return false
+                if (editing) {
+                  if (editId === 'changed') { setNeedsReview(false); setRevision(n => n + 1) }
+                  window.location.hash = '/cart'
+                }
+                return true
+              }} />
+          ) : <Menu language={language} />}
+        </main>
+      </div>
+    </AuLanguageContext.Provider>
   )
 }

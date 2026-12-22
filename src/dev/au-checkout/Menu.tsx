@@ -7,7 +7,7 @@ import { mochiStartingPrice } from '../../lib/mochi-price'
 
 export function Menu({ language }: { language: Language }) {
   return Object.entries(RENEWAL_CARDS).map(([key, cards]) => (
-    <section key={key} className="au-collection">
+    <section id={key} key={key} className="au-collection">
       {key !== 'cakes' && <h2>{RENEWAL_NAV.find(nav => nav.href === '/' + key)?.[language]}</h2>}
       <div className="au-cakes">
         {cards.map(card => {

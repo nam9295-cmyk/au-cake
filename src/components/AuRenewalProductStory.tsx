@@ -36,20 +36,26 @@ function renewalEditorial(card: RenewalCard, language: Language): CompactCakeEdi
   return editorial
 }
 
-function RenewalRelated({ card, language }: { card: RenewalCard; language: Language }) {
+type StoryProps = {
+  card: RenewalCard
+  language: Language
+  productHref?: (card: RenewalCard) => string
+}
+
+function RenewalRelated({ card, language, productHref }: StoryProps) {
   const ko = language === 'ko'
   const cards = Object.values(RENEWAL_CARDS).flat()
     .filter(c => c.id !== card.id && ['pave', 'gateau-loaf', 'brownie-whole', 'almond'].includes(c.id)).slice(0, 3)
   return <section className="au-pave-related" data-detail-section="related">
     <DetailHeading eyebrow={ko ? '다른 상품도 살펴보세요' : 'EXPLORE MORE'} title={ko ? '함께 살펴볼 상품' : 'You May Also Enjoy'} />
-    <div className="au-pave-related-grid">{cards.map(c => <a key={c.id} href={c.href}>
+    <div className="au-pave-related-grid">{cards.map(c => <a key={c.id} href={productHref?.(c) ?? c.href}>
       <div><ProductPhoto src={c.image} label={ko ? c.ko : c.en} /></div>
       <h3>{ko ? c.ko : c.en}</h3><p>AUD {(RENEWAL_OFFERS[c.offers[0]].price! / 100).toFixed(2)}</p>
     </a>)}</div>
   </section>
 }
 
-export function AuRenewalProductStory({ card, language }: { card: RenewalCard; language: Language }) {
+export function AuRenewalProductStory({ card, language, productHref }: StoryProps) {
   const ko = language === 'ko'
   if (card.id === 'mochi') return <MochiProductStory language={language} />
   const editorial = renewalEditorial(card, language)
@@ -72,7 +78,7 @@ export function AuRenewalProductStory({ card, language }: { card: RenewalCard; l
         : 'Submitting a request does not confirm the order. Your order is confirmed after availability is checked and payment is received.' },
     ],
   }
-  const related = <RenewalRelated card={card} language={language} />
+  const related = <RenewalRelated card={card} language={language} productHref={productHref} />
   if (card.id === 'pave') return <AuPaveProductStory detail={detail} editorial={editorial} language={language} relatedContent={related} />
   const presentation = renewalDetailPresentation(card)
   if (presentation) return <AuDetailStory presentation={presentation} detail={detail} editorial={editorial} language={language} relatedContent={related}

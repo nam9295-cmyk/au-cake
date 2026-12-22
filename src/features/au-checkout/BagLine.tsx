@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { MOCHI_DISPLAY_FLAVOURS, renewalProductName, type RenewalLine, type RenewalSelection } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { MOCHI_DISPLAY_FLAVOURS, type RenewalLine, type RenewalSelection } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import type { Language } from '../../lib/i18n'
 import { amount } from './model'
-import { options, photo } from './products'
+import { options, photo, productLabel } from './products'
 import { Stepper } from './Controls'
 
 export type BagActions = {
@@ -16,8 +16,15 @@ export function BagLine({ language, line, linked, actions }: {
 }) {
   const [confirm, setConfirm] = useState(false)
   const { selection: item } = line
-  const name = renewalProductName(line, language)
+  const name = productLabel(line.productId, language)
   const ko = language === 'ko'
+  const counts = item.mode === 'singles' ? item.flavourCounts : undefined
+  const flavours = counts ? MOCHI_DISPLAY_FLAVOURS.filter(f => counts[f.id]) : []
+  function flavourStepper(f: typeof MOCHI_DISPLAY_FLAVOURS[number]) {
+    if (!counts) return null
+    return <Stepper label={f[language]} value={counts[f.id]} language={language}
+      onChange={n => actions.onQuantity({ ...item, flavourCounts: { ...counts, [f.id]: n } })} />
+  }
   const edit = () => actions.onEdit(item.parentLineId ?? item.lineId)
   const remove = () => actions.onRemove(item.lineId)
   return <li className={'au-line' + (item.parentLineId ? ' au-linked' : '')}>
@@ -26,17 +33,14 @@ export function BagLine({ language, line, linked, actions }: {
       <div className="au-between"><strong>{name}</strong><strong>{amount(line.totalPriceCents)}</strong></div>
       {item.mode !== 'singles' && <small>{options(line, language)}</small>}
       {item.mode === 'singles' && item.individualPackaging && <small>{ko ? '개별 포장' : 'Individually wrapped'}</small>}
-      {item.mode === 'singles' && MOCHI_DISPLAY_FLAVOURS.map(f => {
-        const counts = item.flavourCounts
-        if (!counts?.[f.id]) return null
-        return <div key={f.id} className="au-between au-flavour">
-          <span>{f[language]}</span>
-          <Stepper label={f[language]} value={counts[f.id]} language={language}
-            onChange={n => actions.onQuantity({ ...item, flavourCounts: { ...counts, [f.id]: n } })} />
-        </div>
-      })}
+      {flavours.length === 1 && <small>{flavours[0][language]}</small>}
+      {flavours.length > 1 && flavours.map(f => <div key={f.id} className="au-between au-flavour">
+        <span>{f[language]}</span>
+        {flavourStepper(f)}
+      </div>)}
       <div className="au-tools">
-        {item.mode !== 'singles' && <Stepper label={name} value={line.quantity} language={language}
+        {flavours.length === 1 && flavourStepper(flavours[0])}
+        {!counts && <Stepper label={name} value={line.quantity} language={language}
           onChange={quantity => actions.onQuantity({ ...item, quantity })} />}
         <button className="au-text" onClick={edit}>{ko ? '수정' : 'Edit'}</button>
         <button className="au-text" onClick={() => linked ? setConfirm(true) : remove()}>{ko ? '삭제' : 'Remove'}</button>

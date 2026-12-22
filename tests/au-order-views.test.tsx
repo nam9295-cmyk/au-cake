@@ -8,7 +8,9 @@ import { blankDraft, previewPayment, previewPromo, toggleMember } from '../src/d
 import { PaymentResult } from '../src/dev/au-checkout/PaymentResult'
 import { checkoutErrors } from '../src/features/au-checkout/checkout'
 import { amount, dateLabel, timeLabel } from '../src/features/au-checkout/model'
-import { orderTotal, replaceGroup, removeGroup } from '../src/features/au-checkout/products'
+import { ProductView } from '../src/features/au-checkout/ProductView'
+import { AuPaveGallery } from '../src/components/AuPaveGallery'
+import { cardFor, orderTotal, replaceGroup, removeGroup } from '../src/features/au-checkout/products'
 import { FulfilmentBar } from '../src/features/au-checkout/FulfilmentBar'
 import { checkDelivery, switchMode, pickupAvailability } from '../src/features/au-checkout/availability'
 
@@ -147,7 +149,7 @@ test('invalid pickup opens with a proposed alternative but keeps the original in
   const html = renderToStaticMarkup(<FulfilmentBar language="en" compact editing setEditing={() => {}}
     availability={availability} value={{ mode: 'pickup', pickup: choice }} onChange={() => {}} onRetry={() => {}} />)
   assert.match(html, /10:30 am/)
-  assert.match(html, /24 hours/)
+  assert.match(html, /role="alert"[^>]*>This item needs 24 hours/)
   assert.match(html, /aria-pressed="true">2:00 pm/)
   assert.doesNotMatch(html, /Sending your own driver/)
 })
@@ -162,4 +164,26 @@ test('changed selections stay visible, excluded, and blocked until explicitly re
 
 test('clearing the bag after a checked promo never prices an empty order', () => {
   assert.equal(previewPromo([], new Date('2027-01-07T10:00:00+11:00'), 'DEMO10', true).quote, null)
+})
+
+test('Pavé reuses the storefront gallery, expanded options, purchase bar and story with preview fulfilment', () => {
+  const html = renderToStaticMarkup(<ProductView card={cardFor('pave-cake')!} language="en"
+    now={new Date('2027-01-07T10:00:00+11:00')} linked={[]} totalCents={3700}
+    fulfilment={<button>Change</button>} fulfilmentLabel="Fri 8 Jan · 10:30 am" onSave={() => true} />)
+  for (const value of ['au-pave-gallery-main', 'au-pave-thumbnails', 'Fri 8 Jan · 10:30 am', 'Change',
+    'cake-detail-option is-selected', 'serves approx. 8–10', 'Choose your finish', 'au-pave-story',
+    'au-pave-sticky-order', 'Order total', 'AUD 45.00', 'href="#/cakes/signature-gateau-au-chocolat"']) {
+    assert.ok(html.includes(value), value)
+  }
+  assert.equal((html.match(/<details class="au-fold"/g) ?? []).length, 2)
+  assert.doesNotMatch(html, /SYDNEY PICKUP|type="radio"|37\.00/)
+  assert.match(renderToStaticMarkup(<AuPaveGallery />), /SYDNEY PICKUP/)
+})
+
+test('the bag and checkout both identify Korean products and pack quantities', () => {
+  for (const view of [<BagView {...order} language="ko" />, <CheckoutView {...checkout} language="ko" />]) {
+    const html = renderToStaticMarkup(view)
+    assert.match(html, /스모어스틱 · 6개입/)
+    assert.match(html, /파베초콜릿 · 하트 통 100g/)
+  }
 })

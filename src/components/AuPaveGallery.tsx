@@ -9,7 +9,11 @@ export function PavePhoto({ image, sizes, priority = false }: { image: PaveImage
     alt={source.alt} sizes={sizes} priority={priority} />
 }
 
-export function AuPaveGallery({ mini = false, strawberries = false }: { mini?: boolean; strawberries?: boolean }) {
+export function AuPaveGallery({ mini = false, strawberries = false, fulfilmentLabel = 'SYDNEY PICKUP' }: {
+  mini?: boolean
+  strawberries?: boolean
+  fulfilmentLabel?: string
+}) {
   const gallery = strawberries ? ["strawberry" as const, ...paveGallery] : mini ? ["mini" as const, ...paveGallery] : paveGallery
   const [active, setActive] = useState(0)
   const touchStart = useRef<number | null>(null)
@@ -26,7 +30,7 @@ export function AuPaveGallery({ mini = false, strawberries = false }: { mini?: b
         touchStart.current = null
       }}>
       <PavePhoto image={gallery[active]} sizes="(max-width: 767px) 100vw, (max-width: 1099px) calc(100vw - 64px), 50vw" priority />
-      <div className="au-pave-photo-labels"><span>SIGNATURE GÂTEAU</span><span>SYDNEY PICKUP</span></div>
+      <div className="au-pave-photo-labels"><span>SIGNATURE GÂTEAU</span><span>{fulfilmentLabel}</span></div>
       <button className="au-pave-prev" type="button" aria-label="Previous product photo" onClick={() => rotate(-1)}><ChevronLeft size={18} /></button>
       <button className="au-pave-next" type="button" aria-label="Next product photo" onClick={() => rotate(1)}><ChevronRight size={18} /></button>
     </div>
