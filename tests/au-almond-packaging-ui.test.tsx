@@ -5,7 +5,7 @@ import {renderToStaticMarkup} from 'react-dom/server'
 import {AuRenewalShop} from '../src/pages/AuRenewalShop'
 import {CartProvider} from '../src/CartProvider'
 import {AuLanguageContext} from '../src/lib/au-language'
-import {saveCheckoutDraft} from '../src/lib/customer-checkout-draft'
+import {saveCheckoutDraft, CUSTOMER_DRAFT_PREFIX} from '../src/lib/customer-checkout-draft'
 import {inspectRenewalCart, RENEWAL_CART_KEY, renewalSelectionHref} from '../src/lib/renewal-cart'
 import {CART_EVENT_PREFIX, createCustomerCartStore} from '../src/lib/customer-cart-storage'
 import {ALMOND_GIFT_BOX_ID, ALMOND_SALE_START, ALMOND_SALE_END, type RenewalSelection} from '../appwrite-functions/reservation-api/src/au-renewal.js'
@@ -15,7 +15,7 @@ function storage(values:Record<string,string>={}) {
   return {get length(){return data.size}, key:(i:number)=>[...data.keys()][i]??null,getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{data.set(k,v)},removeItem:(k:string)=>{data.delete(k)}}
 }
 function render(path:string,language:'en'|'ko'='en',store=storage()) {
-  Object.assign(globalThis,{window:{location:new URL(path,'https://example.test'),localStorage:store},localStorage:store})
+  Object.assign(globalThis,{window:{location:new URL(path,'http://localhost'),localStorage:store},localStorage:store})
   return renderToStaticMarkup(<AuLanguageContext.Provider value={{language,setLanguage(){}}}><CartProvider><AuRenewalShop path={path.split('?')[0]}/></CartProvider></AuLanguageContext.Provider>)
 }
 const product = '/chocolates/almond-chocoball'
@@ -48,7 +48,7 @@ for (const language of ['en', 'ko'] as const) {
 
   test(`the sale exclusion follows actual bag contents without disabling mixed-order codes (${language})`, (t: TestContext) => {
     t.mock.timers.enable({apis: ['Date'], now: Date.parse(ALMOND_SALE_END) - 1})
-    const bag = (...lines: RenewalSelection[]) => render('/cart', language, bagWith(...lines))
+    const bag = (...lines: RenewalSelection[]) => render('/reserve', language, bagWith(...lines))
     const giftOnly = bag(gift)
     assert.ok(giftOnly.includes(exclusion), 'missing gift exclusion in bag')
     assert.equal(promoInput(giftOnly), '', 'gift-only bag should not invite a new code')
@@ -81,7 +81,13 @@ for (const language of ['en', 'ko'] as const) {
     try {
       Object.assign(globalThis, {sessionStorage: session})
       const resume = (store: ReturnType<typeof storage>) => render(`/cart?customerResume=${flowId}`, language, store)
-      const changed = resume(bagWith(gift))
+      const conflict = resume(bagWith(gift))
+      assert.doesNotMatch(conflict, /<form|value="Test Shopper"/)
+      assert.match(conflict, /Your bag changed|장바구니의 상품이 변경/)
+      const saved = JSON.parse(session.getItem(CUSTOMER_DRAFT_PREFIX + flowId)!)
+      const matchingGift = bagWith(gift)
+      assert.ok(saveCheckoutDraft(session, {...saved, cartSnapshot: [gift], cartSignature: matchingGift.getItem(RENEWAL_CART_KEY)!}).ok)
+      const changed = resume(matchingGift)
       assert.ok(changed.includes(clearCode), 'missing action for restored code')
       assert.match(promoInput(changed), /value="TEST-CODE"/)
       const pattern = promoInput(changed).match(/pattern="([^"]*)"/)?.[1]
@@ -90,7 +96,9 @@ for (const language of ['en', 'ko'] as const) {
       assert.doesNotMatch(promoInput(changed), /disabled|readOnly/i)
       assert.ok(changed.includes('value="Test Shopper"'))
       assert.match(changed.match(/<input\b[^>]*name="privacy"[^>]*>/)?.[0] ?? '', /checked/)
+      assert.ok(saveCheckoutDraft(session, saved).ok)
       const mixedAgain = resume(mixed)
+      assert.ok(saveCheckoutDraft(session, {...saved, cartSnapshot: [gift], cartSignature: matchingGift.getItem(RENEWAL_CART_KEY)!}).ok)
       t.mock.timers.setTime(Date.parse(ALMOND_SALE_END))
       for (const regular of [mixedAgain, resume(bagWith(gift))]) {
         assert.ok(!regular.includes(clearCode))

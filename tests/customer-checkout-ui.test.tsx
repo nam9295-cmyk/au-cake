@@ -28,19 +28,20 @@ test('member intent is outside canonical data; guest execution envelope stays by
     assert.equal(Object.hasOwn(data,'customerUserId'),false)
   } finally {functions.createExecution=original}
 })
-test('actual AU Bag restores the real fields, quote options, consent and UUID without consuming during render',()=>{
+test('actual AU Bag restores the real fields, quote options, consent and UUID without consuming during render',t=>{
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
   const originalWindow=globalThis.window,originalStorage=globalThis.sessionStorage,originalLocal=globalThis.localStorage
   const data=new Map<string,string>(),storage={getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>data.set(k,v),removeItem:(k:string)=>data.delete(k)}
   const cart=JSON.stringify({version:1,lines:[{lineId:'saved-line',offerId:'pave-cake',size:'8in',quantity:1}]})
   const flowId='11111111-1111-4111-8111-111111111111'
   try {
     data.set('verygood-au-renewal-cart-v1',cart)
-    globalThis.window={localStorage:storage,location:{href:`http://localhost/cart?customerResume=${flowId}`}} as never
+    globalThis.window={localStorage:storage,location:new URL(`http://localhost/cart?customerResume=${flowId}`)} as never
     globalThis.sessionStorage=storage as never
     globalThis.localStorage=storage as never
     assert.equal(saveCheckoutDraft(storage,{version:1,kind:'renewal',flowId,savedAt:Date.now(),returnTo:'/cart',requestId:'22222222-2222-4222-8222-222222222222',form:{name:'Saved Name',phone:'0412345678',email:'typed@example.test',date:'2099-11-01',time:'09:00',note:'Saved note',promo:'SAVED',privacy:false},dirtyFields:['name'],checkoutContext:{},cartSnapshot:[],cartSignature:cart}).ok,true)
     const html=renderToStaticMarkup(<CartProvider><AuRenewalShop path="/cart"/></CartProvider>)
-    for(const value of ['Saved Name','typed@example.test','Saved note','SAVED','2099-11-01'])assert.ok(html.includes(value),value)
+    for(const value of ['Saved Name','typed@example.test','Saved note','SAVED','1 Nov'])assert.ok(html.includes(value),value)
     const consent=html.match(/<input(?=[^>]*name="privacy")[^>]*>/)?.[0]||''
     assert.match(consent,/type="checkbox"/);assert.match(consent,/required=""/)
     assert.doesNotMatch(consent,/checked/)

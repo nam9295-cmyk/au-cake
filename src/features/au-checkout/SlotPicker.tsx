@@ -7,7 +7,7 @@ type Props = {
   language: Language
   availability: PickupOptions
   modes?: ReactNode
-  delivery?: { fields: ReactNode, ready: boolean, apply: () => void }
+  alternative?: { title: string, fields: ReactNode, ready: boolean, apply: () => void }
   onCancel: () => void
   onApply: (choice: PickupChoice) => void
 }
@@ -67,7 +67,7 @@ export function PickupCalendar({ language, availability, month, onMonthChange, v
   </>
 }
 
-export function SlotPicker({ language, availability, modes, delivery, onCancel, onApply }: Props) {
+export function SlotPicker({ language, availability, modes, alternative, onCancel, onApply }: Props) {
   const ko = language === 'ko'
   const { dates, slot, estimated, timesFor } = availability
   const current = slot.kind === 'valid' ? slot.selection : slot.kind === 'provisional' ? slot.preference : slot.kind === 'invalid' ? slot.alternatives[0] : undefined
@@ -75,7 +75,7 @@ export function SlotPicker({ language, availability, modes, delivery, onCancel, 
   const [month, setMonth] = useState((draft.date || availability.minDate).slice(0, 7))
   const dialog = useRef<HTMLDialogElement>(null)
   // Browsing another month never applies or silently substitutes a hidden selection.
-  const times = !delivery && draft.date.slice(0, 7) === month ? timesFor(draft.date) : []
+  const times = !alternative && draft.date.slice(0, 7) === month ? timesFor(draft.date) : []
   const ready = times.includes(draft.time)
 
   useLayoutEffect(() => {
@@ -88,12 +88,12 @@ export function SlotPicker({ language, availability, modes, delivery, onCancel, 
     <dialog className="au-picker" ref={dialog} aria-labelledby="pickup-title"
       onCancel={event => { event.preventDefault(); onCancel() }}>
       <header>
-        <h2 id="pickup-title">{delivery ? (ko ? '배송 정보' : 'Delivery details') : (ko ? '픽업 시간' : 'Pickup time')}</h2>
+        <h2 id="pickup-title">{alternative ? alternative.title : (ko ? '픽업 시간' : 'Pickup time')}</h2>
         <button type="button" onClick={onCancel} aria-label={ko ? '닫기' : 'Close'}>×</button>
       </header>
       <div className="au-picker-body">
         {modes}
-        {delivery ? delivery.fields : !draft.date ? <p>{ko ? '가능한 시간이 없습니다.' : 'No pickup times available.'}</p> : <>
+        {alternative ? alternative.fields : !draft.date ? <p>{ko ? '가능한 시간이 없습니다.' : 'No pickup times available.'}</p> : <>
           {estimated && <p>{ko
             ? '일반 상품 기준 예상 시간입니다. 상품을 담으면 다시 확인합니다.'
             : 'Estimated for general items. We’ll recheck when you add to your bag.'}</p>}
@@ -104,8 +104,8 @@ export function SlotPicker({ language, availability, modes, delivery, onCancel, 
       <footer>
         <p aria-live="polite">{ready && dateLabel(draft.date, language) + ' · ' + timeLabel(draft.time, language)}</p>
         <button type="button" onClick={onCancel}>{ko ? '취소' : 'Cancel'}</button>
-        <button type="button" className="au-primary" disabled={delivery ? !delivery.ready : !ready}
-          onClick={delivery ? delivery.apply : () => onApply(draft)}>{ko ? '적용' : 'Apply'}</button>
+        <button type="button" className="au-primary" disabled={alternative ? !alternative.ready : !ready}
+          onClick={alternative ? alternative.apply : () => onApply(draft)}>{ko ? '적용' : 'Apply'}</button>
       </footer>
     </dialog>
   )

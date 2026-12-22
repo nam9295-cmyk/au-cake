@@ -12,8 +12,8 @@ import { Menu } from './Menu'
 import { ProductView } from '../../features/au-checkout/ProductView'
 import { cardFor, cards, defaultItem, orderTotal, productPath, removeGroup, replaceGroup } from '../../features/au-checkout/products'
 import { BagView } from '../../features/au-checkout/BagView'
-import { CheckoutView } from '../../features/au-checkout/CheckoutView'
-import { FulfilmentBar } from '../../features/au-checkout/FulfilmentBar'
+import { PreviewCheckout as CheckoutView } from './PreviewCheckout'
+import { PreviewFulfilment as FulfilmentBar } from './PreviewFulfilment'
 import { fulfilmentReady, pendingDelivery, pickupAvailability, switchMode } from '../../features/au-checkout/availability'
 import { amount, dateLabel, timeLabel, type Fulfilment, type OrderAvailability } from '../../features/au-checkout/model'
 import type { Language } from '../../lib/i18n'
@@ -176,7 +176,8 @@ export function PreviewApp() {
   const summary = <FulfilmentBar compact={!!card || bag || checkout} editing={editingTime} setEditing={setEditingTime}
     language={language} availability={availability} deliveryDemo={deliveryDemo}
     value={fulfilment} onChange={value => { setFulfilment(value); recheck() }} onRetry={() => setOffline(false)} />
-  const bagView = <BagView {...order} error={error} actions={actions} feeCents={fee} needsReview={needsReview} action={action} />
+  const bagView = <BagView {...order} error={error} actions={actions} menuHref="#/cakes"
+    extraRow={fee !== null && fee > 0 && <p className="au-between">{ko ? '배송비' : 'Delivery'}<span>{amount(fee)}</span></p>} needsReview={needsReview} action={action} />
 
   return (
     <AuLanguageContext.Provider value={{ language, setLanguage }}>

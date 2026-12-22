@@ -153,10 +153,11 @@ test('a pending attempt with an unknown creation outcome must not advertise an o
 })
 
 test('changing the payment radio never breaks an account sign-in draft or persists card credentials in it', async t => {
+  t.mock.timers.enable({apis:['Date'], now: Date.parse('2027-01-07T00:00:00Z')})
   const handlers = { addEventListener() {}, removeEventListener() {}, setInterval() {}, clearInterval() {}, setTimeout() {}, clearTimeout() {} }
   const previous = { document: globalThis.document, window: globalThis.window, HTMLInputElement: globalThis.HTMLInputElement, localStorage: globalThis.localStorage }
   class PaymentInput { name = 'payment' }
-  Object.assign(globalThis, { document: handlers, window: { ...handlers, location: new URL('https://example.invalid/cart') },
+  Object.assign(globalThis, { document: handlers, window: { ...handlers, location: new URL('http://localhost/reserve') },
     HTMLInputElement: PaymentInput, localStorage: { getItem: () => null } })
   t.after(() => Object.assign(globalThis, previous))
   t.mock.method(globalThis, 'FormData', function(target) { return target })
@@ -166,11 +167,12 @@ test('changing the payment radio never breaks an account sign-in draft or persis
     renewalLines: [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }],
     lines: [], paveReselectionLines: [], almondReselectionLines: [] }
   const context = ctx => ctx === CustomerAccountContext ? account : ctx === AuLanguageContext ? { language: 'en' } : cart
-  const bag = mount(BagPage, { settings: DEFAULT_SETTINGS }, context).render()
+  const bag = mount(BagPage, { mode: 'checkout', settings: DEFAULT_SETTINGS }, context).render()
   const page = mount(bag.type, bag.props, context)
-  await page.flush()
-  const form = page.find(node => node.type === 'form')
+  const checkoutView = page.find(node => node.props.formRef)
+  const form = checkoutView.type(checkoutView.props)
   form.props.ref.current = new Map()
+  await page.flush()
   form.props.onChange({ target: new PaymentInput() })
   const draft = capture()
   assert.equal(saveCheckoutDraft({ setItem() {} }, draft).ok, true)
@@ -203,6 +205,19 @@ test('dismissal rechecks the same refunded/expired attempt and drops only its pe
   for (const [key, value] of Object.entries({ window, navigator, indexedDB })) Object.defineProperty(globalThis, key, { configurable: true, value })
   const cart = { checkoutOwner: 'guest', ready: true, isCurrent: () => true, removeRenewalSubmitted() { removes++ } }
   const transport = { cardAction: async () => ({ status: state }) }
+  for (const query of ['success', 'cancel']) {
+    window.location = new URL('https://example.invalid/cart?checkout=' + query + '&lang=ko#details')
+    window.history = { replaceState(_, __, url) { window.location = new URL(url, window.location) } }
+    saved = { ...reference, owner: 'guest', payableCents: 6000, approved: true, lines: [] }
+    state = 'pending'
+    const page = mount(() => useCardCheckout(cart, transport, true), {})
+    assert.equal(page.render().panel.state, 'checking')
+    await page.flush()
+    assert.equal(page.render().panel.state, 'pending')
+    assert.equal(page.render().panel.draft.attemptId, attemptId)
+    assert.equal(window.location.href, 'https://example.invalid/cart?lang=ko#details')
+    assert.equal(removes, 0)
+  }
   for (const final of ['expired','partially_refunded','refunded']) {
     saved = { ...reference, owner: 'guest', payableCents: 6000, approved: true, lines: [] }
     state = final

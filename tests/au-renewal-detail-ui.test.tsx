@@ -207,7 +207,7 @@ test("bulk bouquets can be added, merged, increased and edited in the saved bag"
   assert.ok(edited.includes("S’more Bouquet · 10 sticks"));
   assert.ok(edited.includes("9 pack(s) / 90 pieces"));
   assert.ok(edited.includes("AUD 360.00"));
-  assert.match(edited, /name="promo"/);
+  assert.doesNotMatch(edited, /name="promo"/);
 });
 
 test("Christmas gift sets show real gallery photos, bulk savings and year-round coupon exclusions", t => {
@@ -284,7 +284,7 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
   assert.ok(updated.includes("Dot Cake · Box of 12"));
   assert.ok(updated.includes("7 pack(s) / 84 pieces"));
   assert.ok(updated.includes("AUD 483.00"));
-  assert.match(updated, /name="promo"/);
+  assert.doesNotMatch(updated, /name="promo"/);
 });
 
 test("only food product details show two standalone keepsake actions below the order controls", () => {
@@ -325,7 +325,8 @@ test("keepsakes use bilingual non-food stories, dedicated photos and quantity-on
   }
 })
 
-test("keepsake-only checkout explains exclusions and offers a coupon field only with an eligible food item", () => {
+test("keepsake-only checkout explains exclusions and offers a coupon field only with an eligible food item", t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
   const storage = memoryStorage()
   const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false })
   const add = (offerId: string) => cart.mutate(cart.ticket(), { type: "renewal-add", lines: [{ lineId: offerId, offerId, quantity: 1 }] })
@@ -334,10 +335,10 @@ test("keepsake-only checkout explains exclusions and offers a coupon field only 
   const only = render("/reserve", "en", storage)
   assert.match(only, /Keepsakes are excluded/)
   assert.doesNotMatch(only, /name="promo"|· Basic/)
-  assert.ok(only.includes("AUD 8.00"))
+  assert.ok(only.includes("A$8.00"))
   add("dot-cake-1")
   const mixed = render("/reserve", "ko", storage)
   assert.match(mixed, /name="promo"/)
   assert.match(mixed, /aria-describedby="keepsake-coupon-note"/)
-  assert.ok(mixed.includes("AUD 14.50"))
+  assert.ok(mixed.includes("A$14.50"))
 })

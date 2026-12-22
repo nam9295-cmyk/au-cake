@@ -59,20 +59,69 @@ test('blocked tab storage preserves the direct handoff and leaves an undelivered
   assert.deepEqual(receiveReviewCoupon('user:a', code, true), { consumed: true, code })
 })
 
-function renderCheckout(language: 'en' | 'ko', path = '/reserve', origin = 'https://example.test') {
+function renderCheckout(language: 'en' | 'ko', path = '/reserve', origin = 'http://localhost:4173', empty = false) {
   const previous = { window: globalThis.window, localStorage: globalThis.localStorage }
   const values = new Map([[RENEWAL_CART_KEY, JSON.stringify({ version: 1, lines: [{ lineId: 'test-cake', offerId: 'pave-cake', size: '6in', quantity: 1 }] })]])
+  if (empty) values.clear()
   const storage = { get length() { return values.size }, key: (i: number) => [...values.keys()][i] ?? null, getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v) } }
   Object.assign(globalThis, { window: { location: new URL(path, origin), localStorage: storage }, localStorage: storage })
   try {
     return renderToStaticMarkup(<AuLanguageContext.Provider value={{ language, setLanguage() {} }}><CartProvider>
-      <AuRenewalShop path={path} settings={{ ...DEFAULT_SETTINGS, bankName: 'BSB 000111', bankAccount: 'Account 222333', accountHolder: 'TEST STORE' }} />
+      <AuRenewalShop path={new URL(path, origin).pathname} settings={{ ...DEFAULT_SETTINGS, bankName: 'BSB 000111', bankAccount: 'Account 222333', accountHolder: 'TEST STORE' }} />
     </CartProvider></AuLanguageContext.Provider>)
   } finally { Object.assign(globalThis, previous) }
 }
 
-test('active AU cart and reserve show configured bank, PayID and order-received-email payment guidance before submission', () => {
+function outsideClosure(t: import('node:test').TestContext) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
+}
+
+test('normalized AU order routes split bag controls from the single contact form', t => {
+  outsideClosure(t)
+  for (const suffix of ['', '/', '.html']) {
+    const bag = renderCheckout('en', '/cart' + suffix)
+    assert.match(bag, /Your bag/)
+    assert.match(bag, /au-line/)
+    assert.match(bag, /Choose pickup time/)
+    assert.doesNotMatch(bag, /<form|name="email"|Send request|BSB 000111|PayID|Sign in/)
+    const form = renderCheckout('en', '/reserve' + suffix)
+    assert.match(form, /<h1>Checkout/)
+    assert.match(form, /Order summary/)
+    assert.match(form, /href="\/cart"/)
+    assert.equal(form.match(/name="email"/g)?.length, 1)
+    for (const page of [bag, form]) assert.doesNotMatch(page, /Delivery|Recipient|DEMO10|simulated|#\/cart/i)
+  }
+})
+
+test('both empty routes lead back to the menu without checkout controls', t => {
+  outsideClosure(t)
   for (const path of ['/cart', '/reserve']) {
+    const html = renderCheckout('en', path, undefined, true)
+    assert.match(html, /Your bag is empty/)
+    assert.match(html, /href="\/cakes"/)
+    assert.doesNotMatch(html, /<form|Send request/)
+  }
+})
+
+test('one dated closure blocks new requests but never covers a payment return, even with no bag', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-24T00:00:00Z') })
+  for (const path of ['/cart', '/reserve']) {
+    const html = renderCheckout('en', path)
+    assert.equal(html.match(/Temporary closure/g)?.length, 1)
+    assert.match(html, /Artarmon.*1 Jan 2027/)
+    assert.doesNotMatch(html, /<form|Check pickup times|Send request/)
+    for (const status of ['success', 'cancel']) {
+      const panel = renderCheckout('en', path + '?checkout=' + status, undefined, true)
+      assert.match(panel, /Checking your payment/)
+      assert.match(panel, /Order lookup/)
+      assert.doesNotMatch(panel, /Temporary closure|Your bag is empty|Send request|Payment received/)
+    }
+  }
+})
+
+test('checkout retains configured pre-submission transfer guidance until the payment step', t => {
+  outsideClosure(t)
+  for (const path of ['/reserve', '/reserve/']) {
     const html = renderCheckout('en', path)
     assert.match(html, /BSB 000111/)
     assert.match(html, /Account 222333/)
@@ -87,29 +136,32 @@ test('active AU cart and reserve show configured bank, PayID and order-received-
   }
 })
 
-test('active Renewal checkout has a blank-safe visual pickup calendar in both languages', () => {
+test('active Renewal checkout has a blank-safe visual pickup calendar in both languages', t => {
+  outsideClosure(t)
   for (const language of ['en', 'ko'] as const) {
     const html = renderCheckout(language)
     assert.doesNotMatch(html, /type="date"/)
     assert.match(html, /aria-haspopup="dialog"/)
-    assert.match(html, /weekend-date-trigger/)
+    assert.match(html, /au-compact/)
     assert.match(html, language === 'ko' ? /지금은 결제되지 않습니다/ : /No payment is taken now/)
   }
 })
 
-test('an unconfigured loopback preview allows inspecting pickup choices but cannot submit reservations', () => {
+test('an unconfigured loopback preview allows inspecting pickup choices but cannot submit reservations', t => {
+  outsideClosure(t)
   for (const origin of ['http://localhost:4173', 'http://127.0.0.1:4173', 'http://[::1]:4173']) {
     const html = renderCheckout('en', '/reserve', origin)
     assert.match(html, /Local preview: you can select a pickup date and time\. Reservations cannot be sent\./)
-    assert.match(html, /<button disabled="">Send request<\/button>/)
+    assert.match(html, /<button[^>]*disabled=""[^>]*>Send request/)
     assert.doesNotMatch(html, /Online requests for this selection are not open yet/)
   }
   assert.match(renderCheckout('ko', '/cart', 'http://127.0.0.1:4173'), /미리보기에서는 날짜와 시간만 선택할 수 있으며, 예약은 전송되지 않습니다/)
 })
 
-test('an unconfigured public site cannot opt into the local pickup preview', () => {
+test('an unconfigured public site cannot opt into the local pickup preview', t => {
+  outsideClosure(t)
   const html = renderCheckout('en', '/reserve', 'https://au.verygood-chocolate.com')
   assert.doesNotMatch(html, /Local preview:/)
-  assert.match(html, /Online requests for this selection are not open yet/)
-  assert.match(html, /<button disabled="">Send request<\/button>/)
+  assert.match(html, /ordering is paused/)
+  assert.doesNotMatch(html, /<form|Send request/)
 })

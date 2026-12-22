@@ -14,6 +14,10 @@ export function isRenewalBagPath(path: string) {
   return path === '/cart' || path === '/reserve'
 }
 
+export function renewalOrderMode(path: string) {
+  return normalizeAuShopPath(path) === '/reserve' ? 'checkout' : 'bag'
+}
+
 export function shouldLoadStoreSettings(pathname: string, market = marketConfig.market): boolean {
   return pathname === '/complete' || pathname === '/reserve' ||
     (market === 'AU' && isRenewalBagPath(normalizeAuShopPath(pathname)))

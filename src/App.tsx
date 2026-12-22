@@ -26,7 +26,7 @@ import { CustomCakeCompletePage } from './pages/CustomCakeCompletePage'
 import { HomePage } from './pages/HomePage'
 import { LookupPage } from './pages/LookupPage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { getCakeSlugFromPath, getPageFromPath, isHogirlPath, isRenewalBagPath, normalizeAuShopPath, pathForCake, pathForPage, shouldLoadStoreSettings, type Page } from './lib/app-routes'
+import { getCakeSlugFromPath, getPageFromPath, isHogirlPath, isRenewalBagPath, renewalOrderMode, normalizeAuShopPath, pathForCake, pathForPage, shouldLoadStoreSettings, type Page } from './lib/app-routes'
 import { type CakeDetailSelection } from './lib/cake-detail'
 import type { CartLine } from './lib/cart'
 import type { CustomCakeCreateResponse } from './lib/custom-cake-contract'
@@ -311,6 +311,8 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
         <Suspense fallback={<EditorialRouteFallback />}>
           {isRenewalBagPath(renewalPath) ? (
             <AuRenewalBag
+              mode={renewalOrderMode(renewalPath)}
+              onNavigate={pushPage}
               settings={settings}
               initialPromoCode={sameReservationOwner ? pendingReviewCoupon : ''}
               onInitialPromoConsumed={consumeRenewalCoupon}

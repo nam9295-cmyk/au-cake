@@ -8,6 +8,7 @@ import '../../styles/au-navigation.css'
 import '../../styles/au-renewal.css'
 import '../../styles/au-language.css'
 import '../../styles/au-checkout.css'
+import './preview.css'
 
 // Only register local faces. The full storefront also declares a remote Korean font.
 const localFaces = storefrontFonts.match(/@font-face\s*\{[^}]*\}/g)
