@@ -73,6 +73,8 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
     [priceReview, setPriceReview] = useState(false),
     [promoError, setPromoError] = useState(''),
     [editingMochi, setEditingMochi] = useState<string | null>(null);
+  const lock = useRef(false),
+    requestId = useRef<string>(restored?.requestId || crypto.randomUUID());
   // An unanswered write may already have succeeded. Persist only its opaque
   // reference in this tab so reloading cannot silently start a second order.
   const pendingKey = 'verygood-au-transfer-pending:' + owner;
@@ -98,8 +100,6 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       forgetOrder(cart.checkoutOwner);
     }
   }, [paid, cart]);
-  const lock = useRef(false),
-    requestId = useRef<string>(restored?.requestId || crypto.randomUUID());
   const signature = JSON.stringify(cart.renewalLines);
   const [observed, setObserved] = useState(signature);
   if (cart.ready && observed !== signature) {
@@ -317,12 +317,19 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       };
       const member = customer.enabled && !guest && customer.state.status === 'authenticated';
       if (byCard) {
-        await card.submit(input, quote.totalPriceCents, member);
+        await card.submit(input, quote.totalPriceCents, member, () => {
+          try { return cart.isCurrent() && signature === currentBagSignature(owner, lines); }
+          catch { return false; }
+        });
         return;
       }
-      writingTransfer = true;
-      markPending(true);
-      const receipt = await createRenewalOrder(input, member ? {customerAccount:'link'} : undefined);
+      const receipt = await card.guardTransfer(async () => {
+        if (!cart.isCurrent() || signature !== currentBagSignature(owner, lines)) { setCartChanged(true); return; }
+        writingTransfer = true;
+        markPending(true);
+        return createRenewalOrder(input, member ? {customerAccount:'link'} : undefined);
+      });
+      if (!receipt) return;
       markPending(false);
       writingTransfer = false;
       if (!cart.isCurrent()) return;

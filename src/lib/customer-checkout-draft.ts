@@ -123,17 +123,24 @@ type Draft = Awaited<ReturnType<CardTransport['createCardOrder']>> & {
   lines: RenewalSelection[]
   displayedCents: number
   approved: boolean
+  approval?: string
   cleaned?: boolean
   previousRemovals?: string[]
   pickup?: { date: string, time: string }
 }
-type Panel = { state: CardState | 'review' | 'checking'; draft?: Draft }
+// Bind consent to the submitted snapshot. Later additions to the live cart
+// belong to the next order, never to this payment.
+function orderIdentity(draft: Draft) {
+  return JSON.stringify([draft.owner, draft.requestId, draft.displayedCents, draft.payableCents, draft.pickup, draft.lines])
+}
+type Unanswered = { owner: string, unanswered: true }
+type Panel = { state: CardState | 'review' | 'checking'; draft?: Draft; unanswered?: boolean }
 type Input = Parameters<CardTransport['createCardOrder']>[0] & { orderLines: RenewalSelection[], pickupDate: string, pickupTime: string }
 const database = 'verygood-au-card-checkout-v1'
 
 // A tab-only auth return draft cannot restore a closed tab. Keep the limited
 // guest grant with this order only, outside URLs, form drafts and cart events.
-async function pending(owner: string, write?: Draft | null): Promise<Draft | undefined> {
+async function pending(owner: string, write?: Draft | Unanswered | null): Promise<Draft | Unanswered | undefined> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(database, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('orders')
@@ -190,7 +197,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
   const { checkoutOwner, isCurrent, removeRenewalSubmitted, ready } = cart
   const owner = checkoutOwner === 'guest' ? 'guest' : 'member:' + checkoutOwner.slice(5)
   const supported = MARKET === 'AU' && configured && 'cardAction' in client && typeof window !== 'undefined' &&
-    !!window.navigator?.locks && 'indexedDB' in window
+    typeof window.navigator?.locks?.request === 'function' && 'indexedDB' in window
   const [storageReady, setStorageReady] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(() =>
     supported || (MARKET === 'AU' && returning()) ? { state: 'checking' } : null)
@@ -202,18 +209,27 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
 
   // A single owner lock covers read, status, synchronous cart journal append
   // and acknowledgement. Another tab always re-reads after acquiring the lock.
-  const run = useCallback(async (command: 'check' | 'continue' | 'dismiss' | 'create',
-    submission?: { input: Input; displayedCents: number; member: boolean }, expected?: Draft) => {
+  const run = useCallback(async (command: 'check' | 'continue' | 'dismiss' | 'create' | 'retry' | 'clear-unanswered',
+    submission?: { input: Input; displayedCents: number; member: boolean; matchesCart: () => boolean }, expected?: Draft) => {
     if (!current() || locked.current) return
     locked.current = true
     setWorking(true)
     let draft: Draft | undefined
+    let creating = false
     try {
       await navigator.locks.request(database + ':' + owner, async () => {
         if (!current()) return
-        draft = await pending(owner)
+        const savedOrder = await pending(owner)
         if (!current()) return
         setStorageReady(true)
+        if (savedOrder && 'unanswered' in savedOrder) {
+          if (command === 'clear-unanswered' && savedOrder.owner === owner) {
+            await pending(owner, null)
+            if (current()) { clearReturn(); setPanel(null) }
+          } else setPanel({ state: 'checking', unanswered: true })
+          return
+        }
+        draft = savedOrder
         if (draft && (draft.owner !== owner || !Array.isArray(draft.lines) ||
             (owner === 'guest' && !draft.checkoutGuestToken))) {
           draft = undefined
@@ -221,8 +237,12 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
           setPanel({ state: 'checking' })
           return
         }
-        const sameOrder = draft && expected && draft.requestId === expected.requestId &&
-          draft.attemptId === expected.attemptId && draft.payableCents === expected.payableCents
+        const sameOrder = draft && expected && draft.attemptId === expected.attemptId &&
+          orderIdentity(draft) === orderIdentity(expected) && draft.approved === expected.approved
+        if (draft?.approval && !draft.cleaned && draft.approval !== orderIdentity(draft)) {
+          setPanel({ state: 'needs_reconciliation', draft })
+          return
+        }
         if (command === 'dismiss' && draft && sameOrder && !draft.cleaned) {
           const { status } = await client.cardAction('checkout-status', draft)
           if (!current()) return
@@ -239,7 +259,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
           if (current()) setPanel(null)
           return
         }
-        let start = command === 'continue' && sameOrder
+        let start = (command === 'continue' || command === 'retry') && sameOrder
         if (!draft && submission) {
           const { input, displayedCents, member } = submission
           let token
@@ -250,11 +270,25 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
             token = grant.current.checkoutGuestToken
             requestId = grant.current.requestId
           }
-          const saved = await client.createCardOrder({ ...input, requestId }, token)
+          if (!submission.matchesCart()) return
+          // Persist the in-flight write before it leaves the tab. A lost
+          // response or a tab close must not permit another create-cake.
+          await pending(owner, {owner, unanswered: true})
+          if (!current() || !submission.matchesCart()) { await pending(owner, null); return }
+          creating = true
+          const saved = await client.createCardOrder({ ...input, requestId }, token).catch(async error => {
+            if (error instanceof Error && /^(PROMO_CODE_|ALMOND_PRICE_CHANGED|CHRISTMAS_PRICE_CHANGED|PICKUP_|INVALID_(?!STORED)|CONSENT_REQUIRED|PREORDER_NOT_OPEN|SEASONAL_PRODUCT_ENDED|RENEWAL_UNAVAILABLE)/.test(error.message)) {
+              await pending(owner, null)
+              creating = false
+            }
+            throw error
+          })
           draft = { ...saved, owner, checkoutGuestToken: token, lines: input.orderLines,
             pickup: { date: input.pickupDate, time: input.pickupTime },
             displayedCents, approved: saved.payableCents === displayedCents }
+          if (draft.approved) draft.approval = orderIdentity(draft)
           await pending(owner, draft)
+          creating = false
           grant.current = null
           start = draft.approved
         }
@@ -265,21 +299,23 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
         }
         clearReturn()
         if (!draft.approved && !start && submission) { setPanel({ state: 'review', draft }); return }
-        if (start && !draft.approved) {
-          draft.approved = true
-          await pending(owner, draft)
-        }
-        if (!current()) return
         if (start && !submission) {
           const { status } = await client.cardAction('checkout-status', draft)
           if (!current()) return
-          if (status === 'expired') {
+          if (status === 'expired' && command === 'retry') {
+            // Only the server can re-reserve the same items, amount and time.
             const next = await client.cardAction('checkout-retry', draft)
             if (next.attemptNumber !== draft.attemptNumber + 1 || !next.attemptId) throw Error('INVALID_CHECKOUT')
             draft = { ...draft, attemptId: next.attemptId, attemptNumber: next.attemptNumber }
             await pending(owner, draft)
-          } else if (status !== 'pending') {
+            if (!draft.approved) { if (current()) setPanel({state:'review', draft}); return }
+          } else if (status !== 'pending' || command === 'retry') {
             start = false
+          }
+          if (start && !draft.approved) {
+            draft.approved = true
+            draft.approval = orderIdentity(draft)
+            await pending(owner, draft)
           }
         }
         if (!current()) return
@@ -308,13 +344,15 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
           }
           draft.cleaned = true
           draft.lines = []
+          delete draft.approval
           await pending(owner, draft)
         }
         if (current()) setPanel({ state: status === 'pending' && !draft.approved ? 'review' : status, draft })
       })
-    } catch {
+    } catch (error) {
       if (!current()) return
-      if (submission && !draft) throw Error('CARD_REQUEST_FAILED')
+      if (creating) { setPanel({state: 'checking', unanswered: true}); return }
+      if (submission && !draft) throw error
       if (!draft && !returning() && command === 'check') {
         setStorageReady(false)
         setPanel(null)
@@ -344,10 +382,21 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
     }
   }, [ready, supported, run])
   return {
-    storageReady, panel, working,
+    storageReady, panel, working, supported,
+    async guardTransfer<T>(write: () => Promise<T>) {
+      if (!supported || !storageReady) return write()
+      // A card may have appeared in a second tab after this form opened.
+      const result = await navigator.locks.request(database + ':' + owner, async () => {
+        if (!current() || await pending(owner) || !current()) return
+        return write()
+      })
+      if (!result) await run('check')
+      return result
+    },
     check: () => run('check'),
-    resume: () => run('continue', undefined, panel?.draft),
-    dismiss: () => run('dismiss', undefined, panel?.draft),
-    submit: (input: Input, displayedCents: number, member: boolean) => run('create', { input, displayedCents, member }),
+    resume: () => run(panel?.state === 'expired' ? 'retry' : 'continue', undefined, panel?.draft),
+    dismiss: () => run(panel?.unanswered ? 'clear-unanswered' : 'dismiss', undefined, panel?.draft),
+    submit: (input: Input, displayedCents: number, member: boolean, matchesCart: () => boolean = () => true) =>
+      run('create', { input, displayedCents, member, matchesCart }),
   }
 }

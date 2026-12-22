@@ -441,3 +441,12 @@ main.au-checkout.au-receipt {
   .bank-account-body { flex-wrap: wrap; }
   .au-primary { width: 100%; }
 }
+
+.au-checkout .au-card-status {
+  display: grid;
+  gap: 14px;
+  .detail-list { margin: 0; }
+  .detail-list div { display: flex; justify-content: space-between; gap: 14px; }
+  dd { text-align: right; margin: 0; }
+  .renewal-payment-notice { margin: 0; }
+}

@@ -34,32 +34,37 @@ function Bag(props: BagProps) {
     formElement, byCard, setByCard, offer, cartChanged, guestReturn, reviewBag } = useAuOrderFlow(props);
   if(!cart.ready)return <main className="renewal-page" role="status">{t('Checking your account…','계정을 확인하고 있습니다…')}</main>;
   if (card.panel) {
-    const { state, draft } = card.panel;
+    const { state, draft, unanswered } = card.panel;
     const checking = state === 'checking', review = state === 'review';
     const canStart = state === 'pending' || state === 'expired' || review;
-    return <main className="renewal-page renewal-cart">
+    return <main className="au-checkout au-receipt">
       <h1>{review ? t('Review your total', '결제 금액 확인') : t('Card payment', '카드 결제')}</h1>
-      <section className="renewal-checkout">
+      <section className="au-card-status">
         {draft && <dl className="detail-list">
           <div><dt>{t('Booking number', '예약 번호')}</dt><dd>{draft.reservationNumber}</dd></div>
           {review && <div><dt>{t('Displayed total', '표시 금액')}</dt><dd>{formatAudCents(draft.displayedCents)}</dd></div>}
+          {review && <div><dt>{t('Difference', '차액')}</dt><dd>{draft.payableCents < draft.displayedCents ? '−' : '+'}{formatAudCents(Math.abs(draft.payableCents - draft.displayedCents))}</dd></div>}
+          {draft.pickup && <div><dt>{t('Pickup', '픽업')}</dt><dd>{draft.pickup.date} · {draft.pickup.time}</dd></div>}
           <div><dt>{t('Final total', '최종 금액')}</dt><dd>{formatAudCents(draft.payableCents)}</dd></div>
         </dl>}
         <div className="renewal-payment-notice" role="status">
-          <p>{checking ? t('Checking your payment. Please do not pay again.', '결제 상태를 확인하고 있어요. 다시 결제하지 마세요.')
+          <p>{unanswered ? t('We could not confirm whether your order was received. Please check your email or contact the store before trying again.', '접수 여부를 확인할 수 없습니다. 다시 시도하기 전에 이메일을 확인하거나 매장에 문의해 주세요.')
+            : checking ? t('Checking your payment. Please do not pay again.', '결제 상태를 확인하고 있어요. 다시 결제하지 마세요.')
             : review ? t('The total has changed. Please confirm the new amount before continuing to Stripe.', '주문 금액이 변경됐어요. Stripe로 이동하기 전에 최종 금액을 확인해 주세요.')
             : <CardStatus state={state} booking="예약신청" language={language} />}</p>
         </div>
-        {canStart && <button type="button" disabled={card.working} onClick={() => void card.resume()}>
+        {checking && !draft && !unanswered && !card.working && <p>{t('No verified payment was found on this device. Use order lookup or contact the store.', '이 기기에서 확인된 결제 정보가 없습니다. 주문을 조회하거나 매장에 문의해 주세요.')}</p>}
+        {canStart && <button type="button" className="au-primary" disabled={card.working} onClick={() => void card.resume()}>
           {review ? t('Confirm total and pay', '금액 확인 후 결제') : state === 'expired'
             ? t('Try payment again', '다시 결제하기') : t('Resume payment', '이어서 결제하기')}
         </button>}
-        {(checking || state === 'pending') && <button type="button" disabled={card.working} onClick={() => void card.check()}>
+        {card.supported && (checking || state === 'pending') && <button type="button" disabled={card.working} onClick={() => void card.check()}>
           {t('Check payment status', '결제 상태 확인')}
         </button>}
         {(['paid', 'expired', 'partially_refunded', 'refunded'].includes(state) || (checking && !draft && card.storageReady)) && <button type="button" disabled={card.working} onClick={() => {
           void dismiss();
-        }}>{t('Back to your bag', '장바구니로 돌아가기')}</button>}
+          if (checkout) onNavigate?.('cart');
+        }}>{unanswered ? t('I’ve confirmed no order was received', '주문이 접수되지 않았음을 확인했습니다') : t('Back to your bag', '장바구니로 돌아가기')}</button>}
         <a href="/lookup">{t('Order lookup', '주문 조회')}</a>
       </section>
     </main>
@@ -165,7 +170,12 @@ function Bag(props: BagProps) {
           promoHint={!onlyCouponExcluded && <p>{t("Discounts are confirmed on submission.", "접수 시 할인을 확인합니다.")}</p>}
           offerCard={offer} method={byCard ? 'card' : 'transfer'} onMethod={method => setByCard(method === 'card')}
           transferLabel={t('Bank transfer', '계좌 이체')}
-          paymentNotice={byCard ? <RenewalPaymentNotice settings={settings} language={language} checkoutMethod="stripe" />
+          paymentNotice={!offer ? <p role="status">{!card.storageReady
+            ? t('Secure card storage is unavailable in this browser.', '이 브라우저에서 안전한 카드 결제 저장소를 사용할 수 없습니다.')
+            : t('Card payment is currently unavailable.', '현재 카드 결제를 이용할 수 없습니다.')}
+            {' '}{byCard ? t('Choose bank transfer to continue.', '계속하려면 계좌 이체를 선택해 주세요.')
+              : t('No payment is taken now. Transfer instructions follow submission.', '지금은 결제되지 않습니다. 요청을 보낸 후 입금 방법을 안내합니다.')}</p>
+            : byCard ? <RenewalPaymentNotice settings={settings} language={language} checkoutMethod="stripe" />
             : <p>{t('No payment is taken now. After submission, transfer once and wait for the store to confirm your booking.', '지금은 결제되지 않습니다. 요청 접수 후 한 번만 입금하고 매장의 예약 확정을 기다려 주세요.')}</p>}
           canSubmit={canSubmit} choose={ready || localPickupPreview ? undefined : choose} onChoose={() => setEditingTime(true)} />
       ) : <>

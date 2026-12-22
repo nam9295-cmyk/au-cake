@@ -119,7 +119,7 @@ test('unsafe redirects and session ID suffixes cannot cross the client boundary'
 })
 
 test('forged amounts and unknown status cannot cross the client boundary', async () => {
-  for (const changes of [{ payableCents: 1 }, { payableCents: '6000' }, { currency: 'USD' }, { attemptId: '' }]) {
+  for (const changes of [{ deliveryFeeCents: 1 }, { fulfilment:'delivery' }, { payableCents: 1 }, { payableCents: '6000' }, { currency: 'USD' }, { attemptId: '' }]) {
     result = { ...quote, checkout: { ...quote.checkout, ...changes } }
     await assert.rejects(client.createCardOrder({ requestId }, access.checkoutGuestToken))
   }
@@ -190,7 +190,7 @@ test('dismissal rechecks the same refunded/expired attempt and drops only its pe
   const { useCardCheckout } = await import('../src/lib/customer-checkout-draft')
   const old = ['window', 'indexedDB', 'navigator'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis,key)])
   let saved, state, removes = 0
-  const store = { get: () => ({ result: structuredClone(saved) }), delete: () => { saved = undefined } }
+  const store = { get: () => ({ result: structuredClone(saved) }), put: value => { saved = structuredClone(value) }, delete: () => { saved = undefined } }
   const db = { close() {}, transaction() {
     const tx = { objectStore: () => store }
     queueMicrotask(() => tx.oncomplete())
@@ -225,6 +225,24 @@ test('dismissal rechecks the same refunded/expired attempt and drops only its pe
     assert.equal(window.location.href, 'https://example.invalid/cart?lang=ko#details')
     assert.equal(removes, 0)
   }
+  const actions = []
+  const actor = { cardAction: async action => { actions.push(action); return { status: state } } }
+  saved = { ...reference, owner:'guest', payableCents:5700, displayedCents:6000, approved:false, lines:[] }
+  state = 'pending'
+  const review = mount(() => useCardCheckout(cart, actor, true), {})
+  await review.flush()
+  assert.equal(review.render().panel.state,'review')
+  saved.lines = [{lineId:'new', offerId:'smore-6', quantity:2}]
+  await review.render().resume()
+  assert.equal(actions.includes('checkout-start'),false)
+  assert.equal(saved.approved,false)
+  saved.approved = true
+  const pending = mount(() => useCardCheckout(cart, actor, true), {})
+  await pending.flush()
+  state = 'expired'
+  await pending.render().resume()
+  assert.equal(actions.includes('checkout-retry'), false, 'pending turning expired requires a separate retry click')
+  assert.equal(pending.render().panel.state,'expired')
   for (const final of ['expired','partially_refunded','refunded']) {
     saved = { ...reference, owner: 'guest', payableCents: 6000, approved: true, lines: [] }
     state = final
