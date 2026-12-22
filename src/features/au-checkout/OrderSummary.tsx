@@ -21,7 +21,7 @@ export function OrderSummary({ language, quote, totalCents, extraRow, estimated,
     <div className="au-between"><span>{label}</span><span>{cents < 0 && '−'}{amount(Math.abs(cents))}</span></div>
   return <aside className="au-summary">
     <details open={desktop}>
-      <summary>{title} · {count}{ko ? '개' : count === 1 ? ' item' : ' items'} · {amount(totalCents)}</summary>
+      <summary>{title} · {count}{ko ? '개' : count === 1 ? ' item' : ' items'} · {estimated && (ko ? '예상 금액 ' : 'Estimated total ')}{amount(totalCents)}</summary>
       <div className="au-breakdown">
         <h2>{title}</h2>
         {quote.lines.map(line => <div className="au-between" key={line.selection.lineId}>
@@ -31,7 +31,7 @@ export function OrderSummary({ language, quote, totalCents, extraRow, estimated,
         </div>)}
         {row(ko ? '상품 소계' : 'Subtotal', quote.subtotalCents)}
         {!!quote.individualPackagingPieces && row(ko ? '포장비' : 'Packaging', quote.individualPackagingFeeCents)}
-        {!!quote.discountCents && row(ko ? '적용된 할인' : 'Verified discount', -quote.discountCents)}
+        {!!quote.discountCents && row(ko ? '적용된 할인' : estimated ? 'Item discount' : 'Verified discount', -quote.discountCents)}
         {!!adjustment && row(ko ? '가격 조정' : 'Price adjustment', -adjustment)}
         {extraRow}
         <div className="au-total" aria-live="polite">{row(estimated ? (ko ? '예상 금액' : 'Estimated total') : (ko ? '합계' : 'Total'), totalCents)}</div>

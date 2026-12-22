@@ -6,6 +6,7 @@ import { productLabel } from './products'
 type Props = OrderView & {
   actions: BagActions
   needsReview: boolean
+  estimated?: boolean
   menuHref?: string
   extraRow?: React.ReactNode
   review?: React.ReactNode
@@ -13,7 +14,7 @@ type Props = OrderView & {
   error?: string
 }
 
-export function BagView({ language, quote, totalCents, extraRow, feePending, review, menuHref = "/cakes", actions, needsReview, action, error }: Props) {
+export function BagView({ language, quote, totalCents, extraRow, estimated, feePending, review, menuHref = "/cakes", actions, needsReview, action, error }: Props) {
   const ko = language === 'ko'
   return (
     <section className="au-bag">
@@ -22,9 +23,14 @@ export function BagView({ language, quote, totalCents, extraRow, feePending, rev
           {quote.lines.map(line => <BagLine key={line.selection.lineId} language={language} line={line}
             linked={quote.lines.some(child => child.selection.parentLineId === line.selection.lineId)} actions={actions} />)}
         </ul>
+        {estimated && (quote.individualPackagingPieces > 0 || quote.discountCents > 0) && <>
+          <div className="au-between"><span>{ko ? '상품 소계' : 'Subtotal'}</span>{amount(quote.subtotalCents)}</div>
+          {!!quote.individualPackagingPieces && <div className="au-between"><span>{ko ? '포장비' : 'Packaging'}</span>{amount(quote.individualPackagingFeeCents)}</div>}
+          {!!quote.discountCents && <div className="au-between"><span>{ko ? '할인' : 'Discount'}</span>−{amount(quote.discountCents)}</div>}
+        </>}
         {extraRow}
         <div className="au-between au-total" aria-live="polite">
-          <strong>{feePending ? (ko ? '상품 소계' : 'Subtotal') : (ko ? '합계' : 'Total')}</strong>
+          <strong>{estimated ? (ko ? '예상 금액' : 'Estimated total') : feePending ? (ko ? '상품 소계' : 'Subtotal') : (ko ? '합계' : 'Total')}</strong>
           <strong>{amount(totalCents)}</strong>
         </div>
       </> : <p>{ko ? '주문 가능한 상품이 없습니다.' : 'No items ready to order.'}</p>}

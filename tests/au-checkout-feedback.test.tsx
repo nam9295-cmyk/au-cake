@@ -125,20 +125,28 @@ test('one dated closure blocks new requests but never covers a payment return, e
   }
 })
 
-test('checkout retains configured pre-submission transfer guidance until the payment step', t => {
+test('checkout estimates discounts without exposing payment coordinates until a successful transfer request', async t => {
   outsideClosure(t)
   for (const path of ['/reserve', '/reserve/']) {
     const html = renderCheckout('en', path)
-    assert.match(html, /BSB 000111/)
-    assert.match(html, /Account 222333/)
-    assert.match(html, /TEST STORE/)
-    assert.match(html, /No payment is taken now/)
-    assert.ok(html.indexOf('BSB 000111') < html.indexOf('Send request'))
-    assert.match(html, /order-received email.*payment instructions/)
-    assert.match(html, /PayID.*0421 567 776/)
-    assert.match(html, /[Pp]ay once/)
-    assert.match(html, /name on the booking/)
-    assert.doesNotMatch(html, /Payment amount|입금 금액|check availability|wait for our instructions/)
+    assert.doesNotMatch(html, /BSB 000111|Account 222333|TEST STORE|PayID|0421 567 776|copy-button|Transfer reference/)
+    assert.match(html, /Bank transfer/)
+    assert.match(html, /Estimated total/)
+    assert.match(html, /Discounts are confirmed on submission/)
+  }
+  const { TransferReceipt } = await import('../src/features/au-checkout/TransferReceipt')
+  const { priceRenewalOrder } = await import('../appwrite-functions/reservation-api/src/au-renewal.js')
+  const quote = priceRenewalOrder([{lineId:'a', offerId:'almond-triangle-6pack',quantity:1}], {localPreview:true})
+  const receipt = {reservationNumber:'VG-TEST-42',pickupDate:'2027-01-09',pickupTime:'10:00',subtotalCents:6000,
+    discountCents:300,individualPackagingFeeCents:0,totalPriceCents:5700}
+  for (const language of ['en','ko'] as const) {
+    const html = renderToStaticMarkup(<TransferReceipt language={language}
+      settings={{...DEFAULT_SETTINGS,bankName:'BSB 000111',bankAccount:'Account 222333',accountHolder:'TEST STORE'}}
+      result={{receipt,customerName:'Fixture Guest',lines:quote.lines,cartSaved:false}} />)
+    for (const word of ['VG-TEST-42','Fixture Guest','AUD 57.00','BSB 000111','Account 222333','TEST STORE','copy-button','PayID','0421 567 776']) assert.ok(html.includes(word), word)
+    assert.match(html,language==='en' ? /Payment awaiting check/ : /입금 확인 대기/)
+    assert.match(html,language==='en' ? /bag could not be updated/ : /장바구니를 업데이트하지 못/)
+    assert.doesNotMatch(html,/Send request|Estimated total|<form/)
   }
 })
 

@@ -426,3 +426,18 @@ body:has(.renewal-detail .au-pave-sticky-order) #vg-chat-launcher {
 .au-checkout .au-pickup-notice { font-size: 14px; }
 .au-checkout .au-pickup-notice summary { display: flex; align-items: center; text-decoration: underline; }
 .au-checkout .mochi-builder { padding: 14px; margin-bottom: 18px; border: 1px solid var(--line); }
+
+main.au-checkout.au-receipt {
+  max-width: 640px;
+  display: grid;
+  gap: 16px;
+  padding-bottom: 96px;
+  h1 { font-size: clamp(26px, 4vw, 36px); }
+  details { border-block: 1px solid var(--line); padding-block: 10px; }
+  details > :not(summary) { margin-block: 10px; }
+  details small { display: block; }
+  .renewal-payment-notice { margin: 0; }
+  .renewal-payment-notice p { margin-bottom: 10px; }
+  .bank-account-body { flex-wrap: wrap; }
+  .au-primary { width: 100%; }
+}

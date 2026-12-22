@@ -6,6 +6,7 @@ type Props = {
   language: 'en' | 'ko'
   checkoutMethod?: 'stripe'
   customerName?: string
+  payableCents?: number
   // Kept for existing receipt callers; payment references use the customer's name.
   reservationNumber?: string
 }
@@ -26,7 +27,7 @@ export function CardStatus({ state, booking, language }: { state: CardState; boo
   return ko ? '카드 결제 대기' : 'Card payment pending'
 }
 
-export function RenewalPaymentNotice({ settings, language, customerName, checkoutMethod }: Props) {
+export function RenewalPaymentNotice({ settings, language, customerName, checkoutMethod, payableCents }: Props) {
   const korean = language === 'ko'
   if (checkoutMethod === 'stripe') return <section className="renewal-payment-notice" aria-live="polite">
     <p>{korean ? '최종 금액을 확인한 뒤 Stripe에서 카드로 결제합니다. 예약은 매장에서 확인한 후 확정됩니다.'
@@ -55,7 +56,7 @@ export function RenewalPaymentNotice({ settings, language, customerName, checkou
           : 'We will manually check your payment, then send your final payment and booking confirmation email.'}
       </p>
       <p><strong>PayID: 0421 567 776</strong></p>
-      {hasBankAccount && <BankAccountBox settings={settings} language={language} />}
+      {hasBankAccount && <BankAccountBox settings={settings} language={language} totalPrice={payableCents === undefined ? undefined : payableCents / 100} />}
       <p className="renewal-transfer-reference">
         <strong>{korean ? '입금자명' : 'Transfer reference'}: {reference}</strong>
         <span>{korean

@@ -15,6 +15,7 @@ import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { renewalSelectionHref } from "../lib/renewal-cart";
 
 import { useAuOrderFlow, type OrderFlowProps } from "../features/au-checkout/useAuOrderFlow";
+import { TransferReceipt } from '../features/au-checkout/TransferReceipt'
 import { BagView } from "../features/au-checkout/BagView";
 import { CheckoutView } from "../features/au-checkout/CheckoutView";
 import { FulfilmentBar } from "../features/au-checkout/FulfilmentBar";
@@ -25,6 +26,7 @@ type BagProps = OrderFlowProps & { settings: StoreSettings };
 function Bag(props: BagProps) {
   const { settings, onNavigate } = props;
   const { cart, card, customer, t, language, checkout, showForm, result, dismiss, actions,
+    priceReview, confirmPrice, promoError, removePromo, uncertain, releasePending,
     guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
@@ -62,29 +64,19 @@ function Bag(props: BagProps) {
       </section>
     </main>
   }
-  if (result)
-    return (
-      <main className="renewal-page">
-        <h1>{t("Request received", "예약 요청 접수")}</h1>
-        <p>{result.reservationNumber}</p>
-        <p>{result.pickupDate} {result.pickupTime} (Australia/Sydney)</p>
-        <dl className="detail-list">
-          <div><dt>{t("Subtotal", "상품 소계")}</dt><dd>{formatAudCents(result.subtotalCents)}</dd></div>
-          {result.discountCents > 0 && <div><dt>{t("Discount", "할인")}</dt><dd>−{formatAudCents(result.discountCents)}</dd></div>}
-          {result.individualPackagingFeeCents > 0 && <div><dt>{t("Individual packaging", "개별포장")}</dt><dd>{formatAudCents(result.individualPackagingFeeCents)}</dd></div>}
-          <div><dt>{t("Order total", "주문 합계")}</dt><dd>{formatAudCents(result.totalPriceCents)}</dd></div>
-        </dl>
-        <AuPickupNotice language={language} pickupDate={result.pickupDate} />
-        <RenewalPaymentNotice settings={settings} language={language} reservationNumber={result.reservationNumber} />
-        <a href="/lookup">{t("Order lookup", "주문 조회")}</a>
-      </main>
-    );
+  if (result) return <TransferReceipt settings={settings} language={language} result={result} />;
+  if (uncertain) return <main className="au-checkout au-receipt">
+    <h1>{t('Check your order', '주문 확인')}</h1>
+    <p role="alert">{t('We could not confirm the response. Your request may have been received. Check your email or contact the store before placing another order.', '접수 결과를 확인할 수 없습니다. 중복 주문을 피하려면 이메일을 확인하거나 매장에 문의해 주세요.')}</p>
+    <a href="/lookup">{t('Order lookup', '주문 조회')}</a>
+    <button type="button" onClick={releasePending}>{t('I’ve confirmed no order was received', '주문이 접수되지 않았음을 확인했습니다')}</button>
+  </main>;
 
   const fulfilment = <FulfilmentBar language={language} area={area} compact availability={pickup} value={{mode: 'pickup', pickup: choice}}
     onChange={onPickup} onRetry={retry} editing={editingTime} setEditing={setEditingTime} />;
   const choose = t('Choose pickup time', '픽업 시간 선택');
   const ready = pickup.kind === 'open' && pickup.slot.kind === 'valid';
-  const order = { language, quote, totalCents: quote?.totalPriceCents ?? 0 };
+  const order = { language, quote, estimated: true, totalCents: quote?.totalPriceCents ?? 0 };
   const editing = lines.find(line => line.lineId === editingMochi);
   const review = <>
       <MochiReselectionNotice />
@@ -119,6 +111,14 @@ function Bag(props: BagProps) {
           {giftLine && cart.giftBoxAddedOnSale && !hasSaleGift && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
 
     {hasSaleGift && <AlmondGiftCouponNotice id="almond-gift-coupon-note" removeCode={mustRemoveCode} />}
+    {(mustRemoveCode || promoError) && <div className="au-notice" role="alert">
+      <p>{promoError || t('This code does not apply to the items in your bag.', '장바구니 상품에 이 코드를 적용할 수 없습니다.')}</p>
+      <button type="button" onClick={removePromo}>{t('Remove code', '코드 삭제')}</button>
+    </div>}
+    {priceReview && quote && <div className="au-notice" role="alert">
+      <p>{t('The price has changed. Review the updated estimate before continuing.', '가격이 변경되었습니다. 예상 금액을 다시 확인해 주세요.')}</p>
+      <button type="button" onClick={confirmPrice}>{t('Accept updated total', '변경 금액 동의')} · {amount(quote.totalPriceCents)}</button>
+    </div>}
     {localPickupPreview && pickup.kind === 'open' && <p role="status">{t(
       'Local preview: you can select a pickup date and time. Reservations cannot be sent.',
       '미리보기에서는 날짜와 시간만 선택할 수 있으며, 예약은 전송되지 않습니다.',
@@ -160,11 +160,13 @@ function Bag(props: BagProps) {
           fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver />{notices}</>}
           hidePromo={!hasPromoField} promoProps={{
             'aria-describedby': [hasSaleGift && 'almond-gift-coupon-note', hasChristmasSet && 'christmas-gift-coupon-note', hasKeepsake && 'keepsake-coupon-note'].filter(Boolean).join(' ') || undefined,
-            'aria-invalid': mustRemoveCode || undefined, pattern: mustRemoveCode ? '' : undefined,
+            'aria-invalid': mustRemoveCode || !!promoError || undefined, pattern: mustRemoveCode ? '' : undefined,
           }}
-          promoHint={!onlyCouponExcluded && <p>{t("Shown total is before any coupon. Valid discounts are checked by the server.", "표시 합계는 쿠폰 적용 전입니다. 유효 할인은 서버에서 확인합니다.")}</p>}
+          promoHint={!onlyCouponExcluded && <p>{t("Discounts are confirmed on submission.", "접수 시 할인을 확인합니다.")}</p>}
           offerCard={offer} method={byCard ? 'card' : 'transfer'} onMethod={method => setByCard(method === 'card')}
-          paymentNotice={<RenewalPaymentNotice settings={settings} language={language} checkoutMethod={byCard ? 'stripe' : undefined} />}
+          transferLabel={t('Bank transfer', '계좌 이체')}
+          paymentNotice={byCard ? <RenewalPaymentNotice settings={settings} language={language} checkoutMethod="stripe" />
+            : <p>{t('No payment is taken now. After submission, transfer once and wait for the store to confirm your booking.', '지금은 결제되지 않습니다. 요청 접수 후 한 번만 입금하고 매장의 예약 확정을 기다려 주세요.')}</p>}
           canSubmit={canSubmit} choose={ready || localPickupPreview ? undefined : choose} onChoose={() => setEditingTime(true)} />
       ) : <>
         {fulfilment}
@@ -190,7 +192,7 @@ function Bag(props: BagProps) {
             },
           } : undefined} />
       </>}
-      {error && <p role="alert">{error}</p>}
+      {error && !priceReview && <p role="alert">{error}</p>}
     </main>
   );
 }

@@ -29,6 +29,7 @@ type Props = SummaryProps & {
   hidePromo?: boolean
   promoProps?: ComponentProps<'input'>
   cardHint?: string
+  transferLabel?: string
   paymentNotice?: ReactNode
   adjustmentNotice?: ReactNode
   terms?: ReactNode
@@ -84,7 +85,7 @@ export function CheckoutView({formRef, ...props}: Props) {
             {props.promoHint}
           </details>}
         </section>
-        <PaymentPanel language={language} method={props.method} onMethod={props.onMethod} offerCard={props.offerCard} cardHint={props.cardHint} />
+        <PaymentPanel transferLabel={props.transferLabel} language={language} method={props.method} onMethod={props.onMethod} offerCard={props.offerCard} cardHint={props.cardHint} />
         {props.paymentNotice}
         {props.adjustmentNotice}
         <section className="au-consent">
