@@ -324,8 +324,14 @@ test('llms text exposes current public menu, confirmed prices and archived class
  const {dist}=await generate()
  const llms=await readFile(join(dist,'llms.txt'),'utf8')
  // Service summaries extend the existing catalogue; its product and price text stays intact.
- assert.ok(llms.startsWith(renderRenewalLlms(site)))
- assert.equal(llms,await readFile(llmsPath,'utf8'))
+ const current = renderRenewalLlms(site)
+ assert.ok(llms.startsWith(current))
+ // The checked-in menu is a December launch snapshot. Verify its dated text
+ // separately, and require the rest of the generated file to match exactly.
+ const snapshot = await readFile(llmsPath,'utf8')
+ const launch = renderRenewalLlms(site, [], new Date('2026-12-15T00:00:00Z'))
+ assert.ok(snapshot.startsWith(launch))
+ assert.equal(llms.slice(current.length),snapshot.slice(launch.length))
  for (const link of Object.values(homeCopy.links)) assert.ok(llms.includes(new URL(link.href, site).href))
  assert.ok(llms.includes(site+'/journal/feed.xml'))
  const articles = llms.split('## Journal articles\n')[1].split('\n## ')[0].trim().split('\n')

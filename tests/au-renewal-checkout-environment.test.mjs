@@ -46,7 +46,7 @@ test('member resource inventory only accepts private tables on the active DB, in
 })
 
 async function health(f, changes) {
-  const handler = createReservationHandler({ env: { ...f.config, ...changes }, servicesForRequest: () => ({ databases: f.db }) })
+  const handler = createReservationHandler({ now: () => f.now, env: { ...f.config, ...changes }, servicesForRequest: () => ({ databases: f.db }) })
   const response = await handler({ req: { headers: {}, bodyJson: { action: 'renewal-health' } }, res: { json: body => body }, log() {}, error() {} })
   return response.result.stripeCheckoutEnabled
 }

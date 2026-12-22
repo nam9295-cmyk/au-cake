@@ -11,7 +11,7 @@ const from = 'pickup@example.invalid'
 const noBank = /PayID|\bBSB\b|Account:|bank transfer|transfer reference|payment reference|payment required|amount due|입금|계좌|송금|이체|결제해 주세요/i
 function api(f, changes = {}, user = 'member-a') {
   const handle = createReservationHandler({
-    env: { ...f.config, ...changes },
+    now: () => f.now, env: { ...f.config, ...changes },
     servicesForRequest: () => ({ databases: f.db, accountForJwt: async () => ({ get: async () => ({ $id: user, status: true }) }) }),
   })
   return (action, data) => handle({
@@ -30,6 +30,14 @@ test('renewal-health advertises a configured AU sandbox only and exposes no cred
     assert.ok(!JSON.stringify(response).includes(f.config.STRIPE_SECRET_KEY))
     assert.ok(!JSON.stringify(response).includes(f.config.STRIPE_WEBHOOK_SECRET))
   }
+})
+
+test('the Sydney closure disables even correctly configured card checkout', async () => {
+  const f = await fixture()
+  f.now = new Date('2026-12-22T01:00:00Z')
+  const response = await api(f)('renewal-health')
+  assert.equal(response.result.enabled, false)
+  assert.equal(response.result.stripeCheckoutEnabled, false)
 })
 
 test('phone lookup and authorized member detail project only safe card state and never an attempt grant', async () => {

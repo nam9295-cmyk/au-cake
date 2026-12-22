@@ -142,11 +142,11 @@ test('checkout estimates discounts without exposing payment coordinates until a 
   for (const language of ['en','ko'] as const) {
     const html = renderToStaticMarkup(<TransferReceipt language={language}
       settings={{...DEFAULT_SETTINGS,bankName:'BSB 000111',bankAccount:'Account 222333',accountHolder:'TEST STORE'}}
-      result={{receipt,customerName:'Fixture Guest',lines:quote.lines,cartSaved:false}} />)
+      result={{receipt,today:'2027-01-07',customerName:'Fixture Guest',lines:quote.lines,cartSaved:false}} />)
     for (const word of ['VG-TEST-42','Fixture Guest','AUD 57.00','BSB 000111','Account 222333','TEST STORE','copy-button','PayID','0421 567 776']) assert.ok(html.includes(word), word)
     assert.match(html,language==='en' ? /Payment awaiting check/ : /입금 확인 대기/)
     assert.match(html,language==='en' ? /bag could not be updated/ : /장바구니를 업데이트하지 못/)
-    assert.doesNotMatch(html,/Send request|Estimated total|<form/)
+    assert.doesNotMatch(html,/Send request|Estimated total|Temporary closure|임시 휴무|<form/)
   }
 })
 

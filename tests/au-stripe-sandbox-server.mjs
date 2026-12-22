@@ -19,7 +19,7 @@ const actions = new Set([
 ])
 const mailActions = new Set(['get-booking-confirmation-status', 'get-booking-email-status',
   'retry-booking-email', 'send-booking-confirmation'])
-const pages = new Set(['/cart', '/cart?checkout=success', '/cart?checkout=cancel', '/lookup', '/admin', '/kr'])
+const pages = new Set(['/cart', '/reserve', '/cart?checkout=success', '/cart?checkout=cancel', '/lookup', '/admin', '/kr'])
 
 function validate(env) {
   const fixed = { HOST: host, PORT: String(port), MARKET: 'AU', AU_STRIPE_ENVIRONMENT: 'sandbox',

@@ -147,7 +147,7 @@ async function setup(t) {
 
 test('local UI, KR boundary, host and origin restrictions and no key in served assets', async t => {
   const { env, stripeHttpClient } = await setup(t)
-  for (const path of ['/cart','/cart?checkout=success','/cart?checkout=cancel','/lookup','/admin','/kr']) {
+  for (const path of ['/cart','/reserve','/cart?checkout=success','/cart?checkout=cancel','/lookup','/admin','/kr']) {
     const page = await send(path)
     assert.equal(page.status, 200)
     assert.match(page.headers['content-security-policy'], /connect-src 'self'/)

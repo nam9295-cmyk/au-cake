@@ -119,7 +119,21 @@ test('AU flavour options start unselected, retain the specified order, and updat
   page.unmount()
 })
 
-test('AU refuses an unselected flavour before sending the Custom Cake wire request', async () => {
+test('the December pause still blocks custom-cake writes when the API is ready', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T00:00:00Z') })
+  const calls = wire(action => action === 'get-cake-wire-capabilities' ? capabilities : fixture.created)
+  const page = mount(CustomCakePage, props)
+  await page.flush()
+  fillRequiredRequest(page)
+  flavourButton(page, 'Biscoff').props.onClick()
+  page.render()
+  await page.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
+  assert.equal(calls.filter(call => call.action === 'create-custom-cake-request').length, 0)
+  page.unmount()
+})
+
+test('AU refuses an unselected flavour before sending the Custom Cake wire request', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-15T00:00:00Z') })
   const calls = wire(action => action === 'get-cake-wire-capabilities' ? capabilities : fixture.created)
   const page = mount(CustomCakePage, props)
   await page.flush()
@@ -133,7 +147,8 @@ test('AU refuses an unselected flavour before sending the Custom Cake wire reque
   page.unmount()
 })
 
-test('AU submits every flavour through the existing designNote field, including an empty customer note', async () => {
+test('AU submits every flavour through the existing designNote field, including an empty customer note', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-15T00:00:00Z') })
   for (const flavour of ['Triple Berry', 'Nutella', 'Oreo', 'Biscoff']) {
     const calls = wire(action => action === 'get-cake-wire-capabilities' ? capabilities : fixture.created)
     const page = mount(CustomCakePage, props)
@@ -153,7 +168,8 @@ test('AU submits every flavour through the existing designNote field, including 
   }
 })
 
-test('AU reserves 25 prefix characters, accepts 975 customer characters, and rejects over-limit input without truncation', async () => {
+test('AU reserves 25 prefix characters, accepts 975 customer characters, and rejects over-limit input without truncation', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-15T00:00:00Z') })
   const calls = wire(action => action === 'get-cake-wire-capabilities' ? capabilities : fixture.created)
   const page = mount(CustomCakePage, props)
   await page.flush()
@@ -189,7 +205,8 @@ test('existing customer lookup and admin order views show the persisted flavour 
   admin.find(node => node.type === 'p' && node.props.children === '[Flavour: Oreo]\n\nBlue ribbon')
   admin.unmount()
 })
-test('actual request UI explains promo code and date rejection in both languages', async () => {
+test('actual request UI explains promo code and date rejection in both languages', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-15T00:00:00Z') })
   for (const [language, message] of [
     ['en', 'Please check the promo code and promotion dates.'],
     ['ko', '프로모션 코드 또는 적용 기간을 확인해 주세요.'],
@@ -305,7 +322,8 @@ test('actual request UI has catalogue copy and disables submit until capability 
   page.unmount()
 })
 
-test('actual submit handler freezes UUID line IDs, contact and options across timeout retry', async () => {
+test('actual submit handler freezes UUID line IDs, contact and options across timeout retry', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-09-15T00:00:00Z') })
   let creates = 0, completed
   const calls = wire((action, data) => {
     if (action === 'get-cake-wire-capabilities') return capabilities
@@ -487,13 +505,13 @@ test('admin submits integer basis points with reason and previews manual total',
   admin.unmount()
 })
 
-test('AU drawer clears the Dec 23 closing time on a closed date and requires approval for a manual exception', async () => {
+test('AU drawer clears the holiday closing time on a closed date and requires approval for a manual exception', async () => {
   const renewal = buildRenewalOrderData({
     contractVersion: 'au-renewal.2026-11.v3', customerName: 'Test Buyer', customerPhone: '0412345678',
-    customerEmail: 'buyer@example.com', pickupDate: '2026-12-23', pickupTime: '21:00', privacyConsent: true,
+    customerEmail: 'buyer@example.com', pickupDate: '2026-12-19', pickupTime: '21:00', privacyConsent: true,
     orderLines: [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }],
   }, { now: new Date('2026-12-18T00:00:00Z'), reservationNumber: 'TEST' })
-  for (const doc of [{ ...renewal, $id: 'regular' }, { ...manualRow(), pickupDate: '2026-12-23', pickupTime: '21:00' }]) {
+  for (const doc of [{ ...renewal, $id: 'regular' }, { ...manualRow(), pickupDate: '2026-12-19', pickupTime: '21:00' }]) {
     const reservation = toReservation(doc)
     const saved = []
     const page = mount(ReservationDrawer, { reservation, settings: DEFAULT_SETTINGS, onSave: async (...args) => saved.push(args) })
@@ -527,7 +545,7 @@ test('AU drawer clears the Dec 23 closing time on a closed date and requires app
     } else {
       assert.doesNotMatch(renderToStaticMarkup(selector()), /exception/)
     }
-    change(input('date'), '2026-12-25')
+    change(input('date'), '2027-01-08')
     assert.equal(selector().props.value, '')
     assert.match(renderToStaticMarkup(selector()), /value="20:00"/)
     assert.doesNotMatch(renderToStaticMarkup(selector()), /value="20:15"/)

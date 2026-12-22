@@ -9,6 +9,7 @@ import { options, productLabel } from './products'
 
 export type TransferResult = {
   receipt: Awaited<ReturnType<typeof createRenewalOrder>>
+  today: string
   customerName: string
   lines: RenewalLine[]
   cartSaved: boolean
@@ -40,6 +41,6 @@ export function TransferReceipt({ settings, language, result }: {
     <RenewalPaymentNotice settings={settings} language={language} customerName={customerName}
       reservationNumber={receipt.reservationNumber} payableCents={receipt.totalPriceCents} />
     <a href="/lookup">{ko ? '주문 조회' : 'Order lookup'}</a>
-    <AuPickupNotice language={language} pickupDate={receipt.pickupDate} />
+    <AuPickupNotice language={language} today={result.today} pickupDate={receipt.pickupDate} />
   </main>
 }

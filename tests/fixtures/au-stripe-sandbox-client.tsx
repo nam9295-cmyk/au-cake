@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../../src/index.css'
 import '../../src/styles/au-renewal.css'
+import '../../src/styles/au-checkout.css'
+import { renewalOrderMode } from '../../src/lib/app-routes'
 import '../../src/styles/renewal-payment-notice.css'
 import { CartProvider, useCart } from '../../src/CartProvider'
 import { AuLanguageContext } from '../../src/lib/au-language'
@@ -27,7 +29,10 @@ const customer = selected === 'member-a' || selected === 'member-b' ? selected :
 const user = admin ? 'admin-a' : customer
 const initial = [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }]
 const key = scopedCartKey(RENEWAL_CART_KEY, customer === 'guest' ? 'guest' : `user:${customer}`)
-if (!admin && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, lines: initial }))
+if (!admin && location.pathname === '/cart' && !localStorage.getItem(key) && !localStorage.getItem('sandbox-seed:' + key)) {
+  localStorage.setItem(key, JSON.stringify({ version: 1, lines: initial }))
+  localStorage.setItem('sandbox-seed:' + key, '1')
+}
 
 function api(path: string, body?: string) {
   return fetch(path, { method: body ? 'POST' : 'GET', body, credentials: 'omit',
@@ -110,7 +115,7 @@ export function Sandbox() {
           </button>
           {location.pathname === '/lookup'
             ? <LookupPage language={language} setLanguage={setLanguage} navigate={() => {}} cartItemCount={0} />
-            : <AuRenewalBag settings={{ ...DEFAULT_SETTINGS, bankName: 'BSB 000000', bankAccount: 'Account 000001', accountHolder: 'Example' }} />}
+            : <AuRenewalBag mode={renewalOrderMode(location.pathname)} settings={{ ...DEFAULT_SETTINGS, bankName: 'BSB 000000', bankAccount: 'Account 000001', accountHolder: 'Example' }} />}
         </div>}
       </CartProvider>
     </AuLanguageContext.Provider>

@@ -8,7 +8,7 @@ import { halloweenMeringueAvailable, isHalloweenMeringue } from "../../../appwri
 import { useChristmasGiftSetPromo } from "../../lib/use-gift-promotions";
 import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, priceRenewalOrder } from "../../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { activeAuClosureWindow } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
-import { renewalPickupSlots } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
+import { renewalPickupSlots, sydneyDateValue } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import * as renewalClient from "../../lib/renewal-client";
 import { MARKET } from "../../lib/market";
 import { createRenewalOrder } from "../../lib/renewal-client";
@@ -333,7 +333,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       markPending(false);
       writingTransfer = false;
       if (!cart.isCurrent()) return;
-      const submitted = {receipt, customerName: String(input.customerName).trim(), lines: quote.lines};
+      const submitted = {receipt, today: sydneyDateValue(submitNow), customerName: String(input.customerName).trim(), lines: quote.lines};
       setResult({...submitted, cartSaved: false});
       forgetOrder(owner);
       clearCompletedPickup(owner, {date: receipt.pickupDate, time: receipt.pickupTime});
