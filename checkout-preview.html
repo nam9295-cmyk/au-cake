@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="form-action 'none'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*" />
+    <link rel="icon" href="data:," />
+    <title>verygood Sydney · Local checkout preview</title>
+    <style>body { margin: 0 }</style>
+  </head>
+  <body>
+    <div id="preview">Available only in the local AU development preview.</div>
+    <script type="module">
+      if (import.meta.env.DEV && import.meta.env.VITE_MARKET === 'AU' &&
+          ['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)) {
+        import('/src/dev/au-checkout/entry.tsx')
+      }
+    </script>
+  </body>
+</html>
