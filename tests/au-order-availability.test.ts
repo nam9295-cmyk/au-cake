@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { renewalPickupSlots } from '../appwrite-functions/reservation-api/src/au-renewal-pickup.js'
+import {
+  checkDelivery, fulfilmentReady, pendingDelivery, pickupAvailability, switchMode,
+} from '../src/features/au-checkout/availability'
+import { deliveryDemo, initialBag, mochi } from '../src/dev/au-checkout/fixtures'
+import type { Fulfilment } from '../src/features/au-checkout/model'
+
+const lines = initialBag('/cart')
+const policy = { enabled: true, preordersEnabled: true }
+const open = new Date('2027-01-07T10:00:00+11:00')
+const morning = { date: '2027-01-08', time: '10:30' }
+
+test('Open uses Sydney service dates and treats empty-bag times as estimates', () => {
+  const available = pickupAvailability(lines, open, policy)
+  assert.equal(available.kind, 'open')
+  assert.equal(available.slot.kind, 'unset')
+  assert.deepEqual(available.dates.slice(0, 3), [morning.date, '2027-01-09', '2027-01-10'])
+  assert.ok(available.dates.length > 3)
+  assert.ok(available.timesFor(morning.date).includes(morning.time))
+  const estimate = pickupAvailability([], open, policy, morning)
+  assert.equal(estimate.kind, 'open')
+  assert.equal(estimate.slot.kind, 'provisional')
+  assert.deepEqual(estimate.dates, available.dates)
+  assert.equal(fulfilmentReady({ mode: 'pickup', pickup: morning }, estimate), false)
+})
+
+test('Lead time preserves the earlier choice, suggests 14:00 and revalidates on removal', () => {
+  const now = new Date('2027-01-07T14:00:00+11:00')
+  const withMochi = pickupAvailability([...lines, mochi], now, policy, morning)
+  assert.equal(withMochi.kind, 'open')
+  assert.equal(withMochi.slot.kind, 'invalid')
+  assert.deepEqual(withMochi.slot.previous, morning)
+  assert.equal(withMochi.slot.reason, 'lead-time-24h')
+  assert.deepEqual(withMochi.slot.alternatives[0], { ...morning, time: '14:00' })
+  const pickup = { mode: 'pickup' as const, pickup: morning }
+  assert.equal(fulfilmentReady(pickup, withMochi), false)
+  assert.equal(fulfilmentReady(pickup, pickupAvailability(lines, now, policy, morning)), true)
+})
+
+test('Cut-off moves from 19:59 to 20:00 Sydney time and leaves noon to policy', () => {
+  const before = new Date('2027-01-07T19:59:00+11:00')
+  const after = new Date('2027-01-07T20:00:00+11:00')
+  const early = pickupAvailability(lines, before, policy, morning)
+  assert.equal(early.kind, 'open')
+  assert.equal(early.slot.kind, 'valid')
+  const late = pickupAvailability(lines, after, policy, morning)
+  assert.equal(late.kind, 'open')
+  assert.equal(late.slot.kind, 'invalid')
+  assert.equal(late.slot.reason, 'cut-off')
+  assert.equal(late.timesFor(morning.date).some(t => t < '12:00'), false)
+  assert.deepEqual(late.timesFor(morning.date), renewalPickupSlots(lines, morning.date, after, policy))
+  assert.equal(late.slot.alternatives[0].time, '12:00')
+})
+
+test('Closed pauses ordering with the policy notice, without returning a sold-out calendar', () => {
+  const paused = pickupAvailability(lines, new Date('2026-12-22T10:00:00+11:00'), policy)
+  assert.equal(paused.kind, 'closed')
+  assert.match(paused.notice.en, /1 Jan 2027/)
+  assert.ok(!('dates' in paused))
+  assert.equal(pickupAvailability(lines, new Date('2027-01-01T10:00:00+11:00'), policy).kind, 'open')
+})
+
+test('Offline and checking block submission independently of closure, retry keeps the selection', () => {
+  const pickup = { mode: 'pickup' as const, pickup: morning }
+  for (const state of ['failed', 'checking'] as const) {
+    const result = pickupAvailability(lines, open, state, morning)
+    assert.equal(result.kind, state)
+    assert.equal(fulfilmentReady(pickup, result), false)
+  }
+  assert.equal(fulfilmentReady(pickup, pickupAvailability(lines, open, policy, pickup.pickup)), true)
+})
+
+test('Delivery requires a separate checked area, address and window. Edits invalidate the quote', () => {
+  const pickup: Fulfilment = { mode: 'pickup', pickup: morning }
+  const start = switchMode(pickup, 'delivery')
+  assert.equal(start.mode, 'delivery')
+  assert.deepEqual(start.delivery, pendingDelivery({ suburb: '', postcode: '' }))
+  const area = { suburb: 'Chatswood', postcode: '2067' }
+  const eligible = checkDelivery(area, deliveryDemo)
+  assert.equal(eligible.status, 'eligible')
+  assert.equal(eligible.feeCents, 800)
+  assert.ok(eligible.windows.length)
+  assert.equal(eligible.window, '')
+  const availability = pickupAvailability(lines, open, policy, morning)
+  assert.equal(fulfilmentReady({ ...start, delivery: eligible }, availability), false)
+  const delivery = { ...eligible, address: 'Sample venue', window: eligible.windows[0] }
+  assert.equal(fulfilmentReady({ ...start, delivery }, availability), true)
+  const edited = pendingDelivery({ ...delivery, suburb: 'Other' })
+  assert.deepEqual(edited, { suburb: 'Other', postcode: '2067', status: 'pending', feeCents: null })
+  for (const other of [edited, { ...area, postcode: '2000' }]) {
+    const rejected = checkDelivery(other, deliveryDemo)
+    assert.equal(rejected.status, 'ineligible')
+    assert.equal(rejected.feeCents, null)
+  }
+  assert.equal(checkDelivery(area, () => ({ feeCents: 0, windows: ['Sample'] })).feeCents, 0)
+  const restored = switchMode({ ...start, delivery }, 'pickup')
+  assert.deepEqual(restored, pickup)
+  const changed = pickupAvailability(lines, open, { ...policy, closedDates: [morning.date] }, restored.pickup)
+  assert.equal(fulfilmentReady(restored, changed), false)
+  assert.equal(fulfilmentReady(restored, availability), true)
+})

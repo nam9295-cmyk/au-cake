@@ -7,7 +7,7 @@ type CheckoutProps = OrderView & {
   onPayment: () => void
 }
 
-export function CheckoutView({ language, contact, onContact, quote, totalCents, canSubmit, onPayment }: CheckoutProps) {
+export function CheckoutView({ language, contact, onContact, quote, totalCents, feePending, canSubmit, onPayment }: CheckoutProps) {
   const ko = language === 'ko'
   const enabled = canSubmit && !!quote
   return (
@@ -29,7 +29,7 @@ export function CheckoutView({ language, contact, onContact, quote, totalCents, 
           onChange={event => onContact({ ...contact, phone: event.target.value })} />
       </label>
       <button className="au-primary" disabled={!enabled} type="submit">
-        {ko ? '결제 미리보기' : 'Preview payment'} · {amount(totalCents)}
+        {ko ? '결제 미리보기' : 'Preview payment'}{!feePending && ' · ' + amount(totalCents)}
       </button>
     </form>
   )
