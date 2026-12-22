@@ -11,12 +11,13 @@ import { activeAuClosureWindow } from "../../../appwrite-functions/reservation-a
 import { renewalPickupSlots } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import * as renewalClient from "../../lib/renewal-client";
 import { MARKET } from "../../lib/market";
-import { createRenewalOrder, renewalCapabilities } from "../../lib/renewal-client";
+import { createRenewalOrder } from "../../lib/renewal-client";
 import { renewalSelectionHref } from "../../lib/renewal-cart";
 import { receiveReviewCoupon } from "../../lib/review-coupon-client";
 
 import type { RenewalSelection } from "../../../appwrite-functions/reservation-api/src/au-renewal.js";
-import { pickupAvailability } from "./availability";
+import { useAuPickup } from "./useAuPickup";
+import { clearCompletedPickup } from "./pickup-preference";
 import type { Fulfilment } from "./model";
 
 function currentOrderTime(serverOffsetMs: number) {
@@ -26,53 +27,44 @@ function currentOrderTime(serverOffsetMs: number) {
 export type OrderFlowProps = {
   mode: 'bag' | 'checkout'
   onNavigate?: (page: 'cart' | 'reserve') => void
+  settingsState?: 'checking' | 'failed' | 'ready'
+  onRetrySettings?: () => void
   initialPromoCode?: string;
   onInitialPromoConsumed?: () => void;
 };
 
-export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoConsumed }: OrderFlowProps) {
+export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings, initialPromoCode = '', onInitialPromoConsumed }: OrderFlowProps) {
   const customer = useCustomerAccount();
   const cart = useCart();
   const card = useCardCheckout(cart, renewalClient, isAppwriteConfigured);
   const [byCard, setByCard] = useState(false);
-  const localPickupPreview = !isAppwriteConfigured && typeof window !== 'undefined' &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(window.location?.hostname ?? '');
   const {registerCheckout} = customer;
   const [resume] = useState(() => readCheckoutResume('renewal',cart.checkoutOwner));
   const restored = 'draft' in resume ? resume.draft : undefined;
   const checkout = mode === 'checkout' || resume.status === 'restored';
-  const [editingTime, setEditingTime] = useState(false);
+  const { choice, select, editingTime, setEditingTime, localPickupPreview, caps, orderNow, today, area,
+    pickup: availability, refresh, retry: retryPickup, markClosed, markFailed } = useAuPickup(cart.owner, cart.renewalLines,
+      resume.status === 'restored' ? {date: String(resume.draft.form.date), time: String(resume.draft.form.time)} : undefined);
+  const pickup = settingsState === 'ready' || availability.kind === 'closed' ? availability : {kind: settingsState};
+  function retry() {
+    if (settingsState === 'failed') onRetrySettings?.();
+    retryPickup();
+  }
+  const date = choice?.date ?? '', time = choice?.time ?? '';
   const [contact, setContact] = useState(() => ({ customerName: String(restored?.form.name || ''), customerPhone: String(restored?.form.phone || ''), customerEmail: String(restored?.form.email || '') }));
   const [extras,setExtras]=useState(()=>({note:String(restored?.form.note||''),promo:String(restored?.form.promo||''),privacy:restored?.form.privacy===true}));
   const [guest, setGuest] = useState(false), [cartChanged, setCartChanged] = useState(resume.status === 'cart-changed');
   const dirty = useRef(new Set(restored?.dirtyFields || [])), formElement = useRef<HTMLFormElement>(null);
   const { t, language } = useAuLanguage(),
     [error, setError] = useState(""),
-    [date, setDate] = useState(String(restored?.form.date || '')),
-    [time, setTime] = useState(String(restored?.form.time || '')),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState<Awaited<ReturnType<typeof createRenewalOrder>> | null>(null),
     [editingMochi, setEditingMochi] = useState<string | null>(null);
-  const [caps, setCaps] = useState({
-    enabled: false,
-    stripeCheckoutEnabled: false,
-    preordersEnabled: false,
-    weekendApproved: true,
-    serverOffsetMs: 0,
-  });
-  const [availability, setAvailability] = useState<'checking' | 'failed' | 'checked'>(
-    isAppwriteConfigured ? 'checking' : 'checked',
-  );
-  // Read one clock per render, including a retry across a price or pickup cutoff.
   useChristmasGiftSetPromo(caps.serverOffsetMs);
-  const orderNow = currentOrderTime(caps.serverOffsetMs);
-  const [, setClockTick] = useState(0);
+  const paid = card.panel?.state === 'paid' ? card.panel.draft : undefined;
   useEffect(() => {
-    const refresh = () => setClockTick(tick => tick + 1);
-    const timer = window.setInterval(refresh, 30_000);
-    window.addEventListener('focus', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, []);
+    if (paid?.pickup && cart.isCurrent()) clearCompletedPickup(cart.checkoutOwner, paid.pickup);
+  }, [paid, cart]);
   const lock = useRef(false),
     requestId = useRef<string>(restored?.requestId || crypto.randomUUID());
   const observedCart=useRef<string|null>(null);
@@ -103,26 +95,6 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
       dirtyFields:[...dirty.current],checkoutContext:{},cartSnapshot:[...cart.renewalLines],cartSignature:checkoutCartSignature('renewal',cart.owner||'guest')};
     }, () => setGuest(true));
   }, [checkout, registerCheckout, cart, date, time, result, caps, card.panel]);
-  useEffect(() => {
-    if (availability === 'failed') {
-      const retry = () => setAvailability('checking');
-      const onVisible = () => { if (document.visibilityState === 'visible') retry(); };
-      window.addEventListener('focus', retry);
-      document.addEventListener('visibilitychange', onVisible);
-      return () => {
-        window.removeEventListener('focus', retry);
-        document.removeEventListener('visibilitychange', onVisible);
-      };
-    }
-    if (availability !== 'checking') return;
-    let cancelled = false;
-    renewalCapabilities().then(next => {
-      if (cancelled) return;
-      setCaps(next);
-      setAvailability('checked');
-    }).catch(() => { if (!cancelled) setAvailability('failed'); });
-    return () => { cancelled = true; };
-  }, [availability]);
   const lines = [...cart.renewalLines];
   const hasSavedSelections = cart.lines.length > 0 || cart.mochiReselectionRequired ||
     cart.almondReselectionLines.length > 0 || cart.paveReselectionLines.length > 0;
@@ -157,20 +129,12 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
     return () => { cancelled = true; };
   }, [cart, initialPromoCode, hasPromoField, extras.promo, result, card.panel, onInitialPromoConsumed]);
   const giftPriceChanged = t("The gift box price has changed. Review your updated total before sending your request.", "선물 박스 가격이 변경되었습니다. 새 주문 합계를 확인한 뒤 예약 요청을 보내주세요.");
-  const activeClosure = activeAuClosureWindow(orderNow);
-  // A disconnected loopback preview can demonstrate the existing pickup rules,
-  // but never grants reservation capability or reaches the submission transport.
-  const pickupPolicy = localPickupPreview
-    ? { ...caps, enabled: !activeClosure, preordersEnabled: true }
-    : { ...caps, enabled: caps.enabled && !activeClosure };
-  const slots = renewalPickupSlots(lines, date, orderNow, pickupPolicy);
+  const slots = pickup.kind === 'open' ? pickup.timesFor(date) : [];
   const seasonalClosed = lines.some(l => isHalloweenMeringue(l.offerId)) && !halloweenMeringueAvailable(orderNow);
-  const choice = date && time ? {date, time} : undefined;
-  const pickup = pickupAvailability(lines, orderNow, availability === 'checked' ? pickupPolicy : availability, choice);
   const showForm = checkout && !!quote && !hasSavedSelections && !seasonalClosed && pickup.kind === 'open';
   const provisional = quote?.lines.some((l) => l.priceStatus === "provisional");
   const newProducts = lines.some((l) => RENEWAL_OFFERS[l.offerId].newProduct);
-  const openForRequests = availability === 'checked' && caps.enabled && !activeClosure &&
+  const openForRequests = pickup.kind === 'open' && caps.enabled &&
     (!newProducts || caps.preordersEnabled) && !provisional;
   const offer = card.storageReady && openForRequests && !seasonalClosed &&
     offerCard(MARKET, import.meta.env.VITE_AU_STRIPE_CHECKOUT_ENABLED, caps.stripeCheckoutEnabled,
@@ -179,23 +143,28 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
     event.preventDefault();
     if (!showForm || card.panel || card.working || (byCard && !offer) || localPickupPreview || !openForRequests || !quote || mustRemoveCode) return;
     if (!cart.isCurrent() || lock.current || editingMochi !== null || cartChanged || (customer.enabled && !guest && customer.state.status === 'checking')) return;
-    const submitNow = currentOrderTime(caps.serverOffsetMs);
-    if ((giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) ||
-        (singleSet && singleSet.unitPriceCents !== christmasGiftSetPriceCents(submitNow))) {
-      setClockTick(tick => tick + 1);
-      setError(giftPriceChanged);
-      return;
-    }
-    if (!renewalPickupSlots(lines, date, submitNow, caps).includes(time)) {
-      setClockTick(tick => tick + 1);
-      setError(t('Please select an available pickup date and time.', '픽업 가능한 날짜와 시간을 선택해주세요.'));
-      return;
-    }
+    const values = new FormData(event.currentTarget);
+    let signature: string;
+    try { signature = checkoutCartSignature('renewal', cart.checkoutOwner); }
+    catch { setCartChanged(true); return; }
     lock.current = true;
     setBusy(true);
     setError("");
     try {
-      const values = new FormData(event.currentTarget);
+      const fresh = await refresh(true);
+      if (!fresh?.enabled || !cart.isCurrent() || signature !== checkoutCartSignature('renewal', cart.checkoutOwner)) return;
+      const submitNow = currentOrderTime(fresh.serverOffsetMs);
+      if (activeAuClosureWindow(submitNow) || (newProducts && !fresh.preordersEnabled) ||
+          (byCard && !fresh.stripeCheckoutEnabled)) return;
+      if ((giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) ||
+          (singleSet && singleSet.unitPriceCents !== christmasGiftSetPriceCents(submitNow))) {
+        setError(giftPriceChanged);
+        return;
+      }
+      if (!renewalPickupSlots(lines, date, submitNow, fresh).includes(time)) {
+        setError(t('Please select an available pickup date and time.', '픽업 가능한 날짜와 시간을 선택해주세요.'));
+        return;
+      }
       const input = {
         contractVersion: RENEWAL_CONTRACT,
         customerName: values.get("name"),
@@ -220,6 +189,8 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
       const response = await createRenewalOrder(input, member ? {customerAccount:'link'} : undefined);
       if(!cart.isCurrent())return;
       setResult(response);
+      clearCompletedPickup(cart.checkoutOwner, {date: response.pickupDate, time: response.pickupTime});
+      select(undefined);
       cart.removeRenewalSubmitted(lines);
     } catch (e) {
       if (byCard) {
@@ -227,16 +198,15 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
         return;
       }
       if (e instanceof Error && e.cause === "RENEWAL_REQUESTS_CLOSED") {
-        setCaps(current => ({ ...current, enabled: false }));
+        markClosed();
         return;
       }
       if (e instanceof Error && e.message === 'RENEWAL_CHECK_FAILED') {
-        setAvailability('failed');
+        markFailed();
         return;
       }
       if (e instanceof Error && ["ALMOND_PRICE_CHANGED", "CHRISTMAS_PRICE_CHANGED"].includes(e.message)) {
-        setAvailability('checking');
-        setClockTick(tick => tick + 1);
+        retry();
         setError(giftPriceChanged);
         return;
       }
@@ -298,8 +268,7 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
   }
   function onPickup({pickup}: Fulfilment) {
     if (!pickup || lock.current || !cart.isCurrent()) return;
-    setDate(pickup.date);
-    setTime(pickup.time);
+    select(pickup);
     dirty.current.add('date');
     dirty.current.add('time');
     requestId.current = crypto.randomUUID();
@@ -312,12 +281,13 @@ export function useAuOrderFlow({ mode, initialPromoCode = '', onInitialPromoCons
   function dismiss() {
     setByCard(false);
     requestId.current = crypto.randomUUID();
+    if (paid?.pickup && paid.pickup.date === date && paid.pickup.time === time) select(undefined);
     return card.dismiss();
   }
   return { cart, card, customer, t, language, checkout, showForm, result, dismiss, actions,
     guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
-    retry: () => setAvailability('checking'), localPickupPreview, submit, canSubmit, onChange,
+    retry, area, today, localPickupPreview, submit, canSubmit, onChange,
     contact, setContact, extras, setExtras, formElement, byCard, setByCard, offer, cartChanged, reviewBag };
 }

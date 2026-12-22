@@ -134,3 +134,51 @@ test('long closures and later invalid bookings suggest the next service day, nev
   assert.equal(changed.slot.kind, 'invalid')
   assert.deepEqual(changed.slot.alternatives[0], { date: '2027-04-10', time: '09:00' })
 })
+
+test('Sydney midnight, DST and full-bag cookie or mochi timing use elapsed hours', () => {
+  const before = pickupAvailability(lines, new Date('2027-01-07T12:59:59Z'), policy, morning)
+  const after = pickupAvailability(lines, new Date('2027-01-07T13:00:00Z'), policy, morning)
+  assert.equal(before.kind === 'open' && before.minDate, '2027-01-07')
+  assert.equal(after.kind === 'open' && after.minDate, '2027-01-08')
+  for (const offerId of ['cookie-six', 'mochi']) {
+    for (const [now, date, first] of [
+      ['2027-04-03T11:00:00+11:00','2027-04-04','10:00'],
+      ['2027-10-02T11:00:00+10:00','2027-10-03','12:00'],
+    ]) {
+      const selected = {date, time:'09:00'}
+      const bag = [...lines, {lineId: 'fresh', offerId, quantity: 1}]
+      const available = pickupAvailability(bag, new Date(now), policy, selected)
+      assert.equal(available.kind, 'open')
+      assert.equal(available.slot.kind, 'invalid')
+      assert.equal(available.slot.reason, 'lead-time-24h')
+      assert.equal(available.timesFor(date)[0], first)
+      assert.deepEqual(available.timesFor(date), renewalPickupSlots(bag, date, new Date(now), policy))
+      assert.equal(available.slot.previous.time, '09:00')
+    }
+  }
+})
+
+test('pickup preference is tab and owner scoped, validated and cleared only on matching completion', async t => {
+  const { readPickup, writePickup, clearCompletedPickup } = await import('../src/features/au-checkout/pickup-preference')
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const values = new Map<string, string>()
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: storage})
+  t.after(() => old ? Object.defineProperty(globalThis, 'sessionStorage', old) : Reflect.deleteProperty(globalThis, 'sessionStorage'))
+  writePickup('guest', {...morning, email: 'never@example.invalid'})
+  assert.deepEqual(JSON.parse([...values.values()][0]), {version:1, ...morning})
+  assert.deepEqual(readPickup('guest'), morning)
+  assert.equal(readPickup('user:a'), undefined)
+  writePickup('user:a', morning)
+  assert.equal(readPickup('user:b'), undefined)
+  clearCompletedPickup('user:a', {...morning, time:'11:30'})
+  assert.deepEqual(readPickup('user:a'), morning)
+  clearCompletedPickup('user:a', morning)
+  assert.equal(readPickup('user:a'), undefined)
+  assert.deepEqual(readPickup('guest'), morning)
+  values.set([...values.keys()][0], '{"version":1,"date":"2027-02-30","time":"10:00"}')
+  assert.equal(readPickup('guest'), undefined)
+  Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, get() {throw Error('blocked')}})
+  assert.doesNotThrow(() => writePickup('guest', morning))
+  assert.equal(readPickup('guest'), undefined)
+})

@@ -5,7 +5,7 @@ import {
 } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { almondPacks } from '../../lib/almond-packs'
 import type { Language } from '../../lib/i18n'
-import type { Fulfilment } from './model'
+import { amount, type Fulfilment } from './model'
 
 export const cards = Object.values(RENEWAL_CARDS).flat()
 export const cardFor = (id: string) => cards.find(card => card.offers.includes(id))
@@ -29,11 +29,14 @@ export function options(line: RenewalLine, language: Language) {
   if (s.chocolateType) details.push(s.chocolateType === 'dark' ? (ko ? '다크' : 'Dark') : (ko ? '밀크' : 'Milk'))
   if (s.finish && (s.finish !== 'basic' || s.size)) details.push(renewalFinishName(s.finish, language))
   if (s.chocolateIcingCount) details.push((ko ? '초콜릿 아이싱 ' : 'Chocolate icing × ') + s.chocolateIcingCount)
-  if (s.mode === 'gift-four') details.push(ko ? '4구 선물 상자' : 'Gift box of four')
+  if (s.mode === 'gift-four') details.push(ko ? '무료 4구 선물 상자 · 박스당 구성' : 'Free gift box of four · Per box')
   if (s.flavourCounts) for (const f of MOCHI_DISPLAY_FLAVOURS) {
     if (s.flavourCounts[f.id]) details.push(f[language] + ' × ' + s.flavourCounts[f.id])
   }
-  if (s.individualPackaging) details.push(ko ? '개별 포장' : 'Individually wrapped')
+  if (line.physicalQuantity > line.quantity && !s.mode)
+    details.push(ko ? line.quantity + '팩 / ' + line.physicalQuantity + '개' : line.quantity + ' pack(s) / ' + line.physicalQuantity + ' pieces')
+  if (s.individualPackaging) details.push((ko ? '개별 포장' : 'Individually wrapped') + ' · ' + amount(line.individualPackagingFeeCents))
+  if (s.parentLineId) details.push(ko ? '연결된 추가 상품' : 'Linked extra')
   if (line.discountPercent) details.push(line.discountPercent + (ko ? '% 할인' : '% off'))
   return details.filter(Boolean).join(' · ')
 }

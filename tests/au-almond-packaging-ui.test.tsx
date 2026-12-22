@@ -164,7 +164,7 @@ test('an expired promotional cart shows the new regular price before submission,
     return render('/cart','en',storage({[CART_EVENT_PREFIX+'guest:sale']:JSON.stringify({version:1,clock:added,id:'sale',action:{type:'renewal-add',lines:[line]}})}))
   }
   assert.match(bag(Date.parse(ALMOND_SALE_START)),/regular price of AUD 50 per box/)
-  assert.match(bag(Date.parse(ALMOND_SALE_START)),/AUD 100.00/)
+  assert.match(bag(Date.parse(ALMOND_SALE_START)),/A\$100\.00/)
   assert.doesNotMatch(bag(Date.parse(ALMOND_SALE_END)),/offer has ended/)
   assert.match(renewalSelectionHref(line)!,/offer=almond-triangle-gift-4x60g/)
 })

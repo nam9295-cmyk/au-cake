@@ -3,8 +3,8 @@
     "url": "https://au.verygood-chocolate.com",
     "brand": "verygood chocolate",
     "language": "en-AU",
-    "pickupArea": "Melrose Park, Sydney",
-    "organizationDescription": "Made-to-order cakes crafted with chocolatier-grade couverture chocolate for pre-arranged pickup in Melrose Park, Sydney.",
+    "pickupArea": "Sydney",
+    "organizationDescription": "Made-to-order cakes crafted with chocolatier-grade couverture chocolate for pre-arranged pickup in Sydney.",
     "socialProfiles": [
       "https://www.instagram.com/verygood_syd/"
     ],
@@ -16,9 +16,9 @@
     }
   },
   "home": {
-    "title": "Chocolate Cakes Sydney | Melrose Park Pickup | verygood chocolate",
+    "title": "Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate",
     "h1": "Made-to-Order Chocolate Cakes in Sydney",
-    "description": "Browse made-to-order cakes and treats for pre-arranged pickup in Melrose Park, Sydney: Pavé chocolate gâteau, signature gâteau loaf, cupcakes, vanilla fresh cream cake, brownie basque cheesecake, lemon cake and s'more sticks.",
+    "description": "Browse made-to-order cakes and treats for pre-arranged pickup in Sydney: Pavé chocolate gâteau, signature gâteau loaf, cupcakes, vanilla fresh cream cake, brownie basque cheesecake, lemon cake and s'more sticks.",
     "hero": "Chocolate cakes made with chocolatier-grade couverture chocolate for birthdays, parties and gifting.",
     "pickup": "Cake pick-up · Wed & Fri 09:00–20:00 · Sat & Sun 09:00–13:00",
     "faq": [
@@ -32,15 +32,15 @@
       },
       {
         "question": "Do you offer Sydney delivery or walk-in sales?",
-        "answer": "Not currently. Cakes are made for pre-arranged pickup in Melrose Park only."
+        "answer": "Not currently. Cakes are made for pre-arranged pickup in Sydney only."
       }
     ]
   },
   "catalogue": {
     "title": "Made-to-Order Cakes Sydney | verygood chocolate",
     "h1": "Choose Your Cake",
-    "description": "Browse made-to-order cakes and treats and request confirmed pickup in Melrose Park, Sydney.",
-    "intro": "Browse made-to-order cakes and treats for pre-arranged pickup in Melrose Park, Sydney.",
+    "description": "Browse made-to-order cakes and treats and request confirmed pickup in Sydney.",
+    "intro": "Browse made-to-order cakes and treats for pre-arranged pickup in Sydney.",
     "collectionName": "Made-to-Order Cakes Sydney"
   },
   "classes": {

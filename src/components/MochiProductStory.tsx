@@ -3,7 +3,7 @@ import { MOCHI_PUBLIC_INFORMATION } from '../../appwrite-functions/reservation-a
 import type { Language } from '../lib/i18n'
 import { mochiPhotos, renewalPhoto } from '../lib/renewal-photos'
 import { formatAudCents } from '../lib/utils'
-import { AuPickupNotice } from './AuPickupNotice'
+import { renewalPickupCopy } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 
 const tastingNotes: Record<MochiFlavourId, Record<Language, string>> = {
   nama_chocolate: {
@@ -43,7 +43,7 @@ function StoryPhoto({ photo, alt }: { photo: 'flavours' | 'giftbox'; alt: string
     width="960" height="720" alt={alt} loading="lazy" decoding="async" />
 }
 
-export function MochiProductStory({ language }: { language: Language }) {
+export function MochiProductStory({ language, pickupArea = "Sydney" }: { language: Language, pickupArea?: string }) {
   const ko = language === 'ko'
   const [, storage, allergens] = MOCHI_PUBLIC_INFORMATION[language]
   return <div className="mochi-story" lang={language} data-detail-section="product-introduction">
@@ -80,9 +80,9 @@ export function MochiProductStory({ language }: { language: Language }) {
         <p>{ko
           ? '같은 맛을 여러 개 골라도 좋아요. 선택한 네 개의 가격만 결제하시면 선물박스 포장은 무료예요. 단품은 원하는 수량만큼 주문하고 개당 AUD 0.50에 개별포장을 추가할 수 있어요.'
           : 'Mix four flavours or repeat a favourite. You pay only for the four pieces and we include the gift box for free. Order as many singles as you like, with optional individual wrapping at AUD 0.50 each.'}</p>
-        <h3>{ko ? '멜로즈 파크 픽업' : 'Melrose Park pickup'}</h3>
+        <h3>{pickupArea} {ko ? '픽업' : 'pickup'}</h3>
         <p>{ko ? '준비에 최소 24시간이 필요해요.' : 'Please allow at least 24 hours for preparation.'}</p>
-        <AuPickupNotice language={language} />
+        <p>{renewalPickupCopy(language).hours}</p>
       </div>
     </section>
 

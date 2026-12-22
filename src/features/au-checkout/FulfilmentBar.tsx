@@ -72,10 +72,11 @@ export function FulfilmentBar(props: Props) {
             {warnings[slot.reason][language]} {slot.alternatives[0] && (ko ? '가능한 시간 · ' : 'Next available · ') + describe(slot.alternatives[0])}
           </p>}
         </div>
+        {!dates.length ? <p>{ko ? '현재 이 구성으로는 픽업할 수 없습니다.' : 'No pickup times for this selection.'}</p> :
         <button type="button" ref={trigger} className="au-text" aria-haspopup="dialog" onClick={() => setEditing(true)}>
           {!alternative && !pickup ? (ko ? '픽업 시간 확인' : 'Check pickup times') : (ko ? '변경' : 'Change')}
-        </button>
-        {picker}
+        </button>}
+        {dates.length > 0 && picker}
       </section>
     )
   }

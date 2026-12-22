@@ -5,6 +5,23 @@ import { ALMOND_GIFT_BOX_ID, RENEWAL_CONTRACT } from "../../appwrite-functions/r
 import { bookingPromoFields } from './booking-promo';
 import type { CardState } from './types';
 import { MARKET } from './market';
+function pickupExceptions(row: Record<string, unknown>) {
+  const dates = row.closedDates ?? []
+  const intervals = row.closedIntervals ?? {}
+  const day = (date: unknown) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+  const clock = (time: unknown) => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)
+  if (!Array.isArray(dates) || !dates.every(day) || typeof intervals !== 'object' || Array.isArray(intervals))
+    throw Error('RENEWAL_UNAVAILABLE')
+  const closedIntervals: Record<string, {start: string, end: string}[]> = {}
+  for (const [date, ranges] of Object.entries(intervals)) {
+    if (!day(date) || !Array.isArray(ranges) ||
+        !ranges.every(range => clock(range?.start) && (clock(range.end) || range.end === '24:00') && range.start < range.end))
+      throw Error('RENEWAL_UNAVAILABLE')
+    closedIntervals[date] = ranges.map(({start, end}) => ({start, end}))
+  }
+  return { closedDates: dates as string[], closedIntervals }
+}
+
 export async function renewalCapabilities() {
   const check = executeReservationApi(
     "renewal-health",
@@ -21,6 +38,7 @@ export async function renewalCapabilities() {
       )
         throw new Error("RENEWAL_UNAVAILABLE");
       return {
+        ...pickupExceptions(row),
         enabled: row.enabled as boolean,
         stripeCheckoutEnabled: row.stripeCheckoutEnabled === true,
         preordersEnabled: row.preordersEnabled as boolean,

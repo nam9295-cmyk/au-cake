@@ -1,3 +1,7 @@
+import { FulfilmentBar } from '../features/au-checkout/FulfilmentBar'
+import { useAuPickup } from '../features/au-checkout/useAuPickup'
+import { amount, dateLabel, timeLabel } from '../features/au-checkout/model'
+import { productLabel } from '../features/au-checkout/products'
 import { formatAudCents } from "../lib/utils";
 import { useHalloweenAvailability } from '../lib/use-halloween-availability';
 import { KeepsakeCouponNote, KeepsakeStory, KeepsakeStrip } from "../components/Keepsakes";
@@ -10,6 +14,7 @@ import {
   QuantityStepper,
   ProductPhoto,
   PurchaseBar,
+  ViewBag,
 } from "../components/ProductOptionControls";
 import { AuPaveGallery } from "../components/AuPaveGallery";
 import { AuDetailGallery } from "../components/AuDetailGallery";
@@ -33,7 +38,7 @@ import { AuPickupNotice } from "../components/AuPickupNotice";
 import { AuServiceLandingPage } from './AuServiceLandingPage';
 import { getCakeEditorialBySlug } from "../lib/cake-editorial";
 import { useEffect, useState } from "react";
-import { useCart } from "../CartProvider";
+import { useCart, useOptionalCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import {
   RENEWAL_CARDS,
@@ -74,6 +79,25 @@ function cardPrice(card: RenewalCard, ko = false) {
     ? ""
     : `${p.sizes ? (ko ? "기본가 " : "From ") : ""}${formatAudCents(p.price)}`;
 }
+function useCatalogPickup(offerId?: string, editId?: string | null) {
+  const cart = useOptionalCart();
+  const { language, t } = useAuLanguage();
+  const lines = (cart?.renewalLines ?? []).filter(item => !editId || (item.lineId !== editId && item.parentLineId !== editId));
+  if (offerId) lines.push({lineId: 'detail', offerId, quantity: 1});
+  const { pickup, choice, select, retry, editingTime, setEditingTime, area, today } = useAuPickup(cart?.owner ?? null, lines);
+  const label = pickup.kind === 'closed' ? t('Temporarily closed', '임시 휴무')
+    : pickup.kind !== 'open' ? t('Check availability', '수령 시간 확인 필요')
+    : choice && pickup.slot.kind !== 'invalid' ? dateLabel(choice.date, language) + ' · ' + timeLabel(choice.time, language)
+    : t('Check pickup times', '픽업 시간 확인');
+  const pickupDate = choice?.date ?? today;
+  return { label, pickupDate,
+    summary: <div className="au-checkout"><FulfilmentBar language={language} compact={!!offerId} area={area}
+      value={{mode: 'pickup', pickup: choice}} availability={pickup} editing={editingTime} setEditing={setEditingTime}
+      onChange={value => { if (cart?.isCurrent()) select(value.pickup); }} onRetry={retry} /></div>,
+    notice: pickup.kind === 'open' && <AuPickupNotice language={language} driver today={today} pickupDate={pickupDate} />,
+  };
+}
+
 export function RenewalCollection({
   category,
 }: {
@@ -82,11 +106,13 @@ export function RenewalCollection({
   const { language, t } = useAuLanguage();
   const seasonalAvailable = useHalloweenAvailability();
   useChristmasGiftSetPromo();
+  const pickup = useCatalogPickup();
   const cards = category === "cakes" && seasonalAvailable
     ? [HALLOWEEN_MERINGUE_CARD, ...RENEWAL_CARDS[category]] : RENEWAL_CARDS[category];
   return (
     <main className="renewal-page renewal-collection">
       <h1>{category === "keepsakes" ? t("Keepsakes", "굿즈 · 소품") : RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
+      {pickup.summary}
       <div className="renewal-grid">
         {cards.map((card) => (
           <article key={card.id} data-au-product={card.id}>
@@ -189,6 +215,7 @@ function Product({ card }: { card: RenewalCard }) {
     [size, setSize] = useState(params.get("size") || editLine?.size || (RENEWAL_OFFERS[initialOffer].sizes ? Object.keys(RENEWAL_OFFERS[initialOffer].sizes!)[0] : "6in")),
     [finish, setFinish] = useState(params.get("finish") || editLine?.finish || "basic"),
     [chocolateType, setChocolate] = useState(params.get("chocolateType") || editLine?.chocolateType || "dark");
+  const pickup = useCatalogPickup(offerId, editId);
   const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, params.get("quantity") || editLine?.quantity || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
@@ -281,6 +308,7 @@ function Product({ card }: { card: RenewalCard }) {
   }
   const selectionKey = JSON.stringify(selection);
   const added = saved?.key === selectionKey && saved.lines === cart.renewalLines;
+  const viewBag = added ? <ViewBag lines={cart.renewalLines} /> : null;
   const saveLabel = saving ? t("Saving…", "저장 중…") : editId ? t("Update bag", "장바구니 수정") : t("Add to bag", "장바구니에 담기");
   function finishImage(id: string, f: string) {
     const photos = renewalPhotos(id === "brownie-loaf" ? id : id.startsWith("brownie-cupcakes-") ? "brownie-cupcakes" : "");
@@ -385,7 +413,7 @@ function Product({ card }: { card: RenewalCard }) {
       <div className="au-pave-hero">
         <div className="renewal-product-media">
           {card.id === "pave" ? (
-            <AuPaveGallery key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
+            <AuPaveGallery fulfilmentLabel={pickup.label} key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
           ) : isDotCake ? (
             <DotCakePhoto id={offerId} ko={ko} />
           ) : isGiftSet ? (
@@ -433,6 +461,7 @@ function Product({ card }: { card: RenewalCard }) {
               )}
             </p>}
           </header>
+          {pickup.summary}
           {isGiftSet && christmasSale && <GiftSetPromo ko={ko} />}
           {seasonal && <div className="renewal-seasonal-note" role="status">
             <p>{seasonalClosed ? t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다.") : t("Halloween special · Final pickup Sunday 1 November 2026", "할로윈 한정 · 마지막 픽업 2026년 11월 1일 일요일")}</p>
@@ -573,20 +602,6 @@ function Product({ card }: { card: RenewalCard }) {
                     {t(" boxes", "박스")} · {pack.quantity * offer.pieces}
                     {t(" cupcakes", "개")}
                   </p>
-                  <OptionButton
-                    active={pack.packaging}
-                    onClick={() =>
-                      setPacks({
-                        ...packs,
-                        [id]: { ...pack, packaging: !pack.packaging },
-                      })
-                    }
-                  >
-                    <strong>{t("Individual packaging", "개별포장")}</strong>
-                    <span>
-                      {t("AUD 0.50 per cupcake", "컵케이크 개당 AUD 0.50")}
-                    </span>
-                  </OptionButton>
                 </fieldset>
               );
             })
@@ -597,10 +612,6 @@ function Product({ card }: { card: RenewalCard }) {
                 <p>{t("Fresh lemon zest icing included. Dark couverture chocolate: +AUD 0.50 per piece.", "생레몬 제스트 아이싱 기본 포함 · 다크 커버춰 초콜릿 개당 AUD 0.50 추가")}</p>
                 <QuantityStepper label={t("Dark chocolate pieces per box", "박스당 초콜릿 마감 개수")} value={chocolateIcingCount} min={0} max={p.pieces} onChange={setChocolateIcingCount} />
                 <p>{t("Lemon icing", "레몬 아이싱")} {p.pieces-chocolateIcingCount} · {t("Dark chocolate", "다크 초콜릿")} {chocolateIcingCount}</p>
-                <OptionButton active={lemonPackaging} onClick={()=>setLemonPackaging(!lemonPackaging)}>
-                  <strong>{t("Individual packaging", "개별포장")}</strong>
-                  <span>{INDIVIDUAL_PACKAGING_COPY[language]}</span>
-                </OptionButton>
               </fieldset>}
               {(wholeCake || p.finishes || p.cream) && (
                 <fieldset className="au-pave-fieldset">
@@ -679,15 +690,12 @@ function Product({ card }: { card: RenewalCard }) {
               />
             </>
           )}
-          {isCup && <p>{INDIVIDUAL_PACKAGING_COPY[language]}</p>}
           {p.family === "cake" && (
-            <fieldset className="au-pave-fieldset">
-              <legend>
-                {t(
-                  "Add something extra · 5% off",
-                  "함께 담는 추가상품 · 5% 할인",
-                )}
-              </legend>
+            <details className="au-fold">
+              <summary>{t('Extras · 5% off', '추가 상품 · 5% 할인')}
+                {quote?.lines.filter(line => line.selection.parentLineId).map(line =>
+                  <small key={line.productId}>{productLabel(line.productId, language)} × {line.quantity} +{amount(line.totalPriceCents)}</small>)}
+              </summary>
               <div className="renewal-extras-grid">
                 {extras.map((extra) => {
                   const n = addons[extra.id] || 0,
@@ -730,8 +738,30 @@ function Product({ card }: { card: RenewalCard }) {
                   );
                 })}
               </div>
-            </fieldset>
+            </details>
           )}
+          {!isDotCake && !keepsake && <details className="au-fold">
+            <summary>{t('Packaging', '포장')}
+              {quote?.individualPackagingFeeCents ? <small>{t('Individually wrapped', '개별 포장')} · {quote.individualPackagingPieces} +{amount(quote.individualPackagingFeeCents)}</small>
+                : <small>{t('Standard packaging included', '기본 포장 포함')}</small>}
+            </summary>
+            {isCup ? <>
+              <p>{INDIVIDUAL_PACKAGING_COPY[language]}</p>
+              {card.offers.map(id => {
+                const pack = packs[id];
+                return <OptionButton key={id} active={pack.packaging}
+                  onClick={() => setPacks({...packs, [id]: {...pack, packaging: !pack.packaging}})}>
+                  <strong>{RENEWAL_OFFERS[id].pieces} · {t("Individual packaging", "개별포장")}</strong>
+                  <span>{t("AUD 0.50 per cupcake", "컵케이크 개당 AUD 0.50")}</span>
+                </OptionButton>;
+              })}
+            </> : p.family === 'lemon' ? (
+              <OptionButton active={lemonPackaging} onClick={() => setLemonPackaging(!lemonPackaging)}>
+                <strong>{t("Individual packaging", "개별포장")}</strong>
+                <span>{INDIVIDUAL_PACKAGING_COPY[language]}</span>
+              </OptionButton>
+            ) : <p>{t('No additional packaging charge.', '별도 포장 비용이 없습니다.')}</p>}
+          </details>}
           {quote && (
             <div className="renewal-total" aria-live="polite">
               <p>
@@ -774,21 +804,11 @@ function Product({ card }: { card: RenewalCard }) {
             </p>
           )}
           {error && <p role="alert">{error}</p>}
-          <button
-            className="au-pave-order-button"
-            type="button"
-            disabled={saving || !quote || seasonalClosed}
-            onClick={add}
-          >
-            {saveLabel}
-          </button>
-          {added && (
-            <p role="status">
-              {t("Added to your bag.", "장바구니에 담았습니다.")}{" "}
-              <a href="/cart">{t("View bag", "장바구니 보기")}</a>
-            </p>
-          )}
-          <AuPickupNotice language={language} driver />
+          <div className="au-detail-purchase">
+            {viewBag ?? <button className="au-pave-order-button" type="button"
+              disabled={saving || !quote || seasonalClosed} onClick={add}>{saveLabel}</button>}
+          </div>
+          {pickup.notice}
           {p.newProduct && (
             <p>
               {t(
@@ -812,17 +832,16 @@ function Product({ card }: { card: RenewalCard }) {
           </p>}
         </section>
       </div>
-      <PurchaseBar
+      {viewBag ? <div className="au-pave-sticky-order">{viewBag}</div> : <PurchaseBar
         label={saveLabel}
         total={
           quote ? formatAudCents(quote.totalPriceCents) : t("Enquire", "문의해주세요")
         }
         disabled={saving || !quote || seasonalClosed}
         onAdd={add}
-        added={added}
-      />
+      />}
       {keepsake ? <KeepsakeStory card={card} /> : <>
-        <AuRenewalProductStory card={card} language={language} />
+        <AuRenewalProductStory card={card} language={language} pickupDate={pickup.pickupDate} />
         <RelatedJournal path={card.href.split("?")[0]} />
         {!seasonal && <KeepsakeStrip />}
       </>}
@@ -833,6 +852,7 @@ function Product({ card }: { card: RenewalCard }) {
 function MochiProduct({ card }: { card: RenewalCard }) {
   const { t, language } = useAuLanguage(),
     cart = useCart();
+  const pickup = useCatalogPickup("mochi");
   return (
     <main className="renewal-page renewal-detail au-product-detail">
       <a href="/chocolates">{t("Back to collection", "상품 목록")}</a>
@@ -855,6 +875,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
           <div className="mochi-product-information">
             {MOCHI_PUBLIC_INFORMATION[language].map(text => <p key={text}>{text}</p>)}
           </div>
+          {pickup.summary}
           <MochiBuilder
             sticky
             onSave={(lines) => {
@@ -865,7 +886,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
               return cart.addRenewal(next);
             }}
           />
-          <AuPickupNotice language={language} driver />
+          {pickup.notice}
           <p>
             {t(
               "Please contact us about ingredients and allergies before ordering.",
@@ -874,7 +895,7 @@ function MochiProduct({ card }: { card: RenewalCard }) {
           </p>
         </section>
       </div>
-      <AuRenewalProductStory card={card} language={language} />
+      <AuRenewalProductStory card={card} language={language} pickupDate={pickup.pickupDate} />
       <RelatedJournal path={card.href} />
       <KeepsakeStrip />
     </main>

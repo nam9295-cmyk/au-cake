@@ -519,7 +519,7 @@ async function deleteClassBookedSlot(classDate: string, classTime: string) {
   )
 }
 
-export async function getSettings(): Promise<StoreSettings> {
+export async function getSettings(options?: { requireResponse?: boolean }): Promise<StoreSettings> {
   if (!isAppwriteConfigured) {
     return normalizeSettings(JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY) || '{}') as Partial<StoreSettings>)
   }
@@ -529,7 +529,8 @@ export async function getSettings(): Promise<StoreSettings> {
       Query.limit(1),
     ])
     return normalizeSettings(result.documents[0] as unknown as Partial<StoreSettings>)
-  } catch {
+  } catch (error) {
+    if (options?.requireResponse) throw error
     return normalizeSettings()
   }
 }

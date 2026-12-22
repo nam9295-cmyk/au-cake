@@ -6,6 +6,7 @@ import { AuRenewalShop } from '../src/pages/AuRenewalShop'
 import { CartProvider } from '../src/CartProvider'
 import { AuLanguageContext } from '../src/lib/au-language'
 import { DEFAULT_SETTINGS } from '../src/lib/constants'
+import { createCustomerCartStore } from '../src/lib/customer-cart-storage'
 import { RENEWAL_CART_KEY } from '../src/lib/renewal-cart'
 import { receiveReviewCoupon } from '../src/lib/review-coupon-client'
 
@@ -59,11 +60,16 @@ test('blocked tab storage preserves the direct handoff and leaves an undelivered
   assert.deepEqual(receiveReviewCoupon('user:a', code, true), { consumed: true, code })
 })
 
-function renderCheckout(language: 'en' | 'ko', path = '/reserve', origin = 'http://localhost:4173', empty = false) {
+function memoryStorage(values = new Map<string,string>()) {
+  return { get length() { return values.size }, key: (i: number) => [...values.keys()][i] ?? null, getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => { values.set(k, v) }, removeItem: (k: string) => { values.delete(k) } }
+}
+
+function renderCheckout(language: 'en' | 'ko', path = '/reserve', origin = 'http://localhost:4173', empty = false, store?: ReturnType<typeof memoryStorage>) {
   const previous = { window: globalThis.window, localStorage: globalThis.localStorage }
   const values = new Map([[RENEWAL_CART_KEY, JSON.stringify({ version: 1, lines: [{ lineId: 'test-cake', offerId: 'pave-cake', size: '6in', quantity: 1 }] })]])
   if (empty) values.clear()
-  const storage = { get length() { return values.size }, key: (i: number) => [...values.keys()][i] ?? null, getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v) } }
+  const storage = store ?? memoryStorage(values)
   Object.assign(globalThis, { window: { location: new URL(path, origin), localStorage: storage }, localStorage: storage })
   try {
     return renderToStaticMarkup(<AuLanguageContext.Provider value={{ language, setLanguage() {} }}><CartProvider>
@@ -164,4 +170,52 @@ test('an unconfigured public site cannot opt into the local pickup preview', t =
   assert.doesNotMatch(html, /Local preview:/)
   assert.match(html, /ordering is paused/)
   assert.doesNotMatch(html, /<form|Send request/)
+})
+
+test("keepsake-only checkout explains exclusions and offers a coupon field only with an eligible food item", t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
+  const storage = memoryStorage()
+  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false })
+  const add = (offerId: string) => cart.mutate(cart.ticket(), { type: "renewal-add", lines: [{ lineId: offerId, offerId, quantity: 1 }] })
+  add("cotton-pouch")
+  add("hogirl-keyring")
+  const only = renderCheckout("en", "/reserve", undefined, false, storage)
+  assert.match(only, /Keepsakes are excluded/)
+  assert.doesNotMatch(only, /name="promo"|· Basic/)
+  assert.ok(only.includes("A$8.00"))
+  add("dot-cake-1")
+  const mixed = renderCheckout("ko", "/reserve", undefined, false, storage)
+  assert.match(mixed, /name="promo"/)
+  assert.match(mixed, /aria-describedby="keepsake-coupon-note"/)
+  assert.ok(mixed.includes("A$14.50"))
+})
+
+test('AU collection and detail share pickup only and the approved date-aware storefront', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
+  for (const path of ['/cakes', '/chocolates', '/celebrate', '/keepsakes']) {
+    const html = renderCheckout('en',path)
+    assert.ok(html.indexOf('au-fulfilment') > html.indexOf('</h1>'))
+    assert.ok(html.indexOf('au-fulfilment') < html.indexOf('renewal-grid'))
+    assert.match(html, /Artarmon, NSW/)
+    assert.match(html, /Sending your own driver/)
+    assert.doesNotMatch(html, /Melrose Park|Delivery|Postcode/)
+  }
+  for (const path of ['/cakes/pave-chocolate-cake', '/chocolates/chocolate-mochi', '/cakes/brownie-cheesecake?form=whole']) {
+    const html = renderCheckout('en',path)
+    assert.match(html, /au-compact/)
+    assert.match(html, /Check pickup times/)
+    assert.match(html, /Artarmon/)
+    assert.doesNotMatch(html, /Melrose Park|Delivery|Recipient/)
+  }
+  const pave = renderCheckout('en','/cakes/pave-chocolate-cake')
+  assert.match(pave, /<details[^>]+au-fold[^>]*>\s*<summary>Extras · 5% off/)
+  assert.match(pave, /<summary>Packaging/)
+  t.mock.timers.setTime(Date.parse('2026-12-19T00:00:00Z'))
+  assert.match(renderCheckout('en','/cakes'), /Melrose Park, NSW/)
+  t.mock.timers.setTime(Date.parse('2026-12-24T00:00:00Z'))
+  for (const path of ['/cakes', '/cakes/pave-chocolate-cake', '/chocolates/chocolate-mochi']) {
+    const html = renderCheckout('en',path)
+    assert.equal(html.match(/Temporary closure/g)?.length, 1)
+    assert.doesNotMatch(html, /aria-haspopup="dialog"[^>]*>Check pickup times/)
+  }
 })

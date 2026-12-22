@@ -6,6 +6,7 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   --selected-pink-shadow: 0 6px 16px -2px rgb(237 197 196 / 58%), 0 2px 6px rgb(237 197 196 / 38%);
 }
 
+.au-checkout .mochi-builder :is(.cake-detail-option, .mochi-flavour).is-selected,
 .au-product-detail .au-pave-purchase :is(.cake-detail-option, .renewal-extra-card, .mochi-flavour).is-selected,
 .au-checkout .au-options label:has(:checked) {
   border-color: var(--green);
@@ -413,3 +414,14 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
 }
 .au-product-detail :is(button, a, summary, input) { scroll-margin-block: 88px; }
 .au-picker :is(button, input, select) { scroll-margin-block: 8px; }
+
+body:has(main.au-checkout) #vg-chat-launcher,
+body:has(.renewal-detail .au-pave-sticky-order) #vg-chat-launcher {
+  position: static;
+  display: flex;
+  margin: 0 18px calc(110px + env(safe-area-inset-bottom)) auto;
+}
+.au-checkout .au-action { z-index: 110; }
+.au-checkout .au-pickup-notice { font-size: 14px; }
+.au-checkout .au-pickup-notice summary { display: flex; align-items: center; text-decoration: underline; }
+.au-checkout .mochi-builder { padding: 14px; margin-bottom: 18px; border: 1px solid var(--line); }

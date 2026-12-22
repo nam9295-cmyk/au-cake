@@ -10,7 +10,6 @@ export type BagActions = {
   onRemove: (id: string) => void
   onEdit: (id: string) => void
   editHref?: (id: string) => string | null
-  details?: (line: RenewalLine) => React.ReactNode
 }
 
 export function BagLine({ language, line, linked, actions }: {
@@ -34,7 +33,7 @@ export function BagLine({ language, line, linked, actions }: {
     <img alt="" src={photo(item)} />
     <div>
       <div className="au-between"><strong>{name}</strong><strong>{amount(line.totalPriceCents)}</strong></div>
-      {actions.details ? <small>{actions.details(line)}</small> : item.mode !== 'singles' && <small>{options(line, language)}</small>}
+      {item.mode !== 'singles' && <small>{options(line, language)}</small>}
       {item.mode === 'singles' && item.individualPackaging && <small>{ko ? '개별 포장' : 'Individually wrapped'}</small>}
       {flavours.length === 1 && <small>{flavours[0][language]}</small>}
       {flavours.length > 1 && flavours.map(f => <div key={f.id} className="au-between au-flavour">

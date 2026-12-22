@@ -1,3 +1,4 @@
+import { auPickupLocation } from '../lib/au-pickup-location'
 import { AU_PUBLIC_NAV } from '../lib/au-public-navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
@@ -16,6 +17,8 @@ export function AuNavigation({
 }) {
   const { t } = useAuLanguage()
   const customer = useCustomerAccount()
+  const { suburb, closure } = auPickupLocation()
+  const studio = closure ? 'SYDNEY' : suburb.toUpperCase()
   const [open, setOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -79,7 +82,7 @@ export function AuNavigation({
         ))}
       </nav>
       <div className="au-v02-actions">
-        <span className="au-v02-studio">MELROSE PARK STUDIO</span>
+        <span className="au-v02-studio">{studio} STUDIO</span>
         {instagram}
         <AuLanguageToggle />
         {customer.enabled && (customer.state.status === 'authenticated' ? <a className="customer-account-nav" href="/account">ACCOUNT</a> : <button className="customer-account-nav" type="button" onClick={customer.openSignIn}>SIGN IN</button>)}
@@ -140,7 +143,7 @@ export function AuNavigation({
               <X size={20} aria-hidden="true" />
             </button>
           </div>
-          <p className="au-v02-menu-location">MELROSE PARK ATELIER · SYDNEY</p>
+          <p className="au-v02-menu-location">{studio} ATELIER{!closure && ' · SYDNEY'}</p>
           <nav className="au-v02-menu-links" aria-label="Mobile navigation">
             {customer.enabled && (customer.state.status === 'authenticated' ? <a href="/account" onClick={()=>setOpen(false)}>{t('MY ACCOUNT','마이 계정')}</a> : <button type="button" className="customer-account-nav" onClick={()=>{setOpen(false);setTimeout(()=>customer.openSignIn(),0)}}>{t('SIGN IN','로그인')}</button>)}
             {primary.map((link) => (

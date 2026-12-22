@@ -7,12 +7,9 @@ import { AuPickupNotice } from "../components/AuPickupNotice";
 import { CardStatus, RenewalPaymentNotice } from "../components/RenewalPaymentNotice";
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
-import { RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 import { KeepsakeCouponNote } from "../components/Keepsakes";
 import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
-import { isChristmasGiftSet, isKeepsake, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, renewalLineSummary, renewalProductName, renewalFinishName, renewalSizeName, priceRenewalOrder } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
-import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
-import { almondPacks } from "../lib/almond-packs";
+import { RENEWAL_OFFERS, renewalSizeName } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { renewalSelectionHref } from "../lib/renewal-cart";
 
@@ -22,66 +19,6 @@ import { CheckoutView } from "../features/au-checkout/CheckoutView";
 import { FulfilmentBar } from "../features/au-checkout/FulfilmentBar";
 import { amount } from "../features/au-checkout/model";
 
-function displaySummary(
-  line: ReturnType<typeof priceRenewalOrder>["lines"][number],
-  lines: ReturnType<typeof priceRenewalOrder>["lines"],
-  ko: boolean,
-) {
-  if (isChristmasGiftSet(line.productId) || isKeepsake(line.productId)) {
-    return highlightPrice(renewalLineSummary(line, { language: ko ? "ko" : "en" }));
-  }
-  const card = [...Object.values(RENEWAL_CARDS).flat(), HALLOWEEN_MERINGUE_CARD]
-    .find((c) => c.offers.includes(line.productId));
-  const parent = lines.find(
-    (l) => l.selection.lineId === line.selection.parentLineId,
-  );
-  const pack = almondPacks[line.productId] || smoreBouquetPacks[line.productId];
-  const isDotCake = card?.id === "dot-cake";
-  // The historical six-slot totals have a different layout. Count by flavour ID.
-  const counts = line.selection.flavourCounts;
-  const composition = (multiplier: number) => {
-    if (!counts) return "";
-    const ids = Object.hasOwn(counts, "mandarin")
-      ? Object.keys(counts) : MOCHI_DISPLAY_FLAVOURS.map(f => f.id);
-    const quantities: Record<string, number> = counts;
-    return ids.filter(id => quantities[id]).map(id =>
-      `${mochiFlavourName(id, ko ? "ko" : "en")} ${quantities[id] * multiplier}`,
-    ).join(", ");
-  };
-  return highlightPrice([
-    isDotCake ? renewalProductName(line, ko ? "ko" : "en") :
-      card && pack ? `${ko ? card.ko : card.en} · ${pack[ko ? "ko" : "en"]}` :
-      ko ? card?.ko || renewalProductName(line, "ko") : renewalProductName(line),
-    renewalSizeName(line.selection.size, ko ? "ko" : "en"),
-    line.selection.chocolateType ? (line.selection.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
-    isDotCake || line.selection.mode ? null : renewalFinishName(line.selection.finish || "basic", ko ? "ko" : "en"),
-    `${line.quantity}${ko ? "팩" : " pack(s)"} / ${line.physicalQuantity}${ko ? "개" : " pieces"}`,
-    line.selection.mode
-      ? `${
-          line.selection.mode === "gift-four"
-            ? (ko ? "박스당 구성: " : "Per box: ") +
-              composition(1)
-            : ko ? "단품" : "Singles"
-        } · ${ko ? "맛별 총수량: " : "Flavour totals: "}${composition(line.quantity)}`
-      : null,
-    parent ? `${ko ? "추가상품:" : "Extra for:"} ${parent.productName}` : null,
-    line.giftBoxCount
-      ? `${ko ? "무료 4구박스" : "Free gift box"} ${line.giftBoxCount}`
-      : null,
-    line.individualPackaging
-      ? `${ko ? "개별포장" : "Individual packaging"} ${line.individualPackagingPieces} · ${formatAudCents(line.individualPackagingFeeCents)}`
-      : null,
-    formatAudCents(line.totalPriceCents),
-  ]
-    .filter(Boolean)
-    .join(" · "));
-}
-
-function highlightPrice(summary: string) {
-  return summary.split(/(AUD \d+\.\d{2})/).map((part, index) =>
-      part.startsWith("AUD ") ? <span className="au-mobile-price" key={index}>{part}</span> : part);
-}
-
 type BagProps = OrderFlowProps & { settings: StoreSettings };
 
 function Bag(props: BagProps) {
@@ -90,7 +27,7 @@ function Bag(props: BagProps) {
     guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
-    retry, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
+    retry, area, today, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
     formElement, byCard, setByCard, offer, cartChanged, reviewBag } = useAuOrderFlow(props);
   if(!cart.ready)return <main className="renewal-page" role="status">{t('Checking your account…','계정을 확인하고 있습니다…')}</main>;
   if (card.panel) {
@@ -136,13 +73,13 @@ function Bag(props: BagProps) {
           {result.individualPackagingFeeCents > 0 && <div><dt>{t("Individual packaging", "개별포장")}</dt><dd>{formatAudCents(result.individualPackagingFeeCents)}</dd></div>}
           <div><dt>{t("Order total", "주문 합계")}</dt><dd>{formatAudCents(result.totalPriceCents)}</dd></div>
         </dl>
-        <AuPickupNotice language={language} />
+        <AuPickupNotice language={language} pickupDate={result.pickupDate} />
         <RenewalPaymentNotice settings={settings} language={language} reservationNumber={result.reservationNumber} />
         <a href="/lookup">{t("Order lookup", "주문 조회")}</a>
       </main>
     );
 
-  const fulfilment = <FulfilmentBar language={language} compact availability={pickup} value={{mode: 'pickup', pickup: choice}}
+  const fulfilment = <FulfilmentBar language={language} area={area} compact availability={pickup} value={{mode: 'pickup', pickup: choice}}
     onChange={onPickup} onRetry={retry} editing={editingTime} setEditing={setEditingTime} />;
   const choose = t('Choose pickup time', '픽업 시간 선택');
   const ready = pickup.kind === 'open' && pickup.slot.kind === 'valid';
@@ -169,6 +106,9 @@ function Bag(props: BagProps) {
             "Your previous selections are saved. Prices and packs have changed; please select them again from the current menu.",
             "이전 선택은 보관되어 있습니다. 가격·구성이 변경되어 현재 메뉴에서 다시 선택해주세요.",
           )}
+          <button type="button" onClick={() => { if (cart.isCurrent()) cart.clear(); }}>
+            {t("Remove previous selections", "이전 선택 삭제")}
+          </button>
         </p>
       )}
   </>;
@@ -187,7 +127,7 @@ function Bag(props: BagProps) {
   return (
     <main className={showForm ? 'au-checkout' : 'au-checkout au-cart-page'}>
       <h1>{checkout ? t("Checkout", "주문서") : t("Your bag", "장바구니")}</h1>
-      {customer.enabled && <p>{customer.state.status === "authenticated" ? `${t("Account bag", "회원 장바구니")} · ${customer.state.identity.loginEmail}` : t("Guest bag", "비회원 장바구니")}</p>}
+      {customer.enabled && !showForm && <p>{customer.state.status === "authenticated" ? `${t("Account bag", "회원 장바구니")} · ${customer.state.identity.loginEmail}` : t("Guest bag", "비회원 장바구니")}</p>}
       {customer.state.status !== "guest" && <GuestCartImport language={language}/>}
       {resume.status==='owner-changed'&&<p role="status">{t('The saved checkout belongs to another account. Sign back in to that account to restore it.','저장된 주문서는 다른 회원의 주문서입니다. 해당 계정으로 다시 로그인하면 복원할 수 있습니다.')}</p>}
 
@@ -196,7 +136,7 @@ function Bag(props: BagProps) {
         <button type="button" onClick={reviewBag}>{t('I have reviewed the current bag','현재 장바구니 확인 완료')}</button>
       </div>}
       {!lines.length ? <>
-        {review}
+        {hasSavedSelections && <div className="au-notice"><h2>{t("Needs your attention", "확인이 필요한 상품")}</h2>{review}</div>}
         {!hasSavedSelections && <p>{t("Your bag is empty. Choose something you would like to enjoy.", "장바구니가 비어 있습니다. 원하는 상품을 골라 담아주세요.")}</p>}
         <a href="/cakes">{t("Explore the menu", "메뉴 보기")}</a>
       </> : showForm ? (
@@ -208,7 +148,7 @@ function Bag(props: BagProps) {
           }}
           account={<CheckoutAccountPrompt language={language} guest={guest} onGuest={setGuest} />}
           formRef={formElement} onSubmit={submit} onChange={onChange} busy={busy}
-          fulfilment={<>{fulfilment}<AuPickupNotice language={language} driver />{notices}</>}
+          fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver />{notices}</>}
           hidePromo={!hasPromoField} promoProps={{
             'aria-describedby': [hasSaleGift && 'almond-gift-coupon-note', hasChristmasSet && 'christmas-gift-coupon-note', hasKeepsake && 'keepsake-coupon-note'].filter(Boolean).join(' ') || undefined,
             'aria-invalid': mustRemoveCode || undefined, pattern: mustRemoveCode ? '' : undefined,
@@ -230,7 +170,7 @@ function Bag(props: BagProps) {
           {!quote && lines.map(line => <p key={line.lineId}>{RENEWAL_OFFERS[line.offerId]?.name}
             <button type="button" onClick={() => actions.onRemove(line.lineId)}>{t('Remove (including attached extras)', '삭제 (연결 추가상품 포함)')}</button></p>)}
         </>}
-          actions={{...actions, details: line => displaySummary(line, quote!.lines, language === 'ko')}}
+          actions={actions}
           action={!editing && pickup.kind === 'open' ? {
             label: ready ? t('Checkout', '주문서') + ' · ' + amount(order.totalCents) : choose,
             run: () => {

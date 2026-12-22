@@ -58,7 +58,8 @@ export function PaveVideoMoment({ videoSrc }: { videoSrc?: string }) {
   </section>
 }
 
-export function AuPaveProductStory({ detail, editorial, language, onOpenCake, relatedContent }: {
+export function AuPaveProductStory({ detail, editorial, language, onOpenCake, relatedContent, pickupArea = 'Sydney' }: {
+  pickupArea?: string
   detail: Pick<CakeDetailData, 'accordions'>; editorial: CakeEditorialContent | null; language: Language; onOpenCake?: (slug: string) => void; relatedContent?: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -122,7 +123,7 @@ export function AuPaveProductStory({ detail, editorial, language, onOpenCake, re
     <section className="au-pave-packaging" data-pave-reveal>
       <div className="au-pave-packaging-photo"><PavePhoto image="packaging" sizes="(max-width: 767px) calc(100vw - 40px), 50vw" /></div>
       <StoryHeading eyebrow="PRESENTATION & TRAVEL" title="READY TO TAKE HOME." />
-      <div className="au-pave-packaging-copy"><p>Your cake, ready for collection in Melrose Park, Sydney.</p><p>Arrange your pick-up with our team after availability is confirmed.</p></div>
+      <div className="au-pave-packaging-copy"><p>Your cake, ready for collection in {pickupArea}.</p><p>Arrange your pick-up with our team after availability is confirmed.</p></div>
     </section>
     <section className="au-pave-practical" data-pave-reveal>
       <StoryHeading eyebrow="SPECIFICATIONS & CARE" title="CAKE DETAILS & ALLERGENS" />

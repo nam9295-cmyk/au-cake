@@ -210,3 +210,49 @@ test("holiday and temporary closure notices appear before and through each windo
     }
   }
 });
+
+test('health preserves date and interval exceptions and rejects malformed policy data', async t => {
+  const health = { contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+    enabled: true, preordersEnabled: true, weekendApproved: true, closedDates: ['2027-01-09'],
+    closedIntervals: { '2027-01-08': [{start: '09:00', end: '11:30'}] } }
+  t.mock.method(functions, 'createExecution', async () => ({responseStatusCode: 200, responseBody: JSON.stringify({ok:true,result:health})}))
+  const caps = await renewalCapabilities()
+  assert.deepEqual(caps.closedDates, health.closedDates)
+  assert.deepEqual(caps.closedIntervals, health.closedIntervals)
+  health.closedIntervals['2027-01-08'][0].end = 'bad'
+  await assert.rejects(renewalCapabilities(), /RENEWAL_UNAVAILABLE/)
+})
+
+test('only the latest health check changes the calendar, retry and focus recheck the saved time', async t => {
+  const { mount } = await import('./family-client-mount.jsx')
+  const { useAuPickup } = await import('../src/features/au-checkout/useAuPickup')
+  const old = {window:globalThis.window, document:globalThis.document}
+  const events = new EventTarget()
+  Object.assign(globalThis, {window:Object.assign(events,{setInterval() {},clearInterval() {}}),document:events})
+  t.after(() => Object.assign(globalThis, old))
+  const pending = []
+  t.mock.method(functions, 'createExecution', () => new Promise((resolve, reject) => pending.push({resolve,reject})))
+  const complete = (enabled: boolean) => ({responseStatusCode: 200, responseBody: JSON.stringify({ok:true,result:{
+    contractVersion:'au-renewal.2026-11.v3', pickupPolicyVersion:RENEWAL_PICKUP_POLICY_VERSION,
+    serverNow:'2027-01-07T00:00:00Z', enabled, preordersEnabled:true, weekendApproved:true,
+  }})})
+  const choice = {date:'2027-01-08',time:'12:00'}
+  const page = mount(() => useAuPickup('guest',[{offerId:'smore-6',lineId:'one',quantity:1}],choice),{})
+  assert.equal(page.render().pickup.kind,'checking')
+  await page.flush()
+  events.dispatchEvent(new Event('focus'))
+  pending[1].resolve(complete(true))
+  await page.flush()
+  pending[0].resolve(complete(false))
+  await page.flush()
+  assert.equal(page.render().pickup.slot.kind,'valid')
+  events.dispatchEvent(new Event('focus'))
+  pending[2].reject(Error('offline'))
+  await page.flush()
+  assert.equal(page.render().pickup.kind,'failed')
+  page.render().retry()
+  assert.equal(page.render().pickup.kind,'checking')
+  pending[3].resolve(complete(true))
+  await page.flush()
+  assert.deepEqual(page.render().pickup.slot.selection,choice)
+})

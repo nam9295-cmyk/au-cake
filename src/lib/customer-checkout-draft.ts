@@ -125,9 +125,10 @@ type Draft = Awaited<ReturnType<CardTransport['createCardOrder']>> & {
   approved: boolean
   cleaned?: boolean
   previousRemovals?: string[]
+  pickup?: { date: string, time: string }
 }
 type Panel = { state: CardState | 'review' | 'checking'; draft?: Draft }
-type Input = Parameters<CardTransport['createCardOrder']>[0] & { orderLines: RenewalSelection[] }
+type Input = Parameters<CardTransport['createCardOrder']>[0] & { orderLines: RenewalSelection[], pickupDate: string, pickupTime: string }
 const database = 'verygood-au-card-checkout-v1'
 
 // A tab-only auth return draft cannot restore a closed tab. Keep the limited
@@ -251,6 +252,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
           }
           const saved = await client.createCardOrder({ ...input, requestId }, token)
           draft = { ...saved, owner, checkoutGuestToken: token, lines: input.orderLines,
+            pickup: { date: input.pickupDate, time: input.pickupTime },
             displayedCents, approved: saved.payableCents === displayedCents }
           await pending(owner, draft)
           grant.current = null

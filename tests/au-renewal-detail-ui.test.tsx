@@ -199,14 +199,14 @@ test("bulk bouquets can be added, merged, increased and edited in the saved bag"
   const bag = render("/cart", "ko", storage);
   assert.ok(bag.includes("스모어 부케 · 5개입"));
   assert.ok(bag.includes("9팩 / 45개"));
-  assert.ok(bag.includes("AUD 198.00"));
+  assert.ok(bag.includes("A$198.00"));
   assert.ok(bag.includes(href.replaceAll("&", "&amp;")));
   assert.match(render(href, "en", storage), /<output[^>]*>9<\/output>/);
   cart.mutate(cart.ticket(), { type: "renewal-replace", id: line.lineId, lines: [{ ...line, offerId: "smore-bouquet-10" }] });
   const edited = render("/cart", "en", storage);
   assert.ok(edited.includes("S’more Bouquet · 10 sticks"));
   assert.ok(edited.includes("9 pack(s) / 90 pieces"));
-  assert.ok(edited.includes("AUD 360.00"));
+  assert.ok(edited.includes("A$360.00"));
   assert.doesNotMatch(edited, /name="promo"/);
 });
 
@@ -283,7 +283,7 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
   const updated = render("/cart", "en", storage);
   assert.ok(updated.includes("Dot Cake · Box of 12"));
   assert.ok(updated.includes("7 pack(s) / 84 pieces"));
-  assert.ok(updated.includes("AUD 483.00"));
+  assert.ok(updated.includes("A$483.00"));
   assert.doesNotMatch(updated, /name="promo"/);
 });
 
@@ -325,20 +325,11 @@ test("keepsakes use bilingual non-food stories, dedicated photos and quantity-on
   }
 })
 
-test("keepsake-only checkout explains exclusions and offers a coupon field only with an eligible food item", t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
-  const storage = memoryStorage()
-  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false })
-  const add = (offerId: string) => cart.mutate(cart.ticket(), { type: "renewal-add", lines: [{ lineId: offerId, offerId, quantity: 1 }] })
-  add("cotton-pouch")
-  add("hogirl-keyring")
-  const only = render("/reserve", "en", storage)
-  assert.match(only, /Keepsakes are excluded/)
-  assert.doesNotMatch(only, /name="promo"|· Basic/)
-  assert.ok(only.includes("A$8.00"))
-  add("dot-cake-1")
-  const mixed = render("/reserve", "ko", storage)
-  assert.match(mixed, /name="promo"/)
-  assert.match(mixed, /aria-describedby="keepsake-coupon-note"/)
-  assert.ok(mixed.includes("A$14.50"))
+test('storefront pickup waits for capabilities before offering any times', t => {
+  t.mock.timers.enable({apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z')})
+  for (const path of ['/cakes', '/cakes/pave-chocolate-cake']) {
+    const html = render(path)
+    assert.match(html, /Checking availability|Check pickup times/)
+    assert.doesNotMatch(html, /Delivery|Recipient|Postcode/)
+  }
 })

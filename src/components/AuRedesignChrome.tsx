@@ -9,10 +9,10 @@ export function AuRedesignHeader({ cartItemCount, home = false }: { cartItemCoun
   return <AuNavigation cartItemCount={cartItemCount} home={home} />
 }
 
-export function AuRedesignFooter() {
+export function AuRedesignFooter({ pickupOnPage = false }: {pickupOnPage?: boolean} = {}) {
   const { t, language } = useAuLanguage()
   const today = getSydneyDateValue()
-  const notices = [
+  const notices = pickupOnPage ? [] : [
     ...RENEWAL_PICKUP_SCHEDULE.specialWindows,
     ...RENEWAL_PICKUP_SCHEDULE.closureWindows,
   ]

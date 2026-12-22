@@ -1,3 +1,5 @@
+import { priceRenewalOrder, type RenewalSelection } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { amount } from '../features/au-checkout/model'
 import type { ReactNode } from "react";
 import { useAuLanguage } from "../lib/au-language";
 
@@ -93,17 +95,27 @@ export function ProductPhoto({
     </div>
   );
 }
+export function ViewBag({ lines }: { lines: readonly RenewalSelection[] }) {
+  const { t } = useAuLanguage()
+  let total = ''
+  try {
+    total = ' · ' + amount(priceRenewalOrder([...lines], {localPreview: true}).totalPriceCents)
+  } catch { /* Leave the bag accessible for review. */ }
+  return <>
+    <div role="status">{t('Added to bag', '담기 완료')}</div>
+    <a className="au-pave-order-button" href="/cart">{t("View bag", "장바구니 보기")}{total}</a>
+  </>
+}
+
 export function PurchaseBar({
   total,
   disabled,
   onAdd,
-  added = false,
   label,
 }: {
   total: string;
   disabled: boolean;
   onAdd: () => void;
-  added?: boolean;
   label?: string;
 }) {
   const { t } = useAuLanguage();
@@ -121,11 +133,6 @@ export function PurchaseBar({
       >
         {label || t("Add to bag", "장바구니에 담기")}
       </button>
-      {added && (
-        <a className="au-pave-view-order" href="/cart">
-          {t("View bag", "장바구니 보기")}
-        </a>
-      )}
     </div>
   );
 }

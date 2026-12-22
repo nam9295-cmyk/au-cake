@@ -132,6 +132,8 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   const [pendingReviewRewardPercent, setPendingReviewRewardPercent] = useState<5 | 10 | null>(null)
   const [language, setLanguageState] = useState<Language>(readStoredLanguage)
   const hasLoadedSettings = useRef(false)
+  const [settingsState, setSettingsState] = useState<'checking' | 'failed' | 'ready'>('checking')
+  const [settingsRetry, setSettingsRetry] = useState(0)
   const cartOriginLinesRef = useRef<CartLine[]>([])
   const [initialLegacyOrigin] = useState(() => legacyOrigin.map(line => ({...line, selection:{...line.selection}})))
   useEffect(() => { cartOriginLinesRef.current = initialLegacyOrigin }, [initialLegacyOrigin])
@@ -169,8 +171,14 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
   useEffect(() => {
     if (!needsStoreSettings || hasLoadedSettings.current) return
     hasLoadedSettings.current = true
-    getSettings().then(setSettings)
-  }, [needsStoreSettings])
+    getSettings({requireResponse: marketConfig.market === 'AU'}).then(next => {
+      setSettings(next)
+      setSettingsState('ready')
+    }).catch(() => {
+      hasLoadedSettings.current = false
+      setSettingsState('failed')
+    })
+  }, [needsStoreSettings, settingsRetry])
 
   useEffect(() => {
     if (marketConfig.market === 'AU' || page !== 'cart' || cartLines.length < 2) return
@@ -313,13 +321,15 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
             <AuRenewalBag
               mode={renewalOrderMode(renewalPath)}
               onNavigate={pushPage}
+              settingsState={settingsState}
+              onRetrySettings={() => { setSettingsState('checking'); setSettingsRetry(n => n + 1) }}
               settings={settings}
               initialPromoCode={sameReservationOwner ? pendingReviewCoupon : ''}
               onInitialPromoConsumed={consumeRenewalCoupon}
             />
           ) : <Catalog path={renewalPath} />}
         </Suspense>
-        <AuRedesignFooter />
+        <AuRedesignFooter pickupOnPage={!['/custom-cakes', '/business'].includes(renewalPath)} />
         <AnalyticsConsentBanner language={language} />
       </div>
     </AuLanguageProvider>

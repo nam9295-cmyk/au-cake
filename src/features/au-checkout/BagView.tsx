@@ -8,7 +8,6 @@ type Props = OrderView & {
   needsReview: boolean
   menuHref?: string
   extraRow?: React.ReactNode
-  feePending?: boolean
   review?: React.ReactNode
   action?: { label: string, run: () => void }
   error?: string

@@ -1,3 +1,4 @@
+import { auPickupLocation } from '../lib/au-pickup-location'
 import { DOT_CAKE_INFORMATION } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { MochiProductStory } from './MochiProductStory'
 import { DotCakeStory } from './DotCake'
@@ -39,6 +40,7 @@ function renewalEditorial(card: RenewalCard, language: Language): CompactCakeEdi
 type StoryProps = {
   card: RenewalCard
   language: Language
+  pickupDate?: string
   productHref?: (card: RenewalCard) => string
 }
 
@@ -55,9 +57,11 @@ function RenewalRelated({ card, language, productHref }: StoryProps) {
   </section>
 }
 
-export function AuRenewalProductStory({ card, language, productHref }: StoryProps) {
+export function AuRenewalProductStory({ card, language, productHref, pickupDate }: StoryProps) {
+  const location = auPickupLocation(pickupDate)
+  const pickupArea = location.closure ? 'Sydney' : location.area
   const ko = language === 'ko'
-  if (card.id === 'mochi') return <MochiProductStory language={language} />
+  if (card.id === 'mochi') return <MochiProductStory pickupArea={pickupArea} language={language} />
   const editorial = renewalEditorial(card, language)
   const features = card.id === 'almond' ? (ko
     ? ['통아몬드', '초콜릿 코팅', '80g 파우치와 60g 삼각박스 · 단품 또는 5+1 · 파우치 2개입 블랙 통과 삼각박스 4개입 선물 박스']
@@ -79,9 +83,10 @@ export function AuRenewalProductStory({ card, language, productHref }: StoryProp
     ],
   }
   const related = <RenewalRelated card={card} language={language} productHref={productHref} />
-  if (card.id === 'pave') return <AuPaveProductStory detail={detail} editorial={editorial} language={language} relatedContent={related} />
+  if (card.id === 'pave') return <AuPaveProductStory pickupArea={pickupArea} detail={detail} editorial={editorial} language={language} relatedContent={related} />
   const presentation = renewalDetailPresentation(card)
-  if (presentation) return <AuDetailStory presentation={presentation} detail={detail} editorial={editorial} language={language} relatedContent={related}
+  if (presentation) return <AuDetailStory presentation={{ ...presentation,
+    packagingNote: (presentation.packagingNote || 'Collection in Melrose Park, Sydney.').replace('Melrose Park, Sydney', pickupArea) }} detail={detail} editorial={editorial} language={language} relatedContent={related}
     packagingPhoto={['gateau-loaf', 'brownie-whole'].includes(card.id) ? <ProductPhoto label={ko ? `${card.ko} 포장` : `${card.en} packaging`} /> : undefined} />
   return <div className="au-pave-story">
     {card.id === 'smore-bouquet' && <section className="renewal-short-story">

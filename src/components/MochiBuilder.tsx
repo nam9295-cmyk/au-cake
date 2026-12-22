@@ -4,6 +4,7 @@ import {
   QuantityStepper,
   ProductPhoto,
   PurchaseBar,
+  ViewBag,
 } from "./ProductOptionControls";
 import { useState } from "react";
 import {
@@ -253,6 +254,11 @@ export function MochiBuilder({
           <p>
             {total(singleCounts)} {t("singles", "개 단품")}
           </p>
+          <details className="au-fold">
+            <summary>{t('Packaging', '포장')}
+              <small>{packaging ? t('Individually wrapped', '개별 포장') + ' +' + money(quote?.individualPackagingFeeCents ?? 0)
+                : t('Standard packaging included', '기본 포장 포함')}</small>
+            </summary>
           <OptionButton
             active={packaging}
             onClick={() => {
@@ -263,6 +269,7 @@ export function MochiBuilder({
             <strong>{t("Individual packaging", "개별포장")}</strong>
             <span>{t("AUD 0.50 per single", "단품 개당 AUD 0.50")}</span>
           </OptionButton>
+          </details>
           {converted.map((box, i) => (
             <p key={box.lineId}>
               {t("Gift box", "선물박스")} {i + 1}:{" "}
@@ -399,7 +406,8 @@ export function MochiBuilder({
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      <button
+      <div className={sticky ? "au-detail-purchase" : undefined}>
+      {added ? <ViewBag lines={cart.renewalLines} /> : <button
         type="button"
         disabled={!quote || allocation !== null}
         onClick={save}
@@ -407,8 +415,9 @@ export function MochiBuilder({
         {saving ? savingLabel : initial
           ? t("Save selection", "구성 저장")
           : t("Add this selection to bag", "이 구성으로 담기")}
-      </button>
-      {sticky && (
+      </button>}
+      </div>
+      {sticky && (added ? <div className="au-pave-sticky-order"><ViewBag lines={cart.renewalLines} /></div> :
         <PurchaseBar
           total={
             quote
@@ -418,7 +427,6 @@ export function MochiBuilder({
           label={saving ? savingLabel : undefined}
           disabled={saving || disabled || !quote || allocation !== null}
           onAdd={save}
-          added={added}
         />
       )}
       {onCancel && (
@@ -430,8 +438,8 @@ export function MochiBuilder({
         <div role="status">
           <p>
             {t(
-              "Added to your bag. Add again for more of the same selection.",
-              "장바구니에 담았습니다. 같은 구성을 더 담을 수 있습니다.",
+              "You can adjust quantities in your bag.",
+              "장바구니에서 수량을 조절할 수 있습니다.",
             )}
           </p>
           <button
@@ -445,7 +453,7 @@ export function MochiBuilder({
           >
             {t("Build a different box", "다른 구성 만들기")}
           </button>{" "}
-          <a href="/cart">{t("View bag", "장바구니 보기")}</a>
+
         </div>
       )}
     </fieldset>
