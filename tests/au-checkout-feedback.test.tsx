@@ -219,3 +219,71 @@ test('AU collection and detail share pickup only and the approved date-aware sto
     assert.doesNotMatch(html, /aria-haspopup="dialog"[^>]*>Check pickup times/)
   }
 })
+
+test('real checkout keeps each optional field mounted exactly once and excludes unsupported data', t => {
+  outsideClosure(t)
+  const html = renderCheckout('en', '/reserve')
+  for (const field of ['email','phone','name','note','promo','privacy','website']) {
+    assert.equal(html.split('name="' + field + '"').length - 1, 1, field)
+  }
+  assert.match(html, /<details class="au-fold"><summary>Order note[\s\S]*?name="note"/)
+  assert.match(html, /<details class="au-fold"><summary>Promo code[\s\S]*?name="promo"/)
+  assert.doesNotMatch(html, /name="recipient"|name="address"|name="mobile"/)
+})
+
+test('missing, expired or mismatched resume requires review and never leaks contact or coupon', async t => {
+  outsideClosure(t)
+  const { saveCheckoutDraft } = await import('../src/lib/customer-checkout-draft')
+  const { CustomerAccountContext, disabledCustomerAccount } = await import('../src/lib/customer-account-context')
+  const store = memoryStorage()
+  const original = {window: globalThis.window, localStorage: globalThis.localStorage}
+  t.after(() => Object.assign(globalThis, original))
+  checkoutSession(t)
+  const flowId = crypto.randomUUID()
+  const cart = JSON.stringify({version:1,lines:[{lineId:'cake',offerId:'pave-cake',size:'6in',quantity:1}]})
+  store.setItem(RENEWAL_CART_KEY, cart)
+  store.setItem(RENEWAL_CART_KEY + ':user:b',cart)
+  const draft = {version:1 as const,kind:'renewal' as const,cartOwner:'guest' as const,flowId,savedAt:Date.now(),requestId:crypto.randomUUID(),
+    returnTo:'/reserve' as const,form:{email:'private@example.invalid',promo:'SAVED123',privacy:true},dirtyFields:['email'],cartSignature:cart,cartSnapshot:JSON.parse(cart).lines,checkoutContext:{}}
+  const path = '/reserve?customerResume=' + flowId
+  const guest = () => renderCheckout('en',path,undefined,false,store)
+  const safe = (html:string) => {
+    assert.doesNotMatch(html, /private@example.invalid|SAVED123|<form/)
+    assert.match(html, /review|Review|another account/)
+  }
+  safe(guest())
+  saveCheckoutDraft(sessionStorage,{...draft,savedAt:Date.now()-1800001})
+  safe(guest())
+  saveCheckoutDraft(sessionStorage,{...draft,cartSignature:'different'})
+  safe(guest())
+  saveCheckoutDraft(sessionStorage,draft)
+  assert.match(guest(), /private@example.invalid/)
+  Object.assign(globalThis,{localStorage:store,window:{location:new URL(path,'http://localhost'),localStorage:store}})
+  const member = () => renderToStaticMarkup(<CustomerAccountContext.Provider value={{...disabledCustomerAccount,enabled:true,
+    state:{status:'authenticated',identity:{userId:'b',loginEmail:'b@example.invalid',profile:{version:1,name:'Member',phone:'',contactEmail:'',language:'en'}}}}}>
+    <CartProvider><AuRenewalShop path="/reserve"/></CartProvider></CustomerAccountContext.Provider>)
+  for (const empty of [false,true]) {
+    if (empty) store.removeItem(RENEWAL_CART_KEY + ':user:b')
+    safe(member())
+    assert.match(member(),/Import guest bag/)
+  }
+  saveCheckoutDraft(sessionStorage,{...draft,cartOwner:'user:a'})
+  safe(member())
+})
+
+test('guest can enter contact without a gate, with one sign-in option only on Checkout', async t => {
+  outsideClosure(t)
+  const { CustomerAccountContext, disabledCustomerAccount } = await import('../src/lib/customer-account-context')
+  const store = memoryStorage()
+  const original = {window:globalThis.window, localStorage:globalThis.localStorage}
+  t.after(() => Object.assign(globalThis,original))
+  store.setItem(RENEWAL_CART_KEY,JSON.stringify({version:1,lines:[{lineId:'one',offerId:'smore-6',quantity:1}]}))
+  for (const path of ['/cart','/reserve']) {
+    Object.assign(globalThis,{localStorage:store,window:{location:new URL(path,'http://localhost'),localStorage:store}})
+    const html = renderToStaticMarkup(<CustomerAccountContext.Provider value={{...disabledCustomerAccount,enabled:true}}>
+      <CartProvider><AuRenewalShop path={path}/></CartProvider></CustomerAccountContext.Provider>)
+    assert.equal(html.match(/>Sign in</g)?.length ?? 0, path === '/cart' ? 0 : 1)
+    assert.doesNotMatch(html,/Continue as Guest/)
+    assert.equal(html.includes('name="email"'),path === '/reserve')
+  }
+})

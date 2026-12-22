@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import { CheckoutAccountPrompt } from "../components/CheckoutAccountPrompt";
@@ -28,7 +29,7 @@ function Bag(props: BagProps) {
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
     retry, area, today, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
-    formElement, byCard, setByCard, offer, cartChanged, reviewBag } = useAuOrderFlow(props);
+    formElement, byCard, setByCard, offer, cartChanged, guestReturn, reviewBag } = useAuOrderFlow(props);
   if(!cart.ready)return <main className="renewal-page" role="status">{t('Checking your account…','계정을 확인하고 있습니다…')}</main>;
   if (card.panel) {
     const { state, draft } = card.panel;
@@ -128,12 +129,19 @@ function Bag(props: BagProps) {
     <main className={showForm ? 'au-checkout' : 'au-checkout au-cart-page'}>
       <h1>{checkout ? t("Checkout", "주문서") : t("Your bag", "장바구니")}</h1>
       {customer.enabled && !showForm && <p>{customer.state.status === "authenticated" ? `${t("Account bag", "회원 장바구니")} · ${customer.state.identity.loginEmail}` : t("Guest bag", "비회원 장바구니")}</p>}
-      {customer.state.status !== "guest" && <GuestCartImport language={language}/>}
+      <GuestCartImport language={language} hideSignIn />
       {resume.status==='owner-changed'&&<p role="status">{t('The saved checkout belongs to another account. Sign back in to that account to restore it.','저장된 주문서는 다른 회원의 주문서입니다. 해당 계정으로 다시 로그인하면 복원할 수 있습니다.')}</p>}
 
       {cartChanged && <div className="au-notice" role="status">
+        {resume.status === 'invalid' || resume.status === 'owner-changed' ?
+          <p>{t('The saved checkout could not be verified. Review your bag before starting again.', '저장된 주문서를 확인할 수 없습니다. 장바구니를 검토하고 다시 시작해 주세요.')}</p> :
         <p>{t('Your bag changed. Your form is saved. Review the current items before sending.','장바구니의 상품이 변경되었습니다. 주문서는 보관했습니다. 현재 상품을 확인한 뒤 보내주세요.')}</p>
-        <button type="button" onClick={reviewBag}>{t('I have reviewed the current bag','현재 장바구니 확인 완료')}</button>
+        }
+        {guestReturn && cart.guestAlreadyImported && !!lines.length &&
+          <button type="button" onClick={() => reviewBag(true)}>{t('Use guest details with this bag', '이 장바구니에 비회원 입력 내용 복원')}</button>}
+        <button type="button" onClick={() => reviewBag()}>{guestReturn
+          ? t('Continue without guest details', '비회원 입력 내용 없이 계속')
+          : t('I have reviewed the current bag','현재 장바구니 확인 완료')}</button>
       </div>}
       {!lines.length ? <>
         {hasSavedSelections && <div className="au-notice"><h2>{t("Needs your attention", "확인이 필요한 상품")}</h2>{review}</div>}
@@ -146,7 +154,8 @@ function Bag(props: BagProps) {
             setContact(current => ({customerName: patch.name ?? current.customerName, customerPhone: patch.phone ?? current.customerPhone, customerEmail: patch.email ?? current.customerEmail}));
             setExtras(current => ({note: patch.note ?? current.note, promo: patch.promo ?? current.promo, privacy: patch.privacy ?? current.privacy}));
           }}
-          account={<CheckoutAccountPrompt language={language} guest={guest} onGuest={setGuest} />}
+          account={<CheckoutAccountPrompt inline language={language} guest={guest} onGuest={setGuest} />}
+          otherFields={<input name="website" type="text" tabIndex={-1} hidden autoComplete="off" aria-hidden="true" />}
           formRef={formElement} onSubmit={submit} onChange={onChange} busy={busy}
           fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver />{notices}</>}
           hidePromo={!hasPromoField} promoProps={{
@@ -171,7 +180,7 @@ function Bag(props: BagProps) {
             <button type="button" onClick={() => actions.onRemove(line.lineId)}>{t('Remove (including attached extras)', '삭제 (연결 추가상품 포함)')}</button></p>)}
         </>}
           actions={actions}
-          action={!editing && pickup.kind === 'open' ? {
+          action={!editing && !cartChanged && pickup.kind === 'open' ? {
             label: ready ? t('Checkout', '주문서') + ' · ' + amount(order.totalCents) : choose,
             run: () => {
               if (!cart.isCurrent()) return;
@@ -187,7 +196,10 @@ function Bag(props: BagProps) {
 }
 export default function AuRenewalBag(props: BagProps) {
   const cart = useCart();
-  if (!cart.ready) return <LoadingOrder />;
+  // Keep the same owner's order mounted while the provider refreshes on focus.
+  const [mountedOwner, setMountedOwner] = useState(cart.ready ? cart.checkoutOwner : null);
+  if (cart.ready && mountedOwner !== cart.checkoutOwner) setMountedOwner(cart.checkoutOwner);
+  if (!cart.ready && mountedOwner !== cart.checkoutOwner) return <LoadingOrder />;
   return <Bag key={cart.checkoutOwner} {...props} />;
 }
 

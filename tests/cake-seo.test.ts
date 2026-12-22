@@ -59,9 +59,9 @@ test('renewal menu and current detail routes use AU self canonicals', () => {
 
 test('homepage owns the approved Sydney chocolate cake metadata', () => {
   const config = getSeoConfig('/')
-  assert.equal(config.title, 'Chocolate Cakes Sydney | Melrose Park Pickup | verygood chocolate')
+  assert.equal(config.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(config.description, homeCopy.description)
-  assert.match(config.description, /4-inch Pavé.*Brownie Basque.*Melrose Park, Sydney/)
+  assert.match(config.description, /4-inch Pavé.*Brownie Basque.*pickup in Sydney/)
   assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
   const organization = config.structuredData?.find((entry) => entry['@type'] === 'Organization')
   const faq = config.structuredData?.find((entry) => entry['@type'] === 'FAQPage')

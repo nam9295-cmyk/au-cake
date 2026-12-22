@@ -166,6 +166,11 @@ test('changing the payment radio never breaks an account sign-in draft or persis
   const cart = { checkoutOwner: 'guest', owner: 'guest', ready: true, isCurrent: () => true,
     renewalLines: [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }],
     lines: [], paveReselectionLines: [], almondReselectionLines: [] }
+  const { readCustomerCart } = await import('../src/lib/customer-cart-storage')
+  const { RENEWAL_CART_KEY } = await import('../src/lib/renewal-cart')
+  const saved = JSON.stringify({version:1,lines:cart.renewalLines})
+  localStorage.getItem = key => key === RENEWAL_CART_KEY ? saved : null
+  cart.renewalLines = readCustomerCart(localStorage, 'guest').renewalLines
   const context = ctx => ctx === CustomerAccountContext ? account : ctx === AuLanguageContext ? { language: 'en' } : cart
   const bag = mount(BagPage, { mode: 'checkout', settings: DEFAULT_SETTINGS }, context).render()
   const page = mount(bag.type, bag.props, context)
@@ -177,6 +182,8 @@ test('changing the payment radio never breaks an account sign-in draft or persis
   const draft = capture()
   assert.equal(saveCheckoutDraft({ setItem() {} }, draft).ok, true)
   assert.doesNotMatch(JSON.stringify(draft), /checkoutGuestToken|payment|stripe/i)
+  localStorage.getItem = () => null
+  assert.throws(capture, /AUTH_DRAFT_UNAVAILABLE/)
 })
 
 test('dismissal rechecks the same refunded/expired attempt and drops only its pending record, never the cart', async t => {
@@ -234,4 +241,99 @@ test('dismissal rechecks the same refunded/expired attempt and drops only its pe
     assert.equal(saved, undefined)
     assert.equal(removes, 0)
   }
+})
+
+async function checkoutReturn(t, owner = 'guest') {
+  const { useAuOrderFlow } = await import('../src/features/au-checkout/useAuOrderFlow')
+  const { RENEWAL_CART_KEY } = await import('../src/lib/renewal-cart')
+  const { readCustomerCart } = await import('../src/lib/customer-cart-storage')
+  const { CUSTOMER_DRAFT_PREFIX, checkoutCallbackTarget } = await import('../src/lib/customer-checkout-draft')
+  const { writePickup } = await import('../src/features/au-checkout/pickup-preference')
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
+  t.mock.method(globalThis, 'FormData', function (target) { return target })
+  const original = { window: globalThis.window, document: globalThis.document,
+    localStorage: globalThis.localStorage, sessionStorage: globalThis.sessionStorage }
+  t.after(() => Object.assign(globalThis, original))
+  const memory = () => {
+    const data = new Map()
+    return { getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,v), removeItem: k => data.delete(k) }
+  }
+  const handlers = { addEventListener() {}, removeEventListener() {}, setInterval() {}, clearInterval() {}, setTimeout() {}, clearTimeout() {} }
+  const history = { replaceState(_, __, url) { window.location = new URL(url, window.location) } }
+  Object.assign(globalThis, { document: handlers, window: { ...handlers, history }, sessionStorage: memory(), localStorage: memory() })
+  const raw = JSON.stringify({version:1, lines:[{lineId:'one',offerId:'smore-6',quantity:1}]})
+  localStorage.setItem(RENEWAL_CART_KEY, raw)
+  if (owner !== 'guest') localStorage.setItem(RENEWAL_CART_KEY + ':' + owner, raw)
+  const { renewalLines } = readCustomerCart(localStorage, owner)
+  const flowId = crypto.randomUUID()
+  const fields = { name:'Guest Name', email:'return@example.invalid', phone:'', note:'Saved note', promo:'TEST', privacy:true }
+  const choice = {date:'2027-02-12', time:'10:30'}
+  writePickup(owner, {date:'2027-02-13',time:'11:00'})
+  const draft = { version:1, kind:'renewal', savedAt:Date.now(), flowId, cartOwner:'guest', returnTo:'/cart', requestId,
+    form:{...fields, ...choice}, dirtyFields:Object.keys(fields), cartSignature:raw, cartSnapshot:renewalLines, checkoutContext:{} }
+  assert.equal(saveCheckoutDraft(sessionStorage, draft).ok, true)
+  window.location = new URL(checkoutCallbackTarget(sessionStorage,flowId) + '&lang=en', 'http://localhost')
+  let cart = { checkoutOwner:owner, owner, ready:true, isCurrent:()=>true, renewalLines,
+    lines:[], paveReselectionLines:[], almondReselectionLines:[], guestAlreadyImported:false }
+  let capture
+  const account = { ...disabledCustomerAccount, enabled:true, registerCheckout(read) { capture=read } }
+  if (owner !== 'guest') account.state = {status:'authenticated', identity:{profile:{name:'Member',phone:'0400000000',contactEmail:'member@example.invalid'}}}
+  const context = ctx => ctx === CustomerAccountContext ? account : ctx === AuLanguageContext ? { language:'en' } : cart
+  const page = mount(useAuOrderFlow, {mode:'bag'}, context)
+  const controls = new Map(Object.entries({...fields, privacy:'on'}))
+  return { page, cart, publish: () => { cart = { ...cart } }, controls, choice, draft, capture:()=>capture(), key:CUSTOMER_DRAFT_PREFIX+flowId }
+}
+
+test('cancelled sign-in returns to the legacy guest draft, consuming it only after the form is applied', async t => {
+  const { page, choice, controls, key, capture, publish } = await checkoutReturn(t)
+  const flow = page.render()
+  assert.ok(flow.showForm)
+  assert.equal(flow.byCard,false)
+  assert.deepEqual(flow.choice,choice)
+  flow.formElement.current = new Map()
+  await page.flush()
+  assert.ok(sessionStorage.getItem(key))
+  flow.formElement.current = controls
+  // The cart provider publishes again when the identity check settles.
+  publish()
+  page.render()
+  await page.flush()
+  assert.equal(page.render().checkout,true)
+  assert.equal(capture().requestId,requestId)
+  assert.equal(capture().returnTo,'/reserve')
+  assert.equal(capture().cartOwner,'guest')
+  assert.equal(sessionStorage.getItem(key),null)
+  assert.equal(window.location.href,'http://localhost/reserve?lang=en')
+})
+
+test('member checkout requires import and explicit review before using guest details, even with an identical bag', async t => {
+  const { page, cart, controls, choice, key } = await checkoutReturn(t,'user:member')
+  await page.flush()
+  assert.ok(page.render().guestReturn)
+  assert.equal(page.render().showForm,false)
+  page.render().reviewBag(true)
+  assert.equal(page.render().showForm,false)
+  cart.guestAlreadyImported = true
+  assert.equal(page.render().contact.customerName,'Member')
+  page.render().reviewBag(true)
+  const flow = page.render()
+  assert.ok(flow.showForm)
+  assert.deepEqual(flow.choice,choice)
+  assert.equal(flow.contact.customerName,'Guest Name')
+  assert.equal(flow.contact.customerPhone,'')
+  assert.equal(flow.extras.note,'Saved note')
+  assert.equal(JSON.parse(sessionStorage.getItem(key)).cartOwner,'user:member')
+  flow.formElement.current = controls
+  await page.flush()
+  assert.equal(page.render().contact.customerPhone,'') // Intentionally cleared by the guest.
+  assert.equal(page.render().contact.customerName,'Guest Name')
+  assert.equal(sessionStorage.getItem(key),null)
+  assert.equal(window.location.href,'http://localhost/reserve?lang=en')
+})
+
+test('a guest draft cannot authorize a member restore by copying a matching account signature', async t => {
+  const { draft } = await checkoutReturn(t,'user:member')
+  const { loadOrderDraft } = await import('../src/features/au-checkout/renewal-draft')
+  saveCheckoutDraft(sessionStorage, {...draft, cartSignature:'user:member\n'+draft.cartSignature})
+  assert.notEqual(loadOrderDraft('user:member').status, 'restored')
 })

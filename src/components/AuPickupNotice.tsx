@@ -23,7 +23,7 @@ export function AuPickupNotice({
       {RENEWAL_PICKUP_SCHEDULE.closureWindows
         .filter(({ endDate }) => today <= endDate)
         .map(({ startDate, notice }) => <p key={`closure-${startDate}`}>{notice[language]}</p>)}
-      {!location.closure && <p>{location.area}</p>}
+      {!driver && !location.closure && <p>{location.area}</p>}
       <p>{copy.hours}</p>
       {driver && <details><summary>{language === 'ko' ? '직접 기사를 보내시나요?' : 'Sending your own driver?'}</summary><p>{copy.driver}</p></details>}
     </div>

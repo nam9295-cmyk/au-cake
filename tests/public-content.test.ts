@@ -12,7 +12,7 @@ import {
 
 test('typed AU public content exposes the approved home contract', () => {
   assert.equal(AU_SITE_ORIGIN, 'https://au.verygood-chocolate.com')
-  assert.equal(AU_PUBLIC_CONTENT.home.title, 'Chocolate Cakes Sydney | Melrose Park Pickup | verygood chocolate')
+  assert.equal(AU_PUBLIC_CONTENT.home.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(AU_PUBLIC_CONTENT.home.h1, 'Made-to-Order Chocolate Cakes in Sydney')
   assert.equal('ctas' in AU_PUBLIC_CONTENT.home, false)
   assert.equal('orderingSteps' in AU_PUBLIC_CONTENT.home, false)

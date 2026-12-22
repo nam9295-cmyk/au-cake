@@ -5,7 +5,7 @@ import {CustomerAccountContext,disabledCustomerAccount} from './lib/customer-acc
 import {CUSTOMER_AUTH_CHANGED_EVENT,CUSTOMER_AUTH_NOTICE_KEY,publishCustomerAuthChange,publishCustomerAuthStorageNotice} from './lib/customer-account-config'
 import {getCustomerOrders,getCustomerOrder} from './lib/customer-orders'
 import type {CustomerAuthState,CustomerProfile,CustomerCheckoutDraft,CustomerOrdersStatus,CustomerOrderService} from './lib/customer-account-types'
-import {saveCustomerSignInReturn} from './lib/customer-checkout-draft'
+import {saveCustomerSignInReturn,saveCheckoutForRefresh} from './lib/customer-checkout-draft'
 import {CustomerSignInDialog} from './components/CustomerSignInDialog'
 import type {Language} from './lib/i18n'
 const defaultAuth=createCustomerAuth()
@@ -110,6 +110,16 @@ export function CustomerAccountProvider({children,enabled=appwriteConfig.custome
     if(!authAvailable)void refresh()
   },refresh,saveProfile,signOut,registerCheckout,invalidateSession}:disabledCustomerAccount,[enabled,ordersStatus,state,getOrders,getOrder,authAvailable,refresh,saveProfile,signOut,registerCheckout,invalidateSession])
   return <CustomerAccountContext.Provider value={value}>{children}{enabled&&open&&<CustomerSignInDialog auth={auth} language={language} available={authAvailable} onClose={()=>setOpen(false)} onGuest={()=>checkoutGuest.current?.()} onAuthenticated={identity=>{
-    if(active.current&&openingIntent===intent.current){epoch.current++;authChecking.current=false;identityUser.current=identity.userId;resetOrders();setState({status:'authenticated',identity});setOpen(false);notify()}
+    if(active.current&&openingIntent===intent.current){
+      // Email sign-in stays in this document. Use the same owner-checked flow as the redirect return.
+      try {
+        const draft=checkout.current?.()
+        if(draft?.kind==='renewal' && draft.cartOwner==='guest' && draft.returnTo==='/reserve'){
+          const href=saveCheckoutForRefresh(sessionStorage,draft,window.location.href)
+          if(href)window.history.replaceState(window.history.state,'',href)
+        }
+      } catch { /* A failed draft save must not change authentication. */ }
+      epoch.current++;authChecking.current=false;identityUser.current=identity.userId;resetOrders();setState({status:'authenticated',identity});setOpen(false);notify()
+    }
   }} onGoogle={startGoogle}/>}</CustomerAccountContext.Provider>
 }

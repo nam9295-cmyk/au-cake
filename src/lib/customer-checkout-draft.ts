@@ -43,7 +43,7 @@ export function readAccountReturn(storage:DraftStorage,flowId:string,now=Date.no
 }
 export function saveCustomerSignInReturn(storage:DraftStorage,value:{flowId:string;savedAt:number;pathname:string;draft?:CustomerCheckoutDraft}):boolean {
  if(value.draft)return saveCheckoutDraft(storage,value.draft).ok
- const cartOnly=value.pathname==='/cart'||value.pathname==='/cart/'
+ const cartOnly=['/cart','/cart/','/cart.html'].includes(value.pathname)
  return saveAccountReturn(storage,{flowId:value.flowId,savedAt:value.savedAt,returnTo:cartOnly?'/cart':'/account',...(cartOnly?{cartOnly:true}:{} )})
 }
 export function saveCheckoutDraft(storage:DraftStorage,draft:CustomerCheckoutDraft):{ok:true}|{ok:false} {
@@ -96,7 +96,7 @@ export function readCheckoutResume(kind:'renewal'|'legacy',owner:CartOwner='gues
   }catch{return {status:'invalid'}}
 }
 export function acknowledgeCheckoutResume(draft:CustomerCheckoutDraft) {
-  try{clearCheckoutDraft(sessionStorage,draft.flowId);const url=new URL(window.location.href);if(url.searchParams.get('customerResume')===draft.flowId){url.searchParams.delete('customerResume');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}}catch{/* The form is already restored; retry acknowledgement on a later mount. */}
+  try{clearCheckoutDraft(sessionStorage,draft.flowId);const url=new URL(window.location.href);if(url.searchParams.get('customerResume')===draft.flowId){url.searchParams.delete('customerResume');window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)}}catch{/* The form is already restored; retry acknowledgement on a later mount. */}
 }
 export function restoreCheckoutForm<T extends Record<string,string|number|boolean>>(defaults:T,draft?:CustomerCheckoutDraft):T {
   const next={...defaults}

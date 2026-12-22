@@ -48,7 +48,8 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   :is(button, a, input, select, textarea, summary) { scroll-margin-block: 88px calc(16px + var(--action-height, 0px)); }
   dialog { --action-height: 0px; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-  input { display: block; margin-top: 4px; width: 100%; border-color: #899e95; }
+  input[hidden] { display: none; }
+  input:not([hidden]) { display: block; margin-top: 4px; width: 100%; border-color: #899e95; }
   .au-primary {
     display: inline-flex;
     align-items: center;

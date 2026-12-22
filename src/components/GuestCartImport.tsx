@@ -11,10 +11,10 @@ function ImportChoice({cart,language}:{cart:ReturnType<typeof useCart>;language:
   {error&&<p role="alert">{error}</p>}
  </>
 }
-export function GuestCartImport({language}:{language:'en'|'ko'}){
+export function GuestCartImport({language,hideSignIn=false}:{language:'en'|'ko'; hideSignIn?:boolean}){
  const cart=useCart(),customer=useCustomerAccount(),ko=language==='ko'
  if(!customer.enabled||!cart.ready)return null
- const guest=customer.state.status==='guest'
+ const guest=!hideSignIn&&customer.state.status==='guest'
  if(!guest&&!cart.canImportGuest&&!cart.guestAlreadyImported&&!cart.storageError)return null
  return <div className="customer-checkout-prompt">
   {guest&&<><p>{ko?'로그인하면 다음 주문에 정보를 자동입력할 수 있어요. 비회원으로도 계속 이용할 수 있습니다.':'Sign in to save your details for your next order. You can also continue as a guest.'}</p><button type="button" onClick={customer.openSignIn}>{ko?'로그인':'Sign in'}</button></>}

@@ -321,6 +321,7 @@ function App({ Catalog = AuRenewalCatalog }: { Catalog?: ComponentType<{ path: s
             <AuRenewalBag
               mode={renewalOrderMode(renewalPath)}
               onNavigate={pushPage}
+              onResume={() => setPathname(window.location.pathname)}
               settingsState={settingsState}
               onRetrySettings={() => { setSettingsState('checking'); setSettingsRetry(n => n + 1) }}
               settings={settings}
