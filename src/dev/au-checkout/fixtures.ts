@@ -13,9 +13,6 @@ export function previewQuote(lines: RenewalSelection[], now = new Date('2027-01-
   return lines.length ? priceRenewalOrder(lines, { localPreview: true, now }) : null
 }
 
-export function previewPayment(showResult: (completed: boolean) => void) {
-  return () => showResult(true)
-}
 
 export const mochi: RenewalSelection = {
   lineId: 'demo-mochi', offerId: 'mochi', mode: 'singles', quantity: 1,

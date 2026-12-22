@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RENEWAL_NAV } from '../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import type { RenewalSelection } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { PaymentResult } from './PaymentResult'
+import {
+  blankDraft, paymentCases, previewPayment, previewPromo, toggleMember,
+  type PaymentCase, type PaymentState,
+} from './payment'
 import { Menu } from './Menu'
 import { ProductView } from '../../features/au-checkout/ProductView'
 import { cardFor, cards, defaultItem, orderTotal, productPath, removeGroup, replaceGroup } from '../../features/au-checkout/products'
@@ -11,11 +16,10 @@ import { fulfilmentReady, pendingDelivery, pickupAvailability, switchMode } from
 import { amount, type Fulfilment } from '../../features/au-checkout/model'
 import type { Language } from '../../lib/i18n'
 import {
-  deliveryDemo, initialBag, mochi, previewPayment, previewQuote, scenarios, scenarioTime, type Scenario,
+  deliveryDemo, initialBag, mochi, previewQuote, scenarios, scenarioTime, type Scenario,
 } from './fixtures'
 
 const readPath = () => window.location.hash.slice(1) || '/cakes'
-const emptyContact = { email: '', name: '', phone: '' }
 
 export function PreviewApp() {
   const [route, setPath] = useState(readPath)
@@ -25,20 +29,36 @@ export function PreviewApp() {
   const [limit, setLimit] = useState(false)
   const [revision, setRevision] = useState(0)
   const [lines, setLines] = useState(() => initialBag(path))
-  const [contact, setContact] = useState(emptyContact)
+  const [draft, setDraft] = useState(blankDraft)
+  const [result, setResult] = useState<PaymentState>('form')
+  const [priceChanged, setPriceChanged] = useState(false)
   const [language, setLanguage] = useState<Language>('en')
   const [scenario, setScenario] = useState<Scenario>('Open')
   const [fulfilment, setFulfilment] = useState<Fulfilment>({ mode: 'pickup' })
   const [afterCutOff, setAfterCutOff] = useState(false)
   const [offline, setOffline] = useState(false)
-  const [completed, setCompleted] = useState(false)
+
+  function changePayment(name: PaymentCase) {
+    setPriceChanged(name === 'Price changed')
+    setDraft({ ...draft, method: name === 'Transfer' ? 'transfer' : 'card', acceptedPrice: false })
+    setResult(name === 'Checking' ? 'checking' : name === 'Cancelled' ? 'cancelled' : name === 'Expired' ? 'expired' : 'form')
+  }
+
+  function showResult(state: PaymentState) {
+    setResult(state)
+    window.scrollTo(0, 0)
+  }
+
+  function recheck() {
+    setResult('form')
+    setDraft(prev => ({ ...prev, acceptedPrice: false }))
+  }
 
   useEffect(() => {
     function navigate() {
       setPath(readPath())
       setEditingTime(false)
       setLimit(false)
-      setCompleted(false)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', navigate)
@@ -46,7 +66,7 @@ export function PreviewApp() {
   }, [])
 
   function changeScenario(next: Scenario) {
-    setCompleted(false)
+    recheck()
     setOffline(next === 'Offline')
     if (next === 'Offline') return
     setScenario(next)
@@ -64,12 +84,13 @@ export function PreviewApp() {
     setEditingTime(false)
     setLimit(false)
     if (editId) window.location.hash = path
-    setContact(emptyContact)
+    setDraft(blankDraft)
+    setPriceChanged(false)
     setScenario('Open')
     setFulfilment({ mode: 'pickup' })
     setAfterCutOff(false)
     setOffline(false)
-    setCompleted(false)
+    setResult('form')
   }
 
   const ko = language === 'ko'
@@ -81,7 +102,9 @@ export function PreviewApp() {
     : lines.find(line => line.lineId === editId && card.offers.includes(line.offerId)))
   const hasMochi = lines.some(line => line.lineId === mochi.lineId)
   const now = useMemo(() => scenarioTime(scenario, afterCutOff), [scenario, afterCutOff])
-  const quote = useMemo(() => previewQuote(lines, now), [lines, now])
+  const promo = useMemo(() => previewPromo(lines, now, draft.promo, draft.checkPromo),
+    [lines, now, draft.promo, draft.checkPromo])
+  const quote = useMemo(() => promo.quote ?? previewQuote(lines, now), [lines, now, promo.quote])
   const pickup = fulfilment.pickup
   const availability = useMemo(() => {
     // Include the viewed offer for timing only. No product is added by navigation.
@@ -104,7 +127,7 @@ export function PreviewApp() {
     }
     setLimit(false)
     setLines(next)
-    setCompleted(false)
+    recheck()
     return true
   }
   const actions = {
@@ -126,12 +149,15 @@ export function PreviewApp() {
     run: () => { if (ready) window.location.hash = '/reserve'; else setEditingTime(true) },
   } : undefined
   const closed = availability.kind === 'closed'
+  const adjustment = priceChanged && checkout && quote ? Math.min(200, totalCents) : 0
+  const paymentCase = ['handoff', 'paid', 'transfer'].includes(result) ? '' : result === 'checking' ? 'Checking' : result === 'cancelled' ? 'Cancelled' : result === 'expired' ? 'Expired'
+    : priceChanged ? 'Price changed' : draft.method === 'transfer' ? 'Transfer' : 'Card'
   const heading = bag ? (ko ? '장바구니' : 'Your bag') : checkout ? (ko ? '주문서' : 'Checkout')
     : card?.[language] ?? RENEWAL_NAV.find(item => item.href === '/cakes')![language]
 
   const summary = <FulfilmentBar compact={!!card || bag || checkout} editing={editingTime} setEditing={setEditingTime}
     language={language} availability={availability} deliveryDemo={deliveryDemo}
-    value={fulfilment} onChange={value => { setFulfilment(value); setCompleted(false) }} onRetry={() => setOffline(false)} />
+    value={fulfilment} onChange={value => { setFulfilment(value); recheck() }} onRetry={() => setOffline(false)} />
   const bagView = <BagView {...order} error={error} actions={actions} feeCents={fee} needsReview={needsReview} action={action} />
 
   return (
@@ -144,15 +170,20 @@ export function PreviewApp() {
               {scenarios.map(name => <option key={name}>{name}</option>)}
             </select>
           </label>
+          <label>Payment preview
+            <select value={paymentCase} onChange={e => changePayment(e.target.value as PaymentCase)}>
+              <option value="" disabled>Choose another preview</option>
+              {paymentCases.map(name => <option key={name}>{name}</option>)}
+            </select>
+          </label>
           {scenario === 'Cut-off' && <button onClick={() => {
             setAfterCutOff(!afterCutOff)
-            setCompleted(false)
+            recheck()
           }}>{afterCutOff ? '20:00 → 19:59' : '19:59 → 20:00'}</button>}
           <button onClick={() => {
-            setLines(hasMochi ? lines.filter(line => line.lineId !== mochi.lineId) : [...lines, mochi])
-            setCompleted(false)
+            update(hasMochi ? lines.filter(line => line.lineId !== mochi.lineId) : [...lines, mochi])
           }}>{hasMochi ? 'Remove mochi' : 'Add mochi'}</button>
-          <button aria-pressed={needsReview} onClick={() => setNeedsReview(!needsReview)}>Changed item</button>
+          <button aria-pressed={needsReview} onClick={() => { setNeedsReview(!needsReview); recheck() }}>Changed item</button>
           <button onClick={() => setLanguage(ko ? 'en' : 'ko')}>{ko ? 'EN' : 'KO'}</button>
           <button onClick={reset}>Reset</button>
           <p>{now.toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short' })} Sydney · Try Chatswood 2067 for delivery.</p>
@@ -165,11 +196,16 @@ export function PreviewApp() {
       </nav>
       <main className={bag ? 'au-cart-page' : undefined}>
         {!card && <h1>{heading}</h1>}
-        {summary}
+        {(!checkout || closed || !quote || needsReview) && summary}
         {bag || checkout ? (
-          bag || !quote || closed || needsReview ? bagView : (
-            <CheckoutView {...order} contact={contact} onContact={setContact}
-              canSubmit={!completed && ready} onPayment={previewPayment(setCompleted)} />
+          bag || !quote || closed || needsReview ? bagView : result !== 'form' ? (
+            <PaymentResult state={result} language={language} totalCents={totalCents - adjustment} onChange={showResult} />
+          ) : (
+            <CheckoutView {...order} totalCents={totalCents - adjustment} feeCents={fee} adjustment={adjustment}
+              draft={draft} onDraft={setDraft} onMember={() => setDraft(toggleMember(draft))}
+              fulfilment={summary} canSubmit={ready && !editingTime} promoStatus={promo.status}
+              choose={!ready && availability.kind === 'open' ? choose : undefined}
+              onChoose={() => setEditingTime(true)} onPayment={() => showResult(previewPayment(draft.method))} />
           )
         ) : card ? (
           <ProductView key={route + revision} language={language} card={card} editing={editing}

@@ -328,3 +328,75 @@
     .au-action .au-primary { flex-basis: 100%; }
   }
 }
+
+.au-checkout {
+  .au-checkout-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .au-fields { display: grid; gap: 26px; align-content: start; }
+  .au-fields .au-compact { margin: 0; border-bottom: none; padding-bottom: 0; }
+  .au-fields label { display: block; font-size: 15px; font-weight: 600; }
+  .au-fields :is(.au-check, .au-options label) { display: flex; }
+  .au-fields :is(input, textarea, select) { font-size: 16px; font-weight: 450; }
+  .au-fields .au-fold[open] { padding-bottom: 16px; }
+  .au-fields .au-fold label { margin: 8px 0 14px; }
+  .au-contact { gap: 14px; max-width: none; }
+  .au-contact .au-between { flex-wrap: wrap; gap: 4px; }
+  .au-contact .au-text { font-size: 14px; }
+  .au-contact > small { margin-top: -12px; }
+  textarea { width: 100%; resize: vertical; margin-top: 4px; padding: 12px; border: 1px solid #899e95; border-radius: 6px; font: inherit; }
+  .au-payment {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    legend { font-size: 21px; font-weight: 750; padding: 0 0 14px; }
+    .au-options { grid-template-columns: 1fr; gap: 10px; }
+    .au-options label { font-size: 16px; padding: 14px; gap: 12px; }
+  }
+  .au-consent .au-fold { border-top: none; font-size: 14px; }
+  .au-error { display: block; color: #8c3525; font-weight: 600; margin-top: 6px; }
+  [aria-invalid=true] { border-color: #8c3525; }
+  .au-summary {
+    min-width: 0;
+    summary {
+      cursor: pointer;
+      list-style: none;
+      border-block: 1px solid var(--line);
+      padding: 14px 0;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '+'; }
+    [open] summary::after { content: '−'; }
+    .au-breakdown {
+      padding: 16px 0;
+      display: grid;
+      gap: 14px;
+      h2 { display: none; }
+      .au-between > div { flex: 1; }
+      .au-between > span:last-child { white-space: nowrap; }
+      .au-total { margin: 0; border-top: 1px solid var(--line); padding-top: 14px; font-weight: 750; }
+    }
+  }
+  .au-change { padding: 16px; background: #eef4ef; display: grid; gap: 10px; }
+  .au-change > strong { font-size: 21px; }
+  .au-result { display: grid; max-width: 540px; gap: 18px; padding-block: 24px; border-top: 1px solid var(--line); }
+  .au-result > strong { font-size: 22px; }
+  @media (min-width: 960px) {
+    .au-checkout-form { grid-template-columns: minmax(0, 1fr) clamp(340px, 32vw, 400px); column-gap: 8%; }
+    .au-fields { grid-column: 1; grid-row: 1; }
+    .au-summary {
+      grid-column: 2;
+      align-self: start;
+      position: sticky;
+      top: 16px;
+      max-height: calc(100dvh - 116px);
+      overflow: auto;
+      padding: 8px 8px 8px 24px;
+      border-left: 1px solid var(--line);
+      summary { display: none; }
+      .au-breakdown { padding-top: 0; }
+      .au-breakdown h2 { display: block; }
+    }
+  }
+}

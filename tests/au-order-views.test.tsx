@@ -3,14 +3,23 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BagView } from '../src/features/au-checkout/BagView'
 import { CheckoutView } from '../src/features/au-checkout/CheckoutView'
-import { initialBag, previewPayment, previewQuote } from '../src/dev/au-checkout/fixtures'
+import { initialBag, previewQuote } from '../src/dev/au-checkout/fixtures'
+import { blankDraft, previewPayment, previewPromo, toggleMember } from '../src/dev/au-checkout/payment'
+import { PaymentResult } from '../src/dev/au-checkout/PaymentResult'
+import { checkoutErrors } from '../src/features/au-checkout/checkout'
+import { amount, dateLabel, timeLabel } from '../src/features/au-checkout/model'
+import { orderTotal, replaceGroup, removeGroup } from '../src/features/au-checkout/products'
+import { deliveryDemo } from '../src/dev/au-checkout/fixtures'
+import { checkDelivery, switchMode } from '../src/features/au-checkout/availability'
 
 const quote = previewQuote(initialBag('/cart'))
 const actions = { onEdit: () => {}, onRemove: () => {}, onQuantity: () => {} }
 const order = { actions, needsReview: false, feeCents: 0, language: 'en' as const, quote, totalCents: quote!.totalPriceCents }
+
 const checkout = {
-  ...order, contact: { email: '', name: '', phone: '' },
-  onContact: () => {}, canSubmit: true, onPayment: () => {},
+  ...order, draft: { ...toggleMember(blankDraft), privacy: true },
+  onDraft: () => {}, canSubmit: true, onPayment: () => {}, onMember: () => {},
+  onChoose: () => {}, fulfilment: null, promoStatus: 'none' as const, adjustment: 0,
 }
 
 test('only direct bag and checkout entries seed the two catalog items', () => {
@@ -33,7 +42,7 @@ test('bag renders priced items without contact inputs', () => {
 test('checkout renders exactly one email, name and phone in order', () => {
   for (const language of ['en', 'ko'] as const) {
     const html = renderToStaticMarkup(<CheckoutView {...checkout} language={language} />)
-    assert.deepEqual(Array.from(html.matchAll(/<input\b[^>]*\bname="([^"]+)"/g), m => m[1]), ['email', 'name', 'phone'])
+    assert.deepEqual(Array.from(html.matchAll(/<input\b[^>]*\bname="(email|name|phone)"/g), m => m[1]), ['email', 'name', 'phone'])
     assert.doesNotMatch(html, /<form[^>]+action=|cc-number/)
   }
 })
@@ -43,18 +52,15 @@ test('preview submission prevents navigation and invokes only the local callback
   const complete = t.mock.fn()
   const preventDefault = t.mock.fn()
   for (const canSubmit of [false, true]) {
-    const form = CheckoutView({ ...checkout, canSubmit, onPayment: previewPayment(complete) })
+    const form = CheckoutView({ ...checkout, canSubmit, onPayment: () => complete(previewPayment('card')) })
     form.props.onSubmit({ preventDefault })
     assert.equal(complete.mock.callCount(), Number(canSubmit))
   }
   assert.equal(preventDefault.mock.callCount(), 2)
   assert.equal(request.mock.callCount(), 0)
+  assert.equal(complete.mock.calls[0].arguments[0], 'handoff')
 })
 
-import { amount, dateLabel, timeLabel } from '../src/features/au-checkout/model'
-import { orderTotal, replaceGroup, removeGroup } from '../src/features/au-checkout/products'
-import { deliveryDemo } from '../src/dev/au-checkout/fixtures'
-import { checkDelivery, switchMode } from '../src/features/au-checkout/availability'
 
 test('calendar labels preserve the date and localise midnight, noon and afternoon', () => {
   assert.equal(dateLabel('2027-01-08', 'en'), 'Fri 8 Jan')
@@ -82,4 +88,49 @@ test('editing keeps the parent in place, updates strawberry pricing and removes 
   assert.equal(previewQuote(updated)?.lines[1].discountCents, 35)
   assert.deepEqual(removeGroup(updated, 'cake'), later)
   assert.deepEqual(removeGroup(updated, 'extra'), [larger, ...later])
+})
+
+test('member fill respects cleared and edited fields, mobile and consent are validated', () => {
+  const draft = toggleMember({ ...blankDraft, name: 'Demo A', touched: { email: true, name: true } })
+  assert.equal(draft.name, 'Demo A')
+  assert.equal(draft.email, '')
+  assert.ok(draft.phone)
+  const errors = checkoutErrors({ ...draft, phone: '123' }, 'none', false, 'en')
+  assert.deepEqual(Object.keys(errors), ['email','phone','privacy'])
+  assert.deepEqual(checkoutErrors(checkout.draft, 'none', false, 'en'), {})
+})
+
+test('promo stays pending until validated and discounts only eligible items', () => {
+  const sample = initialBag('/cart')
+  const now = new Date('2027-01-07T10:00:00+11:00')
+  assert.equal(previewPromo(sample, now, 'DEMO10', false).status, 'pending')
+  assert.equal(previewPromo(sample, now, 'other', true).status, 'invalid')
+  assert.equal(previewPromo([sample[0]], now, 'DEMO10', true).status, 'invalid')
+  const applied = previewPromo(sample, now, 'DEMO10', true)
+  assert.equal(applied.status, 'verified')
+  assert.equal(applied.quote?.totalPriceCents, 3580)
+})
+
+test('changed price needs new consent, transfer details only follow a simulated request', () => {
+  const draft = { ...checkout.draft, method: 'transfer' as const }
+  const html = renderToStaticMarkup(<CheckoutView {...checkout} draft={draft} adjustment={200} totalCents={3500} />)
+  assert.match(html, /Send request · A\$35.00/)
+  assert.match(html, /A\$37.00/)
+  assert.doesNotMatch(html, /VG-DEMO|transfer@example\.invalid|Transfer reference|Copy reference/)
+  assert.ok(checkoutErrors(draft, 'none', true, 'en').acceptedPrice)
+  assert.equal(previewPayment(draft.method), 'transfer')
+})
+
+test('preview payment states keep handoff, interruption, cancellation, receipt and transfer distinct', () => {
+  for (const [state, message] of [
+    ['handoff','Simulated Stripe checkout'], ['checking','Check status again'],
+    ['cancelled','Payment cancelled'], ['expired','Payment expired'],
+    ['paid','Payment received'], ['transfer','Copy reference'],
+  ] as const) {
+    const html = renderToStaticMarkup(<PaymentResult state={state} language="en" totalCents={3700} onChange={() => {}} />)
+    assert.ok(html.includes(message))
+    assert.doesNotMatch(html, /Continue to Stripe|Send request|cc-number/)
+    if (state === 'paid') assert.match(html, /Awaiting store confirmation/)
+    if (state === 'transfer') assert.match(html, /VG-DEMO/)
+  }
 })
