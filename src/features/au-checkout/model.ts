@@ -20,7 +20,9 @@ export type PickupOptions = {
   kind: 'open'
   estimated: boolean
   slot: SlotState
+  minDate: string
   dates: string[]
+  hasSlots: (date: string) => boolean
   timesFor: (date: string) => string[]
 }
 export type OrderAvailability =

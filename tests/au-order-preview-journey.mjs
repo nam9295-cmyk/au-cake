@@ -67,6 +67,40 @@ export async function previewJourney(page, width, directory) {
     }
   }
 
+  let sharedShadow
+  async function selected(selector, filled = false) {
+    const styles = await page.evaluate(q => [...document.querySelectorAll(q)].map(node => {
+      const css = getComputedStyle(node)
+      return { shadow: css.boxShadow, border: css.borderTopColor, background: css.backgroundColor }
+    }), selector)
+    check(styles.length > 0, 'Expected a selection for ' + selector)
+    for (const { shadow, border, background } of styles) {
+      sharedShadow ??= shadow
+      check(shadow === sharedShadow && shadow.includes('rgba(237, 197, 196, 0.') && !shadow.includes('inset'), selector + ' shadow ' + shadow)
+      check(border === 'rgb(31, 90, 70)' && background === (filled ? border : 'rgb(255, 255, 255)'), selector + ' colours')
+    }
+  }
+  const mode = '.au-modes label:has(:checked)'
+  const payment = '.au-payment label:has(:checked)'
+  const day = '.au-calendar-day[aria-pressed=true]'
+  const time = '.au-times button[aria-pressed=true]'
+  const verifyMonth = async (month, first) => {
+    await page.waitForSelector('.weekend-calendar-header')
+    const result = await page.evaluate(label => {
+      const header = document.querySelector('.weekend-calendar-header')
+      const days = [...document.querySelectorAll('.au-calendar-day')]
+      return {
+        label: header.querySelector('strong').textContent === label,
+        min: header.querySelector('button').disabled,
+        targets: days.length >= 28 && days.every(d => d.offsetWidth >= 44 && d.offsetHeight >= 44),
+        columns: getComputedStyle(document.querySelector('.weekend-calendar-grid')).gridTemplateColumns.split(' ').length,
+        top: header.getBoundingClientRect().top,
+      }
+    }, month)
+    check(result.label && result.min === first && result.targets && result.columns === 7, month + JSON.stringify(result))
+    return result.top
+  }
+
   await page.goto(base + 'cakes')
   await page.cdp('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 })
   await page.cdp('Network.enable')
@@ -125,8 +159,89 @@ export async function previewJourney(page, width, directory) {
     }
     await shot(label + '-ko')
     await language('en')
+    if (path === 'cakes') {
+      await selected(mode)
+      await click('.au-modes label:last-child')
+      await shot('menu-delivery-en')
+      await selected(mode)
+      await language('ko')
+      await shot('menu-delivery-ko')
+      await language('en')
+    }
+    if (path === pave) {
+      await show('.au-pave-size-options')
+      await shot('options-en')
+      await selected('.au-pave-purchase .cake-detail-option.is-selected')
+      await language('ko')
+      await shot('options-ko')
+      await language('en')
+    }
+    if (path === 'reserve') {
+      await show('.au-payment')
+      await shot('payment-en')
+      await selected(payment)
+      await click('.au-payment label:last-child')
+      await shot('payment-transfer-en')
+      await selected(payment)
+      await language('ko')
+      await show('.au-payment')
+      await shot('payment-transfer-ko')
+      await selected(payment)
+      await language('en')
+    }
     await audit()
   }
+
+  await enter('cart')
+  await button('Choose pickup time')
+  const top = await verifyMonth('January 2027', true)
+  check(await page.evaluate(() => document.querySelector('button[aria-label^="2027-01-07"]').disabled), 'Unavailable weekday')
+  await shot('calendar-en')
+  await selected('.au-picker ' + mode)
+  await selected(day, true)
+  await button('9:00 am')
+  await button('Next month')
+  check(Math.abs(await verifyMonth('February 2027', false) - top) < 1, 'Month controls moved')
+  check(await page.evaluate(() => document.querySelector('dialog footer .au-primary').disabled), 'Hidden choice cannot be applied')
+  await click('button[aria-label="2027-02-12"]')
+  await see('Available times · Fri 12 Feb')
+  check(await page.evaluate(() => document.querySelector('dialog footer .au-primary').disabled &&
+    !document.querySelector('.au-times [aria-pressed=true]')), 'New date must clear previous time')
+  await button('9:30 am')
+  await shot('february-en')
+  await selected(day, true)
+  await selected(time, true)
+  await button('Apply')
+  await see('Fri 12 Feb · 9:30 am')
+  await shot('february-bag')
+  await language('ko')
+  await button('변경')
+  await verifyMonth('2027년 2월', false)
+  await shot('february-ko')
+  await selected(day, true)
+  await selected(time, true)
+  await button('다음 달')
+  await verifyMonth('2027년 3월', false)
+  await click('button[aria-label="2027-03-12"]')
+  await button('10:30')
+  await shot('times-ko')
+  await button('취소')
+  await see('09:30')
+  await language('en')
+  for (const close of ['Close', 'Escape']) {
+    await button('Change')
+    await verifyMonth('February 2027', false)
+    await button('Previous month')
+    await verifyMonth('January 2027', true)
+    await click('button[aria-label="2027-01-08"]')
+    await button('10:30 am')
+    if (close === 'Close') await button('Close')
+    else await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('.au-picker'))
+    await observe()
+    await see('Fri 12 Feb · 9:30 am')
+  }
+  await audit()
 
   await enter(pave)
   await button('Next product photo')
@@ -137,6 +252,7 @@ export async function previewJourney(page, width, directory) {
   await button('Check pickup times')
   await button('10:30 am')
   await shot('picker')
+  await selected(time, true)
   await button('Apply')
   await see('Fri 8 Jan · 10:30 am')
   check(await page.evaluate(() => document.querySelector('.au-pave-photo-labels').innerText.includes('Fri 8 Jan · 10:30 am')), 'Pickup label')
@@ -147,6 +263,7 @@ export async function previewJourney(page, width, directory) {
   await click('button[aria-label*="Cream"][aria-label$="increase"]')
   await show('.renewal-extras-grid')
   await shot('extras')
+  await selected('.renewal-extra-card.is-selected')
   await click(extras)
   await see('+A$6.65')
   await see('AUD 99.65')
@@ -185,6 +302,7 @@ export async function previewJourney(page, width, directory) {
   await see('AUD 19.00')
   await show('.mochi-flavours')
   await shot('mochi-flavours')
+  await selected('.mochi-flavour.is-selected')
   await show(packaging)
   await shot('packaging')
   await click(action + ' button')

@@ -47,13 +47,21 @@ export function pickupAvailability(
   const estimated = !lines.length
   const items = estimated ? general : lines
   const today = sydneyDateValue(now)
+  const hasSlots = (date: string) => hasRenewalPickupSlot(items, date, now, settings)
   const timesFor = (date: string) => renewalPickupSlots(items, date, now, settings)
-  const dates: string[] = []
-  // A bounded list for the picker, independent of the validator's booking horizon.
-  for (let day = 0; day < 60 && dates.length < 12; day++) {
-    const date = calendarDay(today, day)
-    if (hasRenewalPickupSlot(items, date, now, settings)) dates.push(date)
+
+  // Seed suggestions from a full week, allowing for date-specific exceptions.
+  // The calendar always queries the policy directly for its visible month.
+  const upcomingDates = (after: string) => {
+    const result: string[] = []
+    for (let offset = 1, remaining = 7; remaining > 0; offset++) {
+      const date = calendarDay(after, offset)
+      if (hasSlots(date)) result.push(date)
+      if (!activeAuClosureWindow(date) && !settings.closedDates?.includes(date) && !settings.closedIntervals?.[date]) remaining--
+    }
+    return result
   }
+  const dates = upcomingDates(today)
 
   let slot: SlotState = { kind: 'unset' }
   if (choice) {
@@ -63,21 +71,16 @@ export function pickupAvailability(
       if (!dates.includes(choice.date)) dates.push(choice.date)
     } catch (error) {
       const reason = reasonFor(error, items, choice.date, today)
-      const alternatives: PickupChoice[] = []
-      for (const date of dates) {
-        if (date < choice.date) continue
-        const times = timesFor(date).filter(time => date > choice.date || time > choice.time)
-        alternatives.push(...times.slice(0, 2).map(time => ({ date, time })))
-        if (alternatives.length) break
-      }
-      if (!alternatives.length && dates.length) {
-        const date = dates.at(-1)!
-        alternatives.push({ date, time: timesFor(date).at(-1)! })
-      }
+      // Search from the requested day even when it is months beyond the initial week.
+      const later = choice.date > today && !(error instanceof Error && error.message === 'INVALID_PICKUP_DATE')
+      const sameDay = later ? timesFor(choice.date).filter(time => time > choice.time) : []
+      const date = sameDay.length ? choice.date : (later ? upcomingDates(choice.date) : dates)[0]
+      const times = sameDay.length ? sameDay : date ? timesFor(date) : []
+      const alternatives = times.slice(0, 2).map(time => ({ date, time }))
       slot = { kind: 'invalid', previous: choice, reason, alternatives }
     }
   }
-  return { kind: 'open', estimated, slot, dates, timesFor }
+  return { kind: 'open', estimated, slot, minDate: today, dates, hasSlots, timesFor }
 }
 
 // Preview only. No area, price or delivery schedule is enabled without an injected demo policy.

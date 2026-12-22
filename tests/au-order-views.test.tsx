@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Children, isValidElement, type ReactNode } from 'react'
+import { PickupCalendar, SlotPicker } from '../src/features/au-checkout/SlotPicker'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BagView } from '../src/features/au-checkout/BagView'
 import { CheckoutView } from '../src/features/au-checkout/CheckoutView'
@@ -186,4 +188,61 @@ test('the bag and checkout both identify Korean products and pack quantities', (
     assert.match(html, /스모어스틱 · 6개입/)
     assert.match(html, /파베초콜릿 · 하트 통 100g/)
   }
+})
+
+test('SlotPicker opens the Sydney month with weekday labels, disabled dates and times below the calendar', () => {
+  const availability = pickupAvailability(initialBag('/cart'), new Date('2027-01-07T10:00:00+11:00'),
+    { enabled: true, closedDates: ['2027-01-09'] })
+  assert.equal(availability.kind, 'open')
+  const render = (language: 'en' | 'ko') => renderToStaticMarkup(
+    <SlotPicker availability={availability} language={language} onCancel={() => {}} onApply={() => {}} />)
+  const html = render('en')
+  assert.ok(html.includes('January 2027'))
+  assert.match(html, /aria-label="Previous month" disabled/)
+  assert.match(html, /aria-label="Next month"/)
+  assert.match(html, /Sun<.*Mon<.*Tue<.*Wed<.*Thu<.*Fri<.*Sat</)
+  assert.match(html, /aria-label="2027-01-08" aria-pressed="true"/)
+  for (const date of ['2027-01-06', '2027-01-09', '2027-01-11']) {
+    assert.ok(html.split('<button').some(part => part.split('>')[0].includes(date) && part.split('>')[0].includes('disabled')))
+  }
+  assert.match(html, /Unavailable dates are shown in grey.*Available times.*10:30 am/)
+  assert.doesNotMatch(html, /More dates|Fewer dates/)
+  assert.match(render('ko'), /2027년 1월.*다음 달.*일<.*토<.*픽업 시간은 시드니 기준입니다.*가능한 시간/)
+})
+
+test('changing months and picking a new day clears the previous time until a new slot is selected', () => {
+  const availability = pickupAvailability(initialBag('/cart'), new Date('2027-01-07T10:00:00+11:00'), { enabled: true })
+  assert.equal(availability.kind, 'open')
+  let month = '2027-01'
+  let value = { date: '2027-01-08', time: '10:30' }
+  function click(name: string) {
+    const calendar = PickupCalendar({
+      availability, language: 'en', month, value, times: availability.timesFor(value.date),
+      onMonthChange: next => { month = next }, onChange: next => { value = next },
+    })
+    let clicked = false
+    function visit(node: ReactNode) {
+      Children.forEach(node, child => {
+        if (!isValidElement<React.ComponentProps<'button'>>(child)) return
+        const props = child.props
+        if (child.type === 'button' && (props['aria-label'] ?? props.children) === name) {
+          assert.ok(!props.disabled)
+          props.onClick!({ currentTarget: { scrollIntoView() {} } } as React.MouseEvent<HTMLButtonElement>)
+          clicked = true
+        } else visit(props.children)
+      })
+    }
+    visit(calendar)
+    assert.ok(clicked, name)
+  }
+  click('Next month')
+  assert.equal(month, '2027-02')
+  click('2027-02-12')
+  assert.deepEqual(value, { date: '2027-02-12', time: '' })
+  click('11:00 am')
+  assert.deepEqual(value, { date: '2027-02-12', time: '11:00' })
+  const restored = pickupAvailability(initialBag('/cart'), new Date('2027-01-07T10:00:00+11:00'), { enabled: true }, value)
+  assert.equal(restored.kind, 'open')
+  const html = renderToStaticMarkup(<SlotPicker language="en" availability={restored} onCancel={() => {}} onApply={() => {}} />)
+  assert.match(html, /February 2027.*aria-label="2027-02-12" aria-pressed="true".*aria-pressed="true">11:00 am/)
 })

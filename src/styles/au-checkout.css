@@ -13,11 +13,31 @@ html {
 
 main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 0 48px; }
 
-.au-checkout {
+/* Selection is shared with the storefront components only in this preview entry. */
+.au-checkout, .au-product-detail {
   --green: #1F5A46;
+  --selected-pink-shadow: 0 6px 16px -2px rgb(237 197 196 / 58%), 0 2px 6px rgb(237 197 196 / 38%);
+}
+
+.au-product-detail .au-pave-purchase :is(.cake-detail-option, .renewal-extra-card, .mochi-flavour).is-selected,
+.au-checkout :is(.au-modes, .au-options) label:has(:checked) {
+  border-color: var(--green);
+  background: #fff;
+  box-shadow: var(--selected-pink-shadow);
+}
+.au-product-detail .au-pave-purchase :is(.au-pave-size-options, .renewal-option-grid, .renewal-extras-grid, .mochi-flavours) {
+  row-gap: 12px;
+}
+@media (min-width: 768px) {
+  .au-product-detail .au-pave-thumbnails button[aria-pressed=true] {
+    border-color: var(--green);
+    box-shadow: var(--selected-pink-shadow);
+  }
+}
+
+.au-checkout {
   --ink: #352F31;
   --line: #E8E4E5;
-  --accent: #EDC5C4;
   --warn: #8F493B;
   background: #fff;
   color: var(--ink);
@@ -97,12 +117,12 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   .au-fulfilment {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(300px, .8fr);
-    gap: 10px 32px;
+    gap: 16px 32px;
     align-items: center;
   }
   .au-modes {
     display: flex;
-    gap: 6px;
+    gap: 12px;
     grid-column: 2;
     label {
       display: flex;
@@ -116,7 +136,6 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
       border: 1px solid var(--line);
       font-weight: 700;
     }
-    label:has(:checked) { border-color: var(--green); background: #fbefef; }
     input[type=radio] {
       min-height: 18px;
       min-width: 18px;
@@ -172,6 +191,8 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     background: white;
 
     &[open] { display: flex; flex-direction: column; }
+    /* Keep the month controls still while the user browses without a date. */
+    &:has(.au-calendar) { height: min(88dvh, 740px); }
     &::backdrop { background: rgb(18 45 35 / 42%); }
     header, footer {
       display: flex;
@@ -185,22 +206,35 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     h2 { font-size: 22px; }
     h3 { margin: 16px 0 10px; font-size: 16px; }
     p { font-size: 14px; }
-    .au-picker-body { overflow-y: auto; overscroll-behavior: contain; padding: 12px 20px 20px; }
-    .au-dates, .au-times {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      button { padding: 8px 4px; font-size: 15px; }
+    .au-picker-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 24px; }
+    .au-calendar {
+      gap: 6px;
+      .weekend-calendar-header { display: grid; align-items: center; text-align: center; }
+      .weekend-calendar-nav { line-height: 1; }
+      .weekend-calendar-weekdays, .weekend-calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 6px clamp(0px, (100vw - 340px) / 6, 6px);
+        text-align: center;
+      }
+      .weekend-calendar-weekdays { font-weight: 700; }
+      .au-calendar-day { min-width: 0; }
+      .au-calendar-day:disabled { background: transparent; color: #89898a; font-weight: 400; }
+      .weekend-calendar-note { margin-top: 6px; font-size: 13px; }
     }
-    .au-times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    [aria-pressed=true] {
+    .au-times {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px 10px;
+      button { padding: 8px 4px; font-size: 15px; scroll-margin-block: 18px; }
+      button[aria-pressed=true]::before { content: '✓ '; }
+    }
+    :is(.au-calendar-day, .au-times button)[aria-pressed=true] {
       border-color: var(--green);
       background: var(--green);
       color: white;
-      box-shadow: inset 0 -3px var(--accent);
-      &::before { content: '✓ '; }
+      box-shadow: var(--selected-pink-shadow);
     }
-    .au-more { border: none; padding-inline: 0; text-decoration: underline; text-underline-offset: 4px; }
     footer {
       border-top: 1px solid var(--line);
       padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -208,15 +242,16 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     }
   }
   @media (max-width: 760px) {
-    .au-fulfilment { grid-template-columns: 1fr; gap: 8px; }
+    .au-fulfilment { grid-template-columns: 1fr; gap: 14px; }
     .au-fulfilment > * { grid-column: 1; grid-row: auto; }
     .au-location { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     .au-picker {
       margin: auto 0 0;
       max-height: 90dvh;
+      &:has(.au-calendar) { height: 90dvh; }
       .au-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       header, footer, .au-picker-body { padding-inline: 16px; }
-      .au-dates button { font-size: 14px; }
+      .au-calendar { margin-inline: min(0px, (100vw - 340px) / 2); }
     }
   }
 }
@@ -291,7 +326,7 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
       background: white; border: 1px solid var(--line); border-radius: 0;
       padding: 10px; min-height: 52px; cursor: pointer; font-size: 15px;
     }
-    label:has(:checked) { border-color: var(--green); box-shadow: inset 0 -3px var(--accent); font-weight: 700; }
+    label:has(:checked) { font-weight: 700; }
   }
   :is(.au-options, .au-check) input {
     width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex: none; margin: 0;
@@ -332,7 +367,7 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     margin: 0;
     border: 0;
     legend { font-size: 21px; font-weight: 750; padding: 0 0 14px; }
-    .au-options { grid-template-columns: 1fr; gap: 10px; }
+    .au-options { grid-template-columns: 1fr; gap: 14px; }
     .au-options label { font-size: 16px; padding: 14px; gap: 12px; }
   }
   .au-consent .au-fold { border-top: none; font-size: 14px; }

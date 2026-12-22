@@ -101,3 +101,36 @@ test('Delivery requires a separate checked area, address and window. Edits inval
   assert.equal(fulfilmentReady(restored, changed), false)
   assert.equal(fulfilmentReady(restored, availability), true)
 })
+
+test('Sydney calendar availability remains live beyond the initial suggestions and over a month ahead', () => {
+  const available = pickupAvailability(lines, open, policy)
+  assert.equal(available.kind, 'open')
+  assert.equal(available.minDate, '2027-01-07')
+  for (const date of ['2027-02-12', '2027-04-09', '2028-01-05']) {
+    assert.ok(!available.dates.includes(date))
+    assert.equal(available.hasSlots(date), true)
+    assert.ok(available.timesFor(date).includes('10:30'))
+    const selected = pickupAvailability(lines, open, policy, { date, time: '10:30' })
+    assert.equal(selected.kind, 'open')
+    assert.equal(selected.slot.kind, 'valid')
+  }
+  for (const date of ['2027-01-06', '2027-02-11']) {
+    assert.equal(available.hasSlots(date), false)
+    assert.deepEqual(available.timesFor(date), [])
+  }
+})
+
+test('long closures and later invalid bookings suggest the next service day, never a past date', () => {
+  const closedDates = Array.from({ length: 70 }, (_, i) => new Date(Date.UTC(2027, 0, 8 + i)).toISOString().slice(0, 10))
+  const available = pickupAvailability(lines, open, { ...policy, closedDates })
+  assert.equal(available.kind, 'open')
+  assert.equal(available.dates[0], '2027-03-19')
+  const blocked = '2027-04-09'
+  const changed = pickupAvailability(lines, open, {
+    ...policy, closedIntervals: { [blocked]: [{ start: '09:00', end: '20:15' }] },
+  }, { date: blocked, time: '10:30' })
+  assert.equal(changed.kind, 'open')
+  assert.equal(changed.hasSlots(blocked), false)
+  assert.equal(changed.slot.kind, 'invalid')
+  assert.deepEqual(changed.slot.alternatives[0], { date: '2027-04-10', time: '09:00' })
+})
