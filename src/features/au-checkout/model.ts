@@ -43,6 +43,12 @@ export type FulfilmentMode = Fulfilment['mode']
 
 export function dateLabel(date: string, language: Language) {
   return new Intl.DateTimeFormat(language === 'ko' ? 'ko-KR' : 'en-AU', {
-    timeZone: 'Australia/Sydney', weekday: 'short', month: 'short', day: 'numeric',
-  }).format(new Date(date + 'T00:00:00Z'))
+    timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric',
+  }).format(new Date(date + 'T00:00:00Z')).replace(',', '')
+}
+
+export function timeLabel(time: string, language: Language) {
+  if (language === 'ko') return time
+  const hour = Number(time.slice(0, 2))
+  return (hour % 12 || 12) + time.slice(2) + (hour < 12 ? ' am' : ' pm')
 }

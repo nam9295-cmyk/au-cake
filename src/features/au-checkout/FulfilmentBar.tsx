@@ -3,8 +3,8 @@ import { renewalPickupCopy } from '../../../appwrite-functions/reservation-api/s
 import type { Language } from '../../lib/i18n'
 import { checkDelivery, pendingDelivery, switchMode } from './availability'
 import {
-  amount, dateLabel, type DeliveryDemoPolicy, type DeliveryDemoState, type Fulfilment,
-  type OrderAvailability, type PickupChoice, type SlotReason,
+  amount, dateLabel, timeLabel, type DeliveryDemoPolicy, type DeliveryDemoState, type Fulfilment,
+  type OrderAvailability, type PickupOptions, type PickupChoice, type SlotReason,
 } from './model'
 import { SlotPicker } from './SlotPicker'
 
@@ -15,6 +15,9 @@ type Props = {
   onChange: (value: Fulfilment) => void
   onRetry: () => void
   deliveryDemo?: DeliveryDemoPolicy
+  compact?: boolean
+  editing: boolean
+  setEditing: (open: boolean) => void
 }
 
 const warnings: Record<SlotReason, Record<Language, string>> = {
@@ -35,18 +38,16 @@ function DeliveryFields({ language, delivery, policy, onEdit, onPickup }: {
   const ko = language === 'ko'
   const { suburb, postcode, feeCents } = delivery
   return (
-    <form className="au-delivery" autoComplete="off" onSubmit={event => {
-      event.preventDefault()
-      if (delivery.status !== 'eligible') onEdit(checkDelivery(delivery, policy))
-    }}>
+    <div className="au-delivery">
       <label>{ko ? '지역' : 'Suburb'}
-        <input required value={suburb} onChange={event => onEdit(pendingDelivery({ suburb: event.target.value, postcode }))} />
+        <input autoComplete="off" value={suburb} onChange={event => onEdit(pendingDelivery({ suburb: event.target.value, postcode }))} />
       </label>
       <label>{ko ? '우편번호' : 'Postcode'}
-        <input required inputMode="numeric" maxLength={4} pattern="[0-9]{4}" value={postcode}
+        <input autoComplete="off" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" value={postcode}
           onChange={event => onEdit(pendingDelivery({ suburb, postcode: event.target.value }))} />
       </label>
-      {delivery.status !== 'eligible' && <button type="submit">{ko ? '지역 확인' : 'Check area'}</button>}
+      {delivery.status !== 'eligible' && <button type="button" disabled={!suburb.trim() || !/^[0-9]{4}$/.test(postcode)}
+        onClick={() => onEdit(checkDelivery(delivery, policy))}>{ko ? '지역 확인' : 'Check area'}</button>}
       <p role="status">
         {feeCents === null ? (ko ? '배송비 미정' : 'Delivery fee pending') :
           feeCents === 0 ? (ko ? '무료 배송' : 'Free delivery') :
@@ -60,28 +61,60 @@ function DeliveryFields({ language, delivery, policy, onEdit, onPickup }: {
       )}
       {delivery.status === 'eligible' && <>
         <label>{ko ? '배송 주소 (가상 주소만 입력)' : 'Address (fictional only)'}
-          <input required value={delivery.address} onChange={event => onEdit({ ...delivery, address: event.target.value })} />
+          <input autoComplete="off" value={delivery.address} onChange={event => onEdit({ ...delivery, address: event.target.value })} />
         </label>
         <label>{ko ? '배송 시간대 (시드니 시간)' : 'Delivery window (Sydney time)'}
-          <select required value={delivery.window} onChange={event => onEdit({ ...delivery, window: event.target.value })}>
+          <select value={delivery.window} onChange={event => onEdit({ ...delivery, window: event.target.value })}>
             <option value="">{ko ? '시간대 선택' : 'Choose a window'}</option>
             {delivery.windows.map(window => <option key={window}>{window}</option>)}
           </select>
         </label>
       </>}
-    </form>
+    </div>
   )
 }
 
-export function FulfilmentBar({ language, availability, value, onChange, onRetry, deliveryDemo }: Props) {
+function Modes({ value, language, onChange }: Pick<Props, 'value' | 'language' | 'onChange'>) {
   const ko = language === 'ko'
-  const [picking, setPicking] = useState(false)
+  return (
+        <div className="au-modes" role="radiogroup" aria-label={ko ? '수령 방법' : 'Order method'}>
+          <label><input type="radio" name="fulfilment" checked={value.mode === 'pickup'} onChange={() => onChange(switchMode(value, 'pickup'))} />
+            {ko ? '픽업' : 'Pickup'}</label>
+          <label><input type="radio" name="fulfilment" checked={value.mode === 'delivery'}
+            onChange={() => onChange(switchMode(value, 'delivery'))} />
+            {ko ? '배송' : 'Delivery'}</label>
+        </div>
+  )
+}
+
+function EditFulfilment({ value, language, availability, onChange, deliveryDemo, setEditing }: Props & { availability: PickupOptions }) {
+  const [draft, setDraft] = useState(value)
+  function commit(next: Fulfilment) {
+    onChange(next)
+    setEditing(false)
+  }
+  const delivery = draft.mode === 'delivery' ? draft.delivery : null
+  return <SlotPicker language={language} availability={availability}
+    modes={deliveryDemo && <Modes language={language} value={draft} onChange={setDraft} />}
+    delivery={delivery && deliveryDemo ? {
+      fields: <DeliveryFields language={language} policy={deliveryDemo} delivery={delivery}
+        onEdit={next => setDraft({ mode: 'delivery', delivery: next, pickup: value.pickup })}
+        onPickup={() => setDraft(switchMode(draft, 'pickup'))} />,
+      ready: delivery.status === 'eligible' && !!delivery.address.trim() && !!delivery.window,
+      apply: () => commit(draft),
+    } : undefined}
+    onCancel={() => setEditing(false)} onApply={pickup => commit({ mode: 'pickup', pickup })} />
+}
+
+export function FulfilmentBar(props: Props) {
+  const { language, availability, value, onChange, onRetry, deliveryDemo, editing, setEditing } = props
+  const ko = language === 'ko'
   const trigger = useRef<HTMLButtonElement>(null)
   const copy = renewalPickupCopy(language)
-  const describe = (choice: PickupChoice) => dateLabel(choice.date, language) + ' · ' + choice.time
+  const describe = (choice: PickupChoice) => dateLabel(choice.date, language) + ' · ' + timeLabel(choice.time, language)
 
   function dismiss() {
-    setPicking(false)
+    setEditing(false)
     // Safari doesn't always focus the button on pointer activation.
     requestAnimationFrame(() => trigger.current?.focus())
   }
@@ -101,17 +134,33 @@ export function FulfilmentBar({ language, availability, value, onChange, onRetry
   const { slot, dates } = availability
   const pickup = slot.kind === 'invalid' ? slot.previous : value.pickup
   const pickupMode = () => onChange(switchMode(value, 'pickup'))
+  if (props.compact) {
+    const delivery = value.mode === 'delivery' ? value.delivery : null
+    const label = delivery ? (ko ? '배송' : 'Delivery') : (ko ? '픽업' : 'Pickup')
+    const area = delivery ? [delivery.suburb, delivery.postcode].filter(Boolean).join(' ') : 'Artarmon, NSW'
+    const detail = delivery
+      ? delivery.status === 'eligible' ? [delivery.window, amount(delivery.feeCents)].filter(Boolean).join(' · ')
+        : (ko ? '배송비 미정' : 'Delivery fee pending')
+      : pickup && describe(pickup)
+    return (
+      <section className="au-compact" aria-label={ko ? '수령 방법' : 'Fulfilment'}>
+        <div aria-live="polite">
+          <strong>{[label, area].filter(Boolean).join(' · ')}</strong>
+          {detail && <span>{detail}</span>}
+          {!delivery && slot.kind === 'invalid' && <p>
+            {warnings[slot.reason][language]} {slot.alternatives[0] && (ko ? '가능한 시간 · ' : 'Next available · ') + describe(slot.alternatives[0])}
+          </p>}
+        </div>
+        <button type="button" className="au-text" aria-haspopup="dialog" onClick={() => setEditing(true)}>
+          {!delivery && !pickup ? (ko ? '픽업 시간 확인' : 'Check pickup times') : (ko ? '변경' : 'Change')}
+        </button>
+        {editing && <EditFulfilment {...props} availability={availability} />}
+      </section>
+    )
+  }
   return (
     <section className="au-fulfilment" aria-label={ko ? '수령 방법' : 'Fulfilment'}>
-      {deliveryDemo && (
-        <div className="au-modes" role="radiogroup" aria-label={ko ? '수령 방법' : 'Order method'}>
-          <label><input type="radio" name="fulfilment" checked={value.mode === 'pickup'} onChange={pickupMode} />
-            {ko ? '픽업' : 'Pickup'}</label>
-          <label><input type="radio" name="fulfilment" checked={value.mode === 'delivery'}
-            onChange={() => onChange(switchMode(value, 'delivery'))} />
-            {ko ? '배송' : 'Delivery'}</label>
-        </div>
-      )}
+      {deliveryDemo && <Modes value={value} language={language} onChange={onChange} />}
       {value.mode === 'delivery' && deliveryDemo ? (
         <DeliveryFields language={language} policy={deliveryDemo} delivery={value.delivery}
           onEdit={delivery => onChange({ ...value, delivery })} onPickup={pickupMode} />
@@ -140,11 +189,11 @@ export function FulfilmentBar({ language, availability, value, onChange, onRetry
             {!dates.length && <p>{ko ? '가능한 시간이 없습니다. 상품을 변경해 보세요.' : 'No times available. Try changing your items.'}</p>}
           </div>
           {dates.length > 0 && <button type="button" className="au-primary" aria-haspopup="dialog"
-            ref={trigger} onClick={() => setPicking(true)}>
+            ref={trigger} onClick={() => setEditing(true)}>
             {pickup ? (ko ? '시간 변경' : 'Change time') : (ko ? '픽업 시간 확인' : 'Check pickup times')}
           </button>}
         </div>
-        {picking && dates.length > 0 && <SlotPicker language={language} availability={availability}
+        {editing && dates.length > 0 && <SlotPicker language={language} availability={availability}
           onCancel={dismiss} onApply={choice => { onChange({ mode: 'pickup', pickup: choice }); dismiss() }} />}
       </>}
     </section>

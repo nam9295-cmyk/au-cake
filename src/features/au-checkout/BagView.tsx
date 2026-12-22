@@ -1,20 +1,42 @@
-import { renewalProductName } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { amount, type OrderView } from './model'
+import { BagLine, type BagActions } from './BagLine'
+import { ActionBar } from './Controls'
+import { productLabel } from './products'
 
-export function BagView({ language, quote, totalCents, feePending }: OrderView) {
+type Props = OrderView & {
+  actions: BagActions
+  needsReview: boolean
+  feeCents: number | null
+  action?: { label: string, run: () => void }
+  error?: string
+}
+
+export function BagView({ language, quote, totalCents, feeCents, actions, needsReview, action, error }: Props) {
   const ko = language === 'ko'
-  if (!quote) return <p>{ko ? '장바구니가 비어 있습니다.' : 'Your bag is empty.'}</p>
   return (
     <section className="au-bag">
-      <ul>
-        {quote.lines.map(line => (
-          <li key={line.selection.lineId}>
-            <span>{renewalProductName(line, language)} × {line.quantity}</span>
-            <span>{amount(line.totalPriceCents)}</span>
-          </li>
-        ))}
-      </ul>
-      <strong aria-live="polite">{feePending ? (ko ? '상품 소계' : 'Subtotal') : (ko ? '합계' : 'Total')} · {amount(totalCents)}</strong>
+      {quote ? <>
+        <ul>
+          {quote.lines.map(line => <BagLine key={line.selection.lineId} language={language} line={line}
+            linked={quote.lines.some(child => child.selection.parentLineId === line.selection.lineId)} actions={actions} />)}
+        </ul>
+        {feeCents !== null && feeCents > 0 && <p className="au-between">{ko ? '배송비' : 'Delivery'}<span>{amount(feeCents)}</span></p>}
+        <div className="au-between au-total" aria-live="polite">
+          <strong>{feeCents === null ? (ko ? '상품 소계' : 'Subtotal') : (ko ? '합계' : 'Total')}</strong>
+          <strong>{amount(totalCents)}</strong>
+        </div>
+      </> : <p>{ko ? '주문 가능한 상품이 없습니다.' : 'No items ready to order.'}</p>}
+      {needsReview && <div className="au-notice">
+        <h2>{ko ? '확인이 필요한 상품' : 'Needs your attention'}</h2>
+        <strong>{productLabel('pave-cake', language)}</strong>
+        <p>{ko ? '밀크 초콜릿이 단종되어 합계에서 제외했습니다. 다시 선택하거나 삭제해 주세요.'
+          : 'Milk chocolate is discontinued. This cake is excluded from the total. Choose again or remove it to continue.'}</p>
+        <button onClick={() => actions.onEdit('changed')}>{ko ? '다시 선택' : 'Choose again'}</button>
+        <button onClick={() => actions.onRemove('changed')}>{ko ? '삭제' : 'Remove'}</button>
+      </div>}
+      <a href="#/cakes">{ko ? '메뉴 보기' : 'Browse menu'}</a>
+      {error && <p role="alert">{error}</p>}
+      {action && <ActionBar><button className="au-primary" onClick={action.run}>{action.label}</button></ActionBar>}
     </section>
   )
 }
