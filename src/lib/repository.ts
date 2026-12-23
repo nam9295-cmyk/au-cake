@@ -284,7 +284,11 @@ function normalizeSettings(settings?: Partial<StoreSettings> | null): StoreSetti
     ) {
       merged.pickupNotice = DEFAULT_SETTINGS.pickupNotice
     }
-    if (merged.storeAddress === 'Sydney pick-up address TBC' || merged.storeAddress === 'Sydney pickup address TBC') {
+    if ([
+      'Sydney pick-up address TBC', 'Sydney pickup address TBC',
+      'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; Jenny will bring the cake down to you.',
+      'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; our team will bring the cake down to you.',
+    ].includes(merged.storeAddress)) {
       merged.storeAddress = DEFAULT_SETTINGS.storeAddress
     }
     if (merged.storePhone === '+61 phone number TBC' || merged.storePhone === '+61 mobile number TBC') {

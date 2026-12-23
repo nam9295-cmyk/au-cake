@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import {customerAccountSetupDefinitions} from './customer-account-schema.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -178,8 +179,8 @@ const defaultSettingsByMarket = {
     weekendClose: '17:00',
     dailyLimitText: 'Made to order with chocolatier-grade couverture chocolate',
     reservationNotice: 'We will confirm availability after your request. Payment details and final confirmation will follow by message.',
-    pickupNotice: 'Street pick-up near 1 Bundil Blvd, Melrose Park. There is a small playground and seating nearby. Parking can be limited, so Jenny will bring the cake down to you.',
-    storeAddress: 'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; Jenny will bring the cake down to you.',
+    pickupNotice: '',
+    storeAddress: ARTARMON_ADDRESS,
     storePhone: '+61 mobile number TBC',
   },
 }

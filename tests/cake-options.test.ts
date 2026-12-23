@@ -802,6 +802,10 @@ test('AU cheesecake confirmations include the selected finish and fixed shared s
     createdAt: '2026-07-04T00:00:00.000Z',
     updatedAt: '2026-07-04T00:00:00.000Z',
   }
+  const newYearMessage = buildSmsMessage({ ...reservation, pickupDate: '2027-01-01' })
+  assert.ok(newYearMessage.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+  assert.match(newYearMessage, /api=1&query=14%2F108/)
+  assert.doesNotMatch(newYearMessage, /bSVbF8|Melrose/)
   const paveMessage = buildSmsMessage(reservation)
   const eiffelMessage = buildSmsMessage({
     ...reservation,

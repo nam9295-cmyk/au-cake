@@ -1,4 +1,16 @@
+import { storefrontPickupLocation } from './au-pickup-location.js'
 import type { Language } from './i18n.js'
+
+const orderNotice = {
+  en: {
+    get title() { return `Made to order · ${storefrontPickupLocation().suburb} pick-up` },
+    body: 'No payment is taken now. Our team confirms availability before sending payment details.',
+  },
+  ko: {
+    get title() { return `주문 후 제작 · ${storefrontPickupLocation().suburb} 픽업` },
+    body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
+  },
+}
 
 export type CakeEditorialImageKey =
   | 'pave-quick-view'
@@ -124,10 +136,7 @@ const PAVE_EDITORIAL: Record<Language, CompactCakeEditorialContent> = {
       { title: 'Smooth pavé ganache' },
       { title: '57.9% dark couverture chocolate' },
     ],
-    orderingNotice: {
-      title: 'Made to order · Melrose Park pick-up',
-      body: 'No payment is taken now. Our team confirms availability before sending payment details.',
-    },
+    orderingNotice: orderNotice.en,
     details: {
       title: 'Cake details',
       items: [
@@ -160,10 +169,7 @@ const PAVE_EDITORIAL: Record<Language, CompactCakeEditorialContent> = {
       { title: '부드러운 파베 가나슈' },
       { title: '57.9% 다크 커버춰 초콜릿' },
     ],
-    orderingNotice: {
-      title: '주문 후 제작 · Melrose Park 픽업',
-      body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
-    },
+    orderingNotice: orderNotice.ko,
     details: {
       title: '케이크 상세',
       items: [
@@ -199,7 +205,7 @@ const STRAWBERRY_VANILLA_EDITORIAL: Record<Language, CompactCakeEditorialContent
       { title: 'REAL VANILLA FRESH CREAM', body: 'Fresh cream made with real vanilla bean.' },
       { title: 'SOFT GENOISE LAYERS', body: 'Soft genoise layers made for fresh cream and fresh strawberries.' },
     ],
-    orderingNotice: { title: 'Made to order · Melrose Park pick-up', body: 'No payment is taken now. Our team confirms availability before sending payment details.' },
+    orderingNotice: orderNotice.en,
     details: { title: 'Cake details', items: ['Soft genoise cake layers', 'Vanilla fresh cream', 'Fresh strawberries between the layers', 'Fresh strawberries on top'] },
     ingredientsAndAllergens: { title: 'Ingredients & allergens', ingredientsLabel: 'Key ingredients', ingredients: 'Fresh strawberries, vanilla fresh cream, real vanilla bean and genoise cake.', allergenLabel: 'Allergen note', allergens: 'Please contact us before ordering for current allergen information.', contact: 'Please contact us before ordering for someone with a food allergy.' },
     pickupAndConfirmation: { title: 'Pick-up & order confirmation' },
@@ -212,7 +218,7 @@ const STRAWBERRY_VANILLA_EDITORIAL: Record<Language, CompactCakeEditorialContent
       { title: '실제 바닐라빈 생크림', body: '실제 바닐라빈을 사용한 향긋한 바닐라 생크림.' },
       { title: '부드러운 제누아즈 시트', body: '생크림과 생딸기에 잘 어울리는 부드러운 제누아즈 시트를 사용합니다.' },
     ],
-    orderingNotice: { title: '주문 후 제작 · Melrose Park 픽업', body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.' },
+    orderingNotice: orderNotice.ko,
     details: { title: '케이크 상세', items: ['부드러운 제누아즈 시트', '바닐라 생크림', '시트 사이의 생딸기', '윗면의 생딸기'] },
     ingredientsAndAllergens: { title: '재료 및 알레르기 안내', ingredientsLabel: '주요 재료', ingredients: '신선한 생딸기, 바닐라 생크림, 실제 바닐라빈, 제누아즈 케이크.', allergenLabel: '알레르기 안내', allergens: '현재 알레르기 정보는 주문 전 문의해 주세요.', contact: '식품 알레르기가 있는 분을 위한 주문은 먼저 문의해 주세요.' },
     pickupAndConfirmation: { title: '픽업 및 주문 확정' },
@@ -228,7 +234,7 @@ const STRAWBERRY_CHOCOLATE_EDITORIAL: Record<Language, CompactCakeEditorialConte
       { title: 'CHOCOLATE FRESH CREAM', body: 'Smooth chocolate fresh cream paired with fresh strawberries.' },
       { title: 'SOFT GENOISE LAYERS', body: 'Soft genoise layers made for fresh cream and fresh strawberries.' },
     ],
-    orderingNotice: { title: 'Made to order · Melrose Park pick-up', body: 'No payment is taken now. Our team confirms availability before sending payment details.' },
+    orderingNotice: orderNotice.en,
     details: { title: 'Cake details', items: ['Soft genoise cake layers', 'Chocolate fresh cream', 'Fresh strawberries between the layers', 'Fresh strawberries on top'] },
     ingredientsAndAllergens: { title: 'Ingredients & allergens', ingredientsLabel: 'Key ingredients', ingredients: 'Fresh strawberries, chocolate fresh cream and genoise cake.', allergenLabel: 'Allergen note', allergens: 'Please contact us before ordering for current allergen information.', contact: 'Please contact us before ordering for someone with a food allergy.' },
     pickupAndConfirmation: { title: 'Pick-up & order confirmation' },
@@ -241,7 +247,7 @@ const STRAWBERRY_CHOCOLATE_EDITORIAL: Record<Language, CompactCakeEditorialConte
       { title: '초코 생크림', body: '생딸기와 잘 어울리는 부드러운 초코 생크림.' },
       { title: '부드러운 제누아즈 시트', body: '생크림과 생딸기에 잘 어울리는 부드러운 제누아즈 시트를 사용합니다.' },
     ],
-    orderingNotice: { title: '주문 후 제작 · Melrose Park 픽업', body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.' },
+    orderingNotice: orderNotice.ko,
     details: { title: '케이크 상세', items: ['부드러운 제누아즈 시트', '초코 생크림', '시트 사이의 생딸기', '윗면의 생딸기'] },
     ingredientsAndAllergens: { title: '재료 및 알레르기 안내', ingredientsLabel: '주요 재료', ingredients: '신선한 생딸기, 초코 생크림, 제누아즈 케이크.', allergenLabel: '알레르기 안내', allergens: '현재 알레르기 정보는 주문 전 문의해 주세요.', contact: '식품 알레르기가 있는 분을 위한 주문은 먼저 문의해 주세요.' },
     pickupAndConfirmation: { title: '픽업 및 주문 확정' },
@@ -266,10 +272,7 @@ const LEMON_EDITORIAL: Record<Language, CompactCakeEditorialContent> = {
         body: 'Finished with lemon syrup and a fresh lemon glaze for an extra layer of lemon flavour.',
       },
     ],
-    orderingNotice: {
-      title: 'Made to order · Melrose Park pick-up',
-      body: 'No payment is taken now. Our team confirms availability before sending payment details.',
-    },
+    orderingNotice: orderNotice.en,
     details: {
       title: 'Cake details',
       items: [
@@ -310,10 +313,7 @@ const LEMON_EDITORIAL: Record<Language, CompactCakeEditorialContent> = {
         body: '레몬 시럽과 생 레몬즙으로 만든 글레이즈로 마무리해 레몬의 풍미를 한 번 더 더합니다.',
       },
     ],
-    orderingNotice: {
-      title: '주문 후 제작 · Melrose Park 픽업',
-      body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
-    },
+    orderingNotice: orderNotice.ko,
     details: {
       title: '케이크 상세',
       items: [
@@ -354,13 +354,10 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
       },
       {
         title: 'MADE TO ORDER',
-        body: 'Prepared to order for pre-arranged Melrose Park pick-up.',
+        body: 'Prepared to order for pre-arranged pick-up.',
       },
     ],
-    orderingNotice: {
-      title: 'Made to order · Melrose Park pick-up',
-      body: 'No payment is taken now. Our team confirms availability before sending payment details.',
-    },
+    orderingNotice: orderNotice.en,
     details: {
       title: 'Cake details',
       items: [
@@ -399,13 +396,10 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
       },
       {
         title: '주문 후 제작',
-        body: '주문 요청에 맞춰 제작해 Melrose Park에서 사전 예약 픽업으로 준비합니다.',
+        body: '주문 요청에 맞춰 제작해 사전 예약 픽업으로 준비합니다.',
       },
     ],
-    orderingNotice: {
-      title: '주문 후 제작 · Melrose Park 픽업',
-      body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
-    },
+    orderingNotice: orderNotice.ko,
     details: {
       title: '케이크 상세',
       items: [
@@ -450,10 +444,7 @@ const BROWNIE_CHEESECAKE_EDITORIAL: Record<Language, CompactCakeEditorialContent
         body: 'Chocolate brownie and creamy cheesecake come together in every slice.',
       },
     ],
-    orderingNotice: {
-      title: 'Made to order · Melrose Park pick-up',
-      body: 'No payment is taken now. Our team confirms availability before sending payment details.',
-    },
+    orderingNotice: orderNotice.en,
     details: {
       title: 'Cake details',
       items: [
@@ -496,10 +487,7 @@ const BROWNIE_CHEESECAKE_EDITORIAL: Record<Language, CompactCakeEditorialContent
         body: '진한 브라우니와 부드러운 치즈케이크를 한 조각에서 함께 즐길 수 있습니다.',
       },
     ],
-    orderingNotice: {
-      title: '주문 후 제작 · Melrose Park 픽업',
-      body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
-    },
+    orderingNotice: orderNotice.ko,
     details: {
       title: '케이크 상세',
       items: [
@@ -1172,15 +1160,7 @@ function toCompactEditorial(
   return {
     layout: 'compact',
     highlights: editorial.quickFacts.slice(0, 3),
-    orderingNotice: isKorean
-      ? {
-          title: '주문 후 제작 · Melrose Park 픽업',
-          body: '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',
-        }
-      : {
-          title: 'Made to order · Melrose Park pick-up',
-          body: 'No payment is taken now. Our team confirms availability before sending payment details.',
-        },
+    orderingNotice: orderNotice[language],
     details: {
       title: editorial.insideCake.title,
       items: editorial.insideCake.items,

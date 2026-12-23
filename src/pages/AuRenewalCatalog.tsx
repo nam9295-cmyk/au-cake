@@ -84,17 +84,17 @@ function useCatalogPickup(offerId?: string, editId?: string | null) {
   const { language, t } = useAuLanguage();
   const lines = (cart?.renewalLines ?? []).filter(item => !editId || (item.lineId !== editId && item.parentLineId !== editId));
   if (offerId) lines.push({lineId: 'detail', offerId, quantity: 1});
-  const { pickup, choice, select, retry, editingTime, setEditingTime, area, today } = useAuPickup(cart?.owner ?? null, lines);
+  const { pickup, choice, select, retry, editingTime, setEditingTime, pickupLocation, today } = useAuPickup(cart?.owner ?? null, lines);
   const label = pickup.kind === 'closed' ? t('Temporarily closed', '임시 휴무')
     : pickup.kind !== 'open' ? t('Check availability', '수령 시간 확인 필요')
     : choice && pickup.slot.kind !== 'invalid' ? dateLabel(choice.date, language) + ' · ' + timeLabel(choice.time, language)
     : t('Check pickup times', '픽업 시간 확인');
   const pickupDate = choice?.date ?? today;
   return { label, pickupDate,
-    summary: <div className="au-checkout"><FulfilmentBar language={language} compact={!!offerId} area={area}
+    summary: <div className="au-checkout"><FulfilmentBar language={language} compact={!!offerId} location={pickupLocation}
       value={{mode: 'pickup', pickup: choice}} availability={pickup} editing={editingTime} setEditing={setEditingTime}
       onChange={value => { if (cart?.isCurrent()) select(value.pickup); }} onRetry={retry} /></div>,
-    notice: pickup.kind === 'open' && <AuPickupNotice language={language} driver today={today} pickupDate={pickupDate} />,
+    notice: pickup.kind === 'open' && <AuPickupNotice language={language} driver showAddress={false} today={today} pickupDate={pickupDate} />,
   };
 }
 

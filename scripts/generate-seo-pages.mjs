@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import { renewalSeoPages, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -37,7 +38,7 @@ const chocolateEntries = isAuMarket ? chocolateFamilies.map((slug) => {
   const variants = Object.values(CHOCOLATE_PRODUCTS).filter((product) => product.family === slug)
   return { slug, name: variants[0].name, variants }
 }) : []
-const chocolateDescription = 'Explore the verygood chocolate collection, choose your pack and request Melrose Park pick-up.'
+const chocolateDescription = 'Explore the verygood chocolate collection, choose your pack and request Artarmon pick-up.'
 const cakeListItems = cakeEntries.map((cake, index) => ({
   '@type': 'ListItem',
   position: index + 1,
@@ -118,7 +119,7 @@ function cakeFallback(cake) {
   const productDetails = isLegacy ? '' : `
         <p><strong>Price guide:</strong> ${escapeHtml(cake.priceSummary)}</p>
         <p><strong>Options:</strong> ${escapeHtml(cake.optionSummary)}</p>
-        <p>Made to order for pre-arranged pickup in Melrose Park, Sydney. Availability is checked after your request and payment is confirmed separately.</p>`
+        <p>Made to order for pre-arranged pickup at ${escapeHtml(ARTARMON_ADDRESS)}. Availability is checked after your request and payment is confirmed separately.</p>`
   return `
       <main class="seo-fallback">
         <p><a href="/cakes">View all cakes</a></p>

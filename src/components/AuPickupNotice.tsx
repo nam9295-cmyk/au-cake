@@ -5,11 +5,13 @@ import type { Language } from "../lib/i18n";
 export function AuPickupNotice({
   language,
   driver = false,
+  showAddress = true,
   today = sydneyDateValue(),
   pickupDate,
 }: {
   language: Language;
   driver?: boolean;
+  showAddress?: boolean;
   today?: string;
   pickupDate?: string;
 }) {
@@ -23,7 +25,10 @@ export function AuPickupNotice({
       {RENEWAL_PICKUP_SCHEDULE.closureWindows
         .filter(({ endDate }) => today <= endDate)
         .map(({ startDate, notice }) => <p key={`closure-${startDate}`}>{notice[language]}</p>)}
-      {!driver && !location.closure && <p>{location.area}</p>}
+      {showAddress && (pickupDate || !location.closure) && <p>{location.address}</p>}
+      {(pickupDate || !location.closure) && <a href={location.mapUrl} target="_blank" rel="noopener noreferrer">
+        {language === 'ko' ? '지도 보기' : 'Open in Google Maps'} ↗
+      </a>}
       <p>{copy.hours}</p>
       {driver && <details><summary>{language === 'ko' ? '직접 기사를 보내시나요?' : 'Sending your own driver?'}</summary><p>{copy.driver}</p></details>}
     </div>

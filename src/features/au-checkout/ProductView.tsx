@@ -19,6 +19,7 @@ type Props = {
   card: RenewalCard
   language: Language
   fulfilment: ReactNode
+  pickupDate?: string
   fulfilmentLabel: string
   editing?: RenewalSelection
   linked: RenewalSelection[]
@@ -28,7 +29,7 @@ type Props = {
   onSave: (items: RenewalSelection[]) => boolean
 }
 
-export function ProductView({ card, language, now, editing, linked, totalCents, error, onSave, fulfilment, fulfilmentLabel }: Props) {
+export function ProductView({ card, language, now, editing, linked, totalCents, error, onSave, fulfilment, fulfilmentLabel, pickupDate }: Props) {
   const [item, setItem] = useState(() => editing ?? defaultItem(card.offers[0], 'selection'))
   const [extras, setExtras] = useState(linked)
   const [saved, setSaved] = useState(false)
@@ -183,7 +184,7 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
         </div>
       </section>
     </div>
-    <AuRenewalProductStory card={card} language={language} productHref={related => '#' + productPath(related)} />
+    <AuRenewalProductStory pickupDate={pickupDate} card={card} language={language} productHref={related => '#' + productPath(related)} />
     {saved ? <div className="au-pave-sticky-order">{viewBag}</div>
       : <PurchaseBar total={total} label={saveLabel} disabled={!quote} onAdd={save} />}
   </>

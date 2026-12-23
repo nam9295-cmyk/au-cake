@@ -80,6 +80,6 @@ export function useAuPickup(owner: CartOwner | null, lines: readonly RenewalSele
     if (next) writePickup(owner, next)
   }
   return { choice, select, editingTime, setEditingTime, localPickupPreview, caps, orderNow, today, pickup,
-    area: auPickupLocation(choice?.date ?? today).area, refresh, retry: () => void refresh(),
+    pickupLocation: auPickupLocation(choice?.date ?? today), refresh, retry: () => void refresh(),
     markClosed: () => setCaps(current => ({ ...current, enabled: false })), markFailed: () => setState('failed') }
 }

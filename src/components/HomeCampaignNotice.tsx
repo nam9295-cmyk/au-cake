@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../lib/au-pickup-location'
 import { useEffect, useRef, useState } from 'react'
 import type { Language } from '../lib/i18n'
 import { activeAuClosureWindow } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
@@ -128,7 +129,7 @@ function ArtarmonReopeningNotice({ ko }: { ko: boolean }) {
         </div>
         <div>
           <dt>{ko ? '새로 시작하는 곳' : 'Reopening'}</dt>
-          <dd>{ko ? '2027년 1월 1일부터 · 시드니 아타몬 (Artarmon, Sydney)' : 'From 1 January 2027 · Artarmon, Sydney'}</dd>
+          <dd>{ko ? '2027년 1월 1일부터 · 시드니 아타몬 (Artarmon, Sydney)' : 'From 1 January 2027 · Artarmon, Sydney'}<br />{ARTARMON_ADDRESS}</dd>
         </div>
       </dl>
       <p className="home-campaign-note">

@@ -60,6 +60,8 @@ function expectedBody(original, type, version, operator) {
   const [design, figurine, subtotal, discount, total] = amounts[version]
   const c = request.customer, p = request.pickup
   const details = [title, `Reference: ${creationResponse.requestNumber}`, `Customer: ${c.customerName}`, `Pickup: ${p.pickupDate} ${p.pickupTime} (Sydney)`]
+  const map = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  details.push('Pickup location: 14/108 Reserve Road, Artarmon NSW 2064')
   if (operator) details.push(`Contact phone: ${c.customerPhone}`, `Contact email: ${c.customerEmail}`,
     'Custom Cake cake_A: single 6in × 1; design: Blue flowers; figurine: shop', 'Paid S’more smore_A: × 2; add-on to cake_A; AUD 6.30', 'Gift S’more: × 0')
   details.push(`Quote version: ${version}`, 'Base: AUD 159.00', `Design extra: ${design}`, `Figurine extra: ${figurine}`, 'Paid S’more: 2 — AUD 6.30', 'Gift S’more: 0',
@@ -67,8 +69,8 @@ function expectedBody(original, type, version, operator) {
   if (type === 'quoted') details.push(`Quote explanation: ${version === 2 ? 'Design & figure' : 'Updated extras'}`)
   if (type !== 'confirmed') details.push('This request is not a confirmed booking. Receipt or a quote does not guarantee production or pickup, and does not authorize payment.')
   return { from: mail.from, to: operator ? mail.operatorRecipients : [c.customerEmail], reply_to: mail.replyTo,
-    subject: `[Very Good Chocolate] ${title} · ${creationResponse.requestNumber}`, text: [...details, ...(operator ? [] : [customerEmailContactText('en')])].join('\n'),
-    html: `<div>${details.map(l => `<p>${l.replaceAll('&', '&amp;')}</p>`).join('')}${operator ? '' : customerEmailContactHtml('en')}</div>` }
+    subject: `[Very Good Chocolate] ${title} · ${creationResponse.requestNumber}`, text: [...details, map, ...(operator ? [] : [customerEmailContactText('en')])].join('\n'),
+    html: `<div>${details.map(l => `<p>${l.replaceAll('&', '&amp;')}</p>`).join('')}<p><a href="${map.replace('&', '&amp;')}">Open in Google Maps</a></p>${operator ? '' : customerEmailContactHtml('en')}</div>` }
 }
 
 for (const [type, version] of [['received', 1], ['quoted', 2], ['confirmed', 3]]) {

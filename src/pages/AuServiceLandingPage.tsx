@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import { useState, useEffect } from 'react'
 import { CustomCakeMenuCards } from '../components/CustomCakeMenuCards'
 import { RelatedJournal } from '../components/AuRedesignChrome'
@@ -54,6 +55,7 @@ export function AuServiceLandingPage({ kind, staticFallback = false }: { kind: '
             <h2 id="private-class-title" tabIndex={-1}>{staticFallback ? t('Private cake classes', '프라이빗 케이크 클래스') : className}</h2>
             <p>{t('Enquire for pricing', '수업료 문의')}</p>
             <p>{t('Contact us to discuss class details and availability.', '수업 내용과 가능 일정은 문의 후 안내합니다.')}</p>
+            <p>{storefrontPickupLocation().address}</p>
             {!staticFallback && <>
               <p>{enquiryText}</p>
               <button className="au-service-button" type="button" onClick={async () => {

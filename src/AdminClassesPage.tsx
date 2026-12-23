@@ -6,6 +6,7 @@ import type { Page } from './lib/app-routes'
 import {
   buildClassConfirmationMessage,
   buildClassPaymentDetails,
+  classMessageLocation,
   buildClassPaymentMessage,
   classReservationsToCsv,
   CLASS_PAYMENT_STATUS_OPTIONS,
@@ -94,10 +95,10 @@ export function AdminClassesPage({ navigate }: { navigate: (page: Page) => void 
   const firstReservation = reservations[0]
   const paymentTemplate = firstReservation
     ? buildClassPaymentMessage(firstReservation)
-    : `Hi [Parent name], thank you for your booking for [Child name]\n\nRequested session:\n[Class date] [Class time]\n\nThe session is currently available.\n\nPlease use the payment details below:\n${buildClassPaymentDetails()}\n\nOnce your payment is confirmed, we will send you a final confirmation message!\n\nPlease note:\n- Please arrive 5 minutes early\n- Long hair should be tied back\n- Clothes may get chocolate/cream on them\n- Please let us know immediately if there are any allergies or dietary concerns\n- If your child has a favourite figure, doll, LEGO, or small toy, please bring it along. It can help them create their own special cake.\n\nLocation:\n1 Bundil Blvd, Melrose Park, Sydney\n\nWe're excited to see you soon.\nThank you:)`
+    : `Hi [Parent name], thank you for your booking for [Child name]\n\nRequested session:\n[Class date] [Class time]\n\nThe session is currently available.\n\nPlease use the payment details below:\n${buildClassPaymentDetails()}\n\nOnce your payment is confirmed, we will send you a final confirmation message!\n\nPlease note:\n- Please arrive 5 minutes early\n- Long hair should be tied back\n- Clothes may get chocolate/cream on them\n- Please let us know immediately if there are any allergies or dietary concerns\n- If your child has a favourite figure, doll, LEGO, or small toy, please bring it along. It can help them create their own special cake.\n\nLocation:\n${classMessageLocation()}\n\nWe're excited to see you soon.\nThank you:)`
   const confirmationTemplate = firstReservation
     ? buildClassConfirmationMessage(firstReservation)
-    : `Hi [Parent name], [Child name]'s cake class booking is confirmed.\n\nDate/time:\n[Class date] [Class time]\n\nPlease note:\n- Please arrive 5 minutes early\n- Long hair should be tied back\n- Clothes may get chocolate/cream on them\n- Please let us know immediately if there are any allergies or dietary concerns\n- If your child has a favourite figure, doll, LEGO, or small toy, please bring it along. It can help them create their own special cake.\n\nLocation:\n1 Bundil Blvd, Melrose Park, Sydney\n\nWe're excited to see you soon.\nThank you:)`
+    : `Hi [Parent name], [Child name]'s cake class booking is confirmed.\n\nDate/time:\n[Class date] [Class time]\n\nPlease note:\n- Please arrive 5 minutes early\n- Long hair should be tied back\n- Clothes may get chocolate/cream on them\n- Please let us know immediately if there are any allergies or dietary concerns\n- If your child has a favourite figure, doll, LEGO, or small toy, please bring it along. It can help them create their own special cake.\n\nLocation:\n${classMessageLocation()}\n\nWe're excited to see you soon.\nThank you:)`
   const stats = [
     { label: 'Total Requests', value: totalRequests, tone: 'neutral' },
     { label: 'Pending Payment', value: pendingPayment, tone: 'warning' },

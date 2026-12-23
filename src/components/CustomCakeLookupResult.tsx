@@ -1,3 +1,5 @@
+import { marketConfig } from '../lib/market'
+import { auPickupLocation } from '../lib/au-pickup-location'
 import { ManualDiscountSummary } from './ManualDiscountSummary'
 import { CustomCakePhoto } from './CustomCakePhoto'
 import { normalizePhone } from '../lib/utils'
@@ -75,7 +77,7 @@ export function CustomCakeLookupResult({
           <div className="lookup-dl-row">
             <dt>{language === 'ko' ? '픽업 희망 일시' : 'Pickup Date & Time'}</dt>
             <dd>
-              <strong>{pickup.pickupDate}</strong> {pickup.pickupTime} (Melrose Park, Sydney)
+              <strong>{pickup.pickupDate}</strong> {pickup.pickupTime} ({marketConfig.market === 'AU' ? auPickupLocation(pickup.pickupDate).address : 'Melrose Park, Sydney'})
             </dd>
           </div>
 

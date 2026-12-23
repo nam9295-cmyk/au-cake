@@ -1,5 +1,5 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
-import { activeAuClosureWindow, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
+import { activeAuClosureWindow, ARTARMON_ADDRESS, ARTARMON_FROM, auBookingLocation, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
 import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
 import { RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -59,18 +59,18 @@ export const KEEPSAKE_INFORMATION = {
 const summaries = {
   'dot-cake': DOT_CAKE_INFORMATION.en.description,
   'christmas-gift-set': 'A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts.',
-  'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Melrose Park, Sydney. Bulk orders welcome.',
-  lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Melrose Park, Sydney.",
+  'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Artarmon, Sydney. Bulk orders welcome.',
+  lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Artarmon, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
   pave: 'Dark chocolate Pavé whole cake in mini 4-inch, 6-inch, 8-inch and 10-inch sizes, with optional fresh strawberries. Made to order in Sydney.',
-  'gateau-loaf': 'Signature Gâteau chocolate loaf with Basic, Extra Chocolate or Vanilla Fresh Cream finishes. Pickup in Melrose Park, Sydney.',
+  'gateau-loaf': 'Signature Gâteau chocolate loaf with Basic, Extra Chocolate or Vanilla Fresh Cream finishes. Pickup in Artarmon, Sydney.',
   'brownie-whole': 'Brownie Basque whole cake from mini 4-inch to 10-inch, with Vanilla Fresh Cream or Vanilla Fresh Cream + Strawberries; also available as a loaf. Made to order in Sydney.',
-  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Fresh Cream. Pickup in Melrose Park, Sydney.',
+  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Fresh Cream. Pickup in Artarmon, Sydney.',
   cookies: 'A six-cookie set: three Chocolate Chip and three Double Chocolate. Photos and product introduction; reservations await price approval.',
-  mochi: 'Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Melrose Park.',
+  mochi: 'Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Artarmon, Sydney.',
   almond: 'Almond chocolate in 80g pouches or 60g triangle boxes. Choose singles, 5+1 bundles, a two-pouch black tub or a four-piece gift box for pickup in Sydney.',
-  'pave-chocolate': 'Pavé Chocolate in a 100g heart tin, individually or as a six-tin 5+1 bundle. A chocolate gift for pickup in Melrose Park, Sydney.',
-  eiffel: 'Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Melrose Park, Sydney.',
+  'pave-chocolate': 'Pavé Chocolate in a 100g heart tin, individually or as a six-tin 5+1 bundle. A chocolate gift for pickup in Artarmon, Sydney.',
+  eiffel: 'Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Artarmon, Sydney.',
   'gateau-cupcakes': 'Gâteau Cupcakes in six or twelve, with Basic, Vanilla Fresh Cream or Chocolate Buttercream finishes. Made for Sydney celebrations.',
   'brownie-cupcakes': 'Brownie Basque Cupcakes in six or twelve, with Basic or Vanilla Fresh Cream. Product introduction; reservations await price approval.',
 };
@@ -127,7 +127,10 @@ function publicPickup(now) {
       .filter(({ endDate }) => today <= endDate)
       .map(({ notice }) => notice.en),
   ];
-  return { ...pickup, hours: [...notices, pickup.hours].join(' ') };
+  const reopening = activeAuClosureWindow(today)?.endDate === '2026-12-31';
+  const location = auBookingLocation(reopening ? ARTARMON_FROM : today);
+  const collection = `Pickup${reopening ? ' from 1 January 2027' : ''} at ${location.address}.`;
+  return { ...pickup, ...location, collection, hours: [...notices, pickup.hours].join(' ') };
 }
 
 function publicPrice(choice, now) {
@@ -184,9 +187,9 @@ function selections(card) {
     }));
   });
 }
-function description(card) {
+function description(card, pickup) {
   if (KEEPSAKE_INFORMATION[card.id]) return KEEPSAKE_INFORMATION[card.id].en.description;
-  return card.id==='smore' ? `S’more Sticks: 6 for AUD ${money(RENEWAL_OFFERS['smore-6'].price)} or 12 for AUD ${money(RENEWAL_OFFERS['smore-12'].price)}. Chocolate-coated marshmallow treats for Sydney celebrations.` : summaries[card.id];
+  return card.id==='smore' ? `S’more Sticks: 6 for AUD ${money(RENEWAL_OFFERS['smore-6'].price)} or 12 for AUD ${money(RENEWAL_OFFERS['smore-12'].price)}. Chocolate-coated marshmallow treats for Sydney celebrations.` : summaries[card.id].replace('Artarmon, Sydney', pickup.suburb + ', Sydney');
 }
 function imageConfig(siteUrl, card) {
   return card ? {image:siteUrl+card.image,imageType:'image/webp',imageWidth:imageDimensions[card.id][0],imageHeight:imageDimensions[card.id][1],imageAlt:card.en} : {image:siteUrl+'/og-image.jpg',imageType:'image/jpeg',imageWidth:1200,imageHeight:630,imageAlt:'VERYGOOD Chocolate Atelier Sydney'};
@@ -195,12 +198,12 @@ function imageHtml(card, lazy) {
   const [width,height]=imageDimensions[card.id];
   return `<img src="${card.image}" alt="${escape(card.en)}" width="${width}" height="${height}"${lazy ? ' loading="lazy"' : ''} style="max-width:100%;height:auto" />`;
 }
-function cardFacts(card, lazy, now) {
+function cardFacts(card, lazy, now, pickup) {
   const choices=selections(card);
   const keepsake = KEEPSAKE_INFORMATION[card.id]?.en;
   const care = keepsake ? `<p>${escape(keepsake.story)}</p><p>${escape(keepsake.care)}</p><p>Coupons and Family discounts do not apply to keepsakes.</p>`
     : card.id === 'dot-cake'  ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
-  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
+  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card, pickup))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
   const destinations = Object.values(links).map(({ label, href, description }) =>
@@ -217,12 +220,13 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   if (home) navLinks.push(`<a href="${escape(home.links.journal.href)}">${escape(home.links.journal.label)}</a>`);
   const nav = navLinks.join(' · ');
   const pickup = publicPickup(now);
+  const localCopy = text => text.replace(ARTARMON_ADDRESS, pickup.address).replaceAll('Artarmon, Sydney', pickup.suburb + ', Sydney');
   const categoryDescriptions={
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
-    '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Melrose Park, Sydney.',
-    '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Melrose Park, Sydney.',
-    '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Melrose Park, Sydney, on its own or with your cake or chocolates.',
-    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Melrose Park, Sydney.',
+    '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Artarmon, Sydney.',
+    '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Artarmon, Sydney.',
+    '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Artarmon, Sydney, on its own or with your cake or chocolates.',
+    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };
@@ -236,7 +240,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     const closed = season && !season.available(now);
     const desc = closed
       ? `Orders for ${name} have closed. Final Sydney pickup date: ${pickupDate.format(new Date(season.lastPickup))}.`
-      : product ? description(item) : categoryDescriptions[path];
+      : localCopy(product ? description(item, pickup) : categoryDescriptions[path]);
     const canonical=siteUrl+(path==='/'?'':path);
     const title = item.id === 'pave' ? 'Pavé Chocolate Whole Cake' : name;
     const page={title:`${title}${item.id==='halloween-meringue'?' in Sydney':''} | verygood chocolate`,description:desc,canonical,robots:'index, follow',noindex:false,output:'directory',extensionlessAlias:path!=='/',...imageConfig(siteUrl,product?item:null),structuredData:[],fallbackHtml:''};
@@ -251,12 +255,13 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     }
     const services=path==='/custom-cakes'?['single','double'].map(tier=>`<section><h2>Custom Cake · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><a href="/cakes/custom-cake?tier=${tier}">Request a cake</a><h2>Private Cake Class · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><p>Enquire for pricing. Details and availability confirmed by enquiry.</p><a href="/custom-cakes?service=private-class&amp;tier=${tier}#private-class-enquiry">Enquire about this class</a></section>`).join('')+'<p><a href="/classes">Past kids class archive</a></p>':path==='/business'?'<p><a href="/business/events">Corporate &amp; Events</a> · <a href="/business/cafe-supply">Café Supply / Wholesale · Coming Soon</a> · <a href="/business/consulting">Consulting</a></p>':'';
     const homeContent = path === '/' ? home : undefined;
-    const facts = closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>' : (product ? siblings : list).map(card => cardFacts(card, path === '/', now)).join('');
+    const facts = closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>' : (product ? siblings : list).map(card => cardFacts(card, path === '/', now, pickup)).join('');
     const menu = homeContent ? `<section id="au-collection" aria-label="The AU collection">${facts}</section>` : facts;
     page.fallbackHtml = `<main><nav>${nav}</nav>
       <h1>${escape(homeContent?.headline ?? name)}</h1><p>${escape(desc)}</p>
       ${homeContent ? renderHomeFeatures(homeContent) : ''}
       ${menu}${services}
+      ${closed ? '' : `<p>${escape(pickup.collection)} <a href="${escape(pickup.mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>`}
       <p>${escape(pickup.hours)}</p><p>${escape(pickup.driver)}</p>
       ${closed ? '' : '<p>Reservation requests are confirmed by our team after availability and payment checks. Choose an available pickup date when ordering.</p>'}</main>`;
     pages[path]=page;
@@ -266,7 +271,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     homepage.title = content.home.title;
     const organization = {
       '@type': 'Organization', '@id': siteUrl + '/#organization', name: 'verygood chocolate',
-      url: siteUrl, logo: siteUrl + '/favicon.png', description: content.site.organizationDescription,
+      url: siteUrl, logo: siteUrl + '/favicon.png', description: localCopy(content.site.organizationDescription),
       sameAs: content.site.socialProfiles, areaServed: { '@type': 'City', name: 'Sydney' },
     };
     const website = {
@@ -274,7 +279,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
       inLanguage: 'en-AU', description: homepage.description, publisher: { '@id': organization['@id'] },
     };
     homepage.structuredData = [organization, website, homepage.structuredData[0].mainEntity];
-    const faq = content.home.faq.map(f => `<h2>${escape(f.question)}</h2><p>${escape(f.answer)}</p>`).join('');
+    const faq = content.home.faq.map(f => `<h2>${escape(f.question)}</h2><p>${escape(localCopy(f.answer))}</p>`).join('');
     homepage.fallbackHtml = homepage.fallbackHtml.replace('</main>', faq + '</main>');
   }
   if (home) {
@@ -286,5 +291,5 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
 export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()) {
   const now = new Date(at);
   const pickup = publicPickup(now);
-  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup in Melrose Park, Sydney. ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. ${pickup.collection} ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }

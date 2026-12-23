@@ -189,3 +189,16 @@ test('Dot Cake has year-round AUD deep links and Small Bites breadcrumbs', () =>
     }
   }
 })
+
+test('AU product HTML, maps and machine-readable menu use the Sydney booking location', () => {
+  for (const [at, address] of [
+    ['2026-12-20T12:00:00Z', '1 Bundil Blvd, Melrose Park NSW 2114'],
+    ['2026-12-31T13:00:00Z', '14/108 Reserve Road, Artarmon NSW 2064'],
+  ]) {
+    const pages = seo.renewalSeoPages('https://example.test', content, home, at)
+    for (const text of [pages['/'].fallbackHtml, pages['/cakes'].fallbackHtml, seo.renderRenewalLlms('https://example.test', [], at)]) {
+      assert.ok(text.includes(address))
+      if (at.startsWith('2026-12-31')) assert.doesNotMatch(text, /Melrose Park/)
+    }
+  }
+})

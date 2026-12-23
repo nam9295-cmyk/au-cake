@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import { renderRenewalLlms } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import home from '../src/content/au-home-v02.json' with { type: 'json' }
 
@@ -9,7 +10,7 @@ export function renderAuLlms({ site }, hogirlEntries = [], { stories = [], servi
     '', '## Explore the atelier',
     ...Object.values(home.links).map(link => `- ${link.label}: ${link.description} ${new URL(link.href, site.url).href}`),
     `- Journal RSS: ${site.url}${home.links.journal.href}/feed.xml`,
-    ...(stories.length ? ['', '## Journal articles', ...[...stories]
+    ...(stories.length ? ['', `Older Journal articles may mention our former studio. For pickup from 1 January 2027 use ${ARTARMON_ADDRESS}.`, '', '## Journal articles', ...[...stories]
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
       .map(story => `- ${story.title} — ${story.excerpt} ${site.url}/journal/${story.slug}`)] : []),
     '', '## Services & enquiries', ...serviceLinks,

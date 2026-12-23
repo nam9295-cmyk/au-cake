@@ -1,3 +1,4 @@
+import { auPickupLocation, ARTARMON_FROM } from '../../lib/au-pickup-location'
 import { useEffect, useMemo, useState } from 'react'
 import { RENEWAL_NAV } from '../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import type { RenewalSelection } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
@@ -173,6 +174,7 @@ export function PreviewApp() {
   const heading = bag ? (ko ? '장바구니' : 'Your bag') : checkout ? (ko ? '주문서' : 'Checkout')
     : card?.[language] ?? RENEWAL_NAV.find(item => item.href === '/cakes')![language]
 
+  const pickupDate = fulfilment.pickup?.date ?? ARTARMON_FROM
   const summary = <FulfilmentBar compact={!!card || bag || checkout} editing={editingTime} setEditing={setEditingTime}
     language={language} availability={availability} deliveryDemo={deliveryDemo}
     value={fulfilment} onChange={value => { setFulfilment(value); recheck() }} onRetry={() => setOffline(false)} />
@@ -217,7 +219,7 @@ export function PreviewApp() {
           {!card && (!checkout || closed || !quote || needsReview) && summary}
           {bag || checkout ? (
             bag || !quote || closed || needsReview ? bagView : result !== 'form' ? (
-              <PaymentResult state={result} language={language} totalCents={totalCents - adjustment} onChange={showResult} />
+              <PaymentResult pickupAddress={fulfilment.mode === 'pickup' ? auPickupLocation(pickupDate).address : undefined} state={result} language={language} totalCents={totalCents - adjustment} onChange={showResult} />
             ) : (
               <CheckoutView {...order} totalCents={totalCents - adjustment} feeCents={fee} adjustment={adjustment}
                 draft={draft} onDraft={setDraft} onMember={() => setDraft(toggleMember(draft))}
@@ -226,7 +228,7 @@ export function PreviewApp() {
                 onChoose={() => setEditingTime(true)} onPayment={() => showResult(previewPayment(draft.method))} />
             )
           ) : card ? (
-            <ProductView key={route + revision} language={language} card={card} editing={editing}
+            <ProductView pickupDate={pickupDate} key={route + revision} language={language} card={card} editing={editing}
               fulfilment={summary} fulfilmentLabel={photoLabel(fulfilment, availability, language)}
               linked={editing ? lines.filter(l => l.parentLineId === editing.lineId) : []}
               totalCents={totalCents} error={error} now={now} onSave={items => {

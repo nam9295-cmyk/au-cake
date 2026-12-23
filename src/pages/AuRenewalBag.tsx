@@ -1,3 +1,4 @@
+import { auPickupLocation } from '../lib/au-pickup-location'
 import { useState } from "react";
 import { useCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
@@ -30,7 +31,7 @@ function Bag(props: BagProps) {
     guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
-    retry, area, today, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
+    retry, pickupLocation, today, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
     formElement, byCard, setByCard, offer, cartChanged, guestReturn, reviewBag } = useAuOrderFlow(props);
   if(!cart.ready)return <main className="renewal-page" role="status">{t('Checking your account…','계정을 확인하고 있습니다…')}</main>;
   if (card.panel) {
@@ -44,7 +45,7 @@ function Bag(props: BagProps) {
           <div><dt>{t('Booking number', '예약 번호')}</dt><dd>{draft.reservationNumber}</dd></div>
           {review && <div><dt>{t('Displayed total', '표시 금액')}</dt><dd>{formatAudCents(draft.displayedCents)}</dd></div>}
           {review && <div><dt>{t('Difference', '차액')}</dt><dd>{draft.payableCents < draft.displayedCents ? '−' : '+'}{formatAudCents(Math.abs(draft.payableCents - draft.displayedCents))}</dd></div>}
-          {draft.pickup && <div><dt>{t('Pickup', '픽업')}</dt><dd>{draft.pickup.date} · {draft.pickup.time}</dd></div>}
+          {draft.pickup && <div><dt>{t('Pickup', '픽업')}</dt><dd>{draft.pickup.date} · {draft.pickup.time}<small className="au-address">{auPickupLocation(draft.pickup.date).address}</small></dd></div>}
           <div><dt>{t('Final total', '최종 금액')}</dt><dd>{formatAudCents(draft.payableCents)}</dd></div>
         </dl>}
         <div className="renewal-payment-notice" role="status">
@@ -77,7 +78,7 @@ function Bag(props: BagProps) {
     <button type="button" onClick={releasePending}>{t('I’ve confirmed no order was received', '주문이 접수되지 않았음을 확인했습니다')}</button>
   </main>;
 
-  const fulfilment = <FulfilmentBar language={language} area={area} compact availability={pickup} value={{mode: 'pickup', pickup: choice}}
+  const fulfilment = <FulfilmentBar language={language} location={pickupLocation} compact availability={pickup} value={{mode: 'pickup', pickup: choice}}
     onChange={onPickup} onRetry={retry} editing={editingTime} setEditing={setEditingTime} />;
   const choose = t('Choose pickup time', '픽업 시간 선택');
   const ready = pickup.kind === 'open' && pickup.slot.kind === 'valid';
@@ -162,7 +163,7 @@ function Bag(props: BagProps) {
           account={<CheckoutAccountPrompt inline language={language} guest={guest} onGuest={setGuest} />}
           otherFields={<input name="website" type="text" tabIndex={-1} hidden autoComplete="off" aria-hidden="true" />}
           formRef={formElement} onSubmit={submit} onChange={onChange} busy={busy}
-          fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver />{notices}</>}
+          fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver showAddress={false} />{notices}</>}
           hidePromo={!hasPromoField} promoProps={{
             'aria-describedby': [hasSaleGift && 'almond-gift-coupon-note', hasChristmasSet && 'christmas-gift-coupon-note', hasKeepsake && 'keepsake-coupon-note'].filter(Boolean).join(' ') || undefined,
             'aria-invalid': mustRemoveCode || !!promoError || undefined, pattern: mustRemoveCode ? '' : undefined,

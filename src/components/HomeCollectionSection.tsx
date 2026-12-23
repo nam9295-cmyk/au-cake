@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import type { HomeProduct } from '../lib/au-home'
@@ -54,7 +55,7 @@ export function HomeCollectionSection({ id, categories, language, label, note, l
         </button>)}
       </div>
       <div className="au-v02-atelier-note">
-        <p className="au-v02-eyebrow">MELROSE PARK ATELIER</p>
+        <p className="au-v02-eyebrow">{storefrontPickupLocation().suburb.toUpperCase()} ATELIER</p>
         <p>{active.id === 'keepsakes'
           ? (language === 'ko' ? '소품만 따로 예약하거나 케이크와 함께 픽업하세요.' : 'Pick up a keepsake on its own or with your cake or chocolates.')
           : note}</p>

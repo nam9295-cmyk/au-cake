@@ -1,3 +1,4 @@
+import { auPickupLocation, storefrontPickupLocation } from '../lib/au-pickup-location'
 import { useEffect, useRef, useState } from 'react'
 import { Menu, ShoppingBag, X } from 'lucide-react'
 import heartLogoImg from '../assets/heart_logo.png'
@@ -9,10 +10,6 @@ import { isSpringClassCampaignActive } from '../lib/class-campaign'
 import { marketConfig } from '../lib/market'
 import { AuRedesignHeader } from './AuRedesignChrome'
 
-const PICKUP_LOCATION_NAME = 'Pulse - Melrose Park'
-const PICKUP_LOCATION_ADDRESS = '1 Bundil Blvd, Melrose Park NSW 2114'
-const PICKUP_MAP_URL = 'https://www.google.com/maps/place/Pulse+-+Melrose+Park/@-33.8091415,151.0642826,17z/data=!3m1!4b1!4m6!3m5!1s0x6b12a5a1148ce8e5:0x33e80579f801d234!8m2!3d-33.809146!4d151.0668575!16s%2Fg%2F11kq00n62q?entry=ttu&g_ep=EgoyMDI2MDYyOS4wIKXMDSoASAFQAw%3D%3D'
-const PICKUP_MAP_EMBED_URL = 'https://www.google.com/maps?q=Pulse%20-%20Melrose%20Park%2C%201%20Bundil%20Blvd%2C%20Melrose%20Park%20NSW%202114&output=embed'
 export function AnnouncementTicker({ language }: { language: Language }) {
   const copy = cakeCopy(language)
   return (
@@ -26,7 +23,11 @@ export function AnnouncementTicker({ language }: { language: Language }) {
   )
 }
 
-export function PickupLocationCard({ language }: { language: Language }) {
+export function PickupLocationCard({ language, pickupDate }: { language: Language, pickupDate?: string }) {
+  const location = pickupDate ? auPickupLocation(pickupDate) : storefrontPickupLocation()
+  const artarmon = location.suburb === 'Artarmon'
+  const name = artarmon ? location.suburb : 'Pulse - Melrose Park'
+  const trackingId = artarmon ? 'artarmon' : 'melrose_park'
   const copy = cakeCopy(language)
   return (
     <section className="content-section pickup-location-section" aria-labelledby="pickup-location-title">
@@ -36,16 +37,16 @@ export function PickupLocationCard({ language }: { language: Language }) {
         <p>{copy.pickupLocationText}</p>
         <p className="pickup-location-hours">{copy.pickupHours[0]}</p>
         <p className="pickup-location-point">
-          {language === 'ko' ? `사전 약속 픽업 장소: ${PICKUP_LOCATION_NAME} 인근` : `Pre-arranged meeting point near ${PICKUP_LOCATION_NAME}`}<br />
-          {PICKUP_LOCATION_ADDRESS}<br />
+          {language === 'ko' ? '사전 예약 픽업' : 'Pre-arranged pickup'} · {name}<br />
+          {location.address}<br />
           <small>{language === 'ko' ? '매장 또는 방문 판매 장소가 아닙니다' : 'Not a storefront or walk-in shop'}</small>
         </p>
       </div>
       <div className="pickup-map-column">
-        <div className="pickup-map-frame" aria-label="Google Map showing Pulse - Melrose Park">
+        <div className="pickup-map-frame" aria-label={`Google Map showing ${name}`}>
           <iframe
-            title="Pulse - Melrose Park Google Map"
-            src={PICKUP_MAP_EMBED_URL}
+            title={`${name} Google Map`}
+            src={location.mapEmbedUrl}
             loading="lazy"
             referrerPolicy="no-referrer-when-downgrade"
             allowFullScreen
@@ -54,10 +55,10 @@ export function PickupLocationCard({ language }: { language: Language }) {
         <div className="pickup-location-actions">
           <a
             className="secondary-button pickup-map-link"
-            href={PICKUP_MAP_URL}
+            href={location.mapUrl}
             target="_blank"
-            rel="noreferrer"
-            onClick={() => trackEvent('pickup_map_click', { location: 'melrose_park' })}
+            rel="noopener noreferrer"
+            onClick={() => trackEvent('pickup_map_click', { location: trackingId })}
           >
             {copy.openMap}
           </a>
@@ -65,9 +66,9 @@ export function PickupLocationCard({ language }: { language: Language }) {
             className="secondary-button pickup-instagram-link"
             href="https://www.instagram.com/verygood_syd/"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label="Instagram @verygood_syd"
-            onClick={() => trackEvent('contact_instagram_click', { location: 'melrose_park' })}
+            onClick={() => trackEvent('contact_instagram_click', { location: trackingId })}
           >
             <svg
               width="16"
@@ -365,7 +366,9 @@ export function SiteFooter({
         reviews: '후기',
         lookup: '주문 조회',
         location: '쇼콜라티에가 주문에 맞춰 만드는 케이크',
-        description: '쇼콜라티에용 커버춰 초콜릿으로 만들고, 멜로즈 파크에서 손으로 정성껏 완성합니다.',
+        description: marketConfig.market === 'AU'
+          ? '쇼콜라티에용 커버춰 초콜릿으로 만들고, 시드니에서 손으로 정성껏 완성합니다.'
+          : '쇼콜라티에용 커버춰 초콜릿으로 만들고, 멜로즈 파크에서 손으로 정성껏 완성합니다.',
       }
     : {
         service: 'Cake orders & kids classes',
@@ -374,7 +377,9 @@ export function SiteFooter({
         reviews: 'Reviews',
         lookup: 'Find my order',
         location: 'Made to order by our chocolatier',
-        description: 'Chocolate-first cakes made with chocolatier-grade couverture chocolate and finished by hand in Melrose Park.',
+        description: marketConfig.market === 'AU'
+          ? 'Chocolate-first cakes made with chocolatier-grade couverture chocolate and finished by hand in Sydney.'
+          : 'Chocolate-first cakes made with chocolatier-grade couverture chocolate and finished by hand in Melrose Park.',
       }
 
   return (
@@ -385,6 +390,7 @@ export function SiteFooter({
         <p className="site-footer-service">{copy.service}</p>
         <p className="site-footer-location">{copy.location}</p>
         <p className="site-footer-address">{copy.description}</p>
+        {marketConfig.market === 'AU' && <p>{storefrontPickupLocation().address}</p>}
         <nav className="site-footer-nav" aria-label={language === 'ko' ? '푸터 메뉴' : 'Footer navigation'}>
           <a href="/reserve" onClick={(event) => { event.preventDefault(); navigate('reserve') }}>{copy.order}</a>
           {showKidsClasses && (

@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import { useEffect } from 'react'
 
 const assets = '/portfolio/editorial/'
@@ -12,6 +13,7 @@ function Photo({ name, alt, caption }: { name: string; alt: string; caption?: st
 }
 
 export default function CompanyPortfolioPage() {
+  const studio = storefrontPickupLocation()
   useEffect(() => {
     const follow = () => document.getElementById(location.hash.slice(1))?.scrollIntoView()
     follow()
@@ -29,9 +31,9 @@ export default function CompanyPortfolioPage() {
     </section>
     <section id="about" className="pf-grid">
       <div><p className="pf-label">THE CHEF &amp; FOUNDER</p><h2>Meet Jenny.</h2><h3>Paris-trained pastry chef &amp; chocolatier. Crafting in Sydney.</h3>
-        <p>After training at Le Cordon Bleu and École Ritz Escoffier in Paris, Jenny honed her pastry and chocolate craft across five-star hotels and luxury showcases. Today, she bakes every recipe from our Melrose Park kitchen.</p>
+        <p>After training at Le Cordon Bleu and École Ritz Escoffier in Paris, Jenny honed her pastry and chocolate craft across five-star hotels and luxury showcases. Today, she bakes every recipe in our {studio.suburb} kitchen.</p>
         <p className="pf-signature">Classic French craft. Shared in Sydney.</p></div>
-      <Photo name="jenny" alt="Chocolate gâteau loaf from Jenny’s kitchen" caption="Chocolate gâteau loaf, baked fresh in Melrose Park" />
+      <Photo name="jenny" alt="Chocolate gâteau loaf from Jenny’s kitchen" caption={`Chocolate gâteau loaf, baked fresh in ${studio.suburb}`} />
     </section>
     <section id="sharing"><p className="pf-label">01 / CELEBRATIONS &amp; GROUP ORDERS</p>
       <div className="pf-heading"><h2>Something good<br />to share.</h2><p>A centrepiece cake for the table, or individually packaged treats for every guest. Tell us your date and guest count—we’ll find the mix that fits your occasion.</p></div>
@@ -59,6 +61,6 @@ export default function CompanyPortfolioPage() {
         <Photo name="cupcakes" alt="Petite bakes and cupcakes" caption="Petite bakes & cupcakes: fresh for celebration tables" /></div></section>
     <section id="enquire"><p className="pf-label">A CONVERSATION IS A GOOD PLACE TO START</p><div className="pf-heading"><h2>Have something<br />in mind?</h2>
       <div><p>Whether it’s a cake for an upcoming gathering, an idea for your café, or questions about the invitation project—we’re always happy to talk.</p>
-      <a className="pf-button" href={instagram}>Message @verygood_syd ↗</a><p><small>Current enquiry channel · Instagram<br />Melrose Park, Sydney</small></p></div></div></section>
+      <a className="pf-button" href={instagram}>Message @verygood_syd ↗</a><p><small>Current enquiry channel · Instagram<br />{studio.address}</small></p></div></div></section>
   </main>
 }

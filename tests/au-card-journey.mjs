@@ -402,7 +402,10 @@ export async function integration(p, peer, origin) {
   assert.ok(await p.evaluate(() => !document.querySelector('input[value=transfer]').checked && document.querySelector('button[type=submit]').disabled))
   await submit(p)
   assert.deepEqual((await check(p,[1],true)).calls,[])
-  await click(p,'input[value=transfer]', 'Explicitly choosing bank transfer')
+  await snap(p)
+  await p.focus('input[value=transfer]')
+  await p.press('input[value=transfer]', 'Space')
+  await wait(p, () => document.querySelector('input[value=transfer]').checked)
   await p.evaluate(() => { mock.priceError = true })
   await submit(p)
   await until(p, 'Accept updated total')
@@ -458,8 +461,8 @@ export async function concurrent(p, peer, origin) {
 }
 
 export async function captureFlow(p,peer,origin,width,lang,directory) {
-  assert.ok([390,1440].includes(width) && ['en','ko'].includes(lang))
-  assert.match(directory,/^\/tmp\/au-checkout-p2-ego\/$/)
+  assert.ok([360,390,430,768,1440].includes(width) && ['en','ko'].includes(lang))
+  if (directory) assert.match(directory,/^\/tmp\/au-checkout-p2-ego\/$/)
   const capture = async name => {
     await snap(p)
     const metrics = await p.evaluate(async section => {
@@ -471,15 +474,39 @@ export async function captureFlow(p,peer,origin,width,lang,directory) {
         img.getBoundingClientRect().bottom > 0 && img.offsetWidth && img.getBoundingClientRect().right > 0 &&
         img.getBoundingClientRect().left < innerWidth && !img.closest('details:not([open])')).map(img => img.decode()))
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const main = document.querySelector('main')
+      const address = '14/108 Reserve Road, Artarmon NSW 2064'
+      if (!main.textContent.includes(address) || /Melrose Park|Bundil/.test(main.innerText)) throw Error(section + ' pickup address')
+      const street = main.querySelector('.au-address')
+      if (['menu','location','pave','bag','checkout','review','paid'].includes(section)) {
+        const bounds = street?.getBoundingClientRect()
+        const button = main.querySelector('.au-compact > button, .au-location summary > span:last-child')
+        if (street?.innerText !== address || !bounds?.height || bounds.left < 0 ||
+          bounds.right > (button?.getBoundingClientRect().left ?? innerWidth) + 1 ||
+          street.scrollWidth > street.clientWidth + 1) throw Error(section + ' address layout')
+      }
+      if (section === 'location' || section === 'checkout' || section === 'transfer') {
+        const map = main.querySelector('a[href^="https://www.google.com/maps/"]')
+        if (!map?.getClientRects().length || map.href !== 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064' ||
+          map.target !== '_blank' || !map.relList.contains('noopener') || !map.relList.contains('noreferrer')) throw Error(section + ' map')
+      }
       return [innerWidth,innerHeight,document.documentElement.scrollWidth,
         performance.getEntriesByType('resource').filter(e=>!e.name.startsWith(location.origin) && !e.name.startsWith('data:')).length,
         /Delivery|DEMO10|Recipient name|0421 567 776/.test(document.querySelector('main')?.innerText || ''),document.documentElement.lang]
     }, name)
-    assert.deepEqual(metrics,[width,width===390?844:900,width,0,false,lang],name + ' ' + JSON.stringify(metrics))
-    await p.screenshot({path:directory+width+'-'+name+'-'+lang+'.png'})
+    assert.deepEqual(metrics,[width,width<600?844:900,width,0,false,lang],name + ' ' + JSON.stringify(metrics))
+    if (directory) await p.screenshot({path:directory+width+'-'+name+'-'+lang+'.png'})
   }
   await reset(p,peer,origin)
-  await product(p,origin,width,lang,capture)
+  await product(p,origin,width,lang,async name => {
+    await capture(name)
+    if (name === 'menu') {
+      await click(p,'.au-location summary','Opening pickup details')
+      await p.waitForSelector('.au-location[open] a')
+      await capture('location')
+      await click(p,'.au-location summary','Closing pickup details')
+    }
+  })
   await contact(p)
   await capture('payment')
   await submit(p)
@@ -496,5 +523,5 @@ export async function captureFlow(p,peer,origin,width,lang,directory) {
   await p.goto(origin+'/cart?checkout=success&state=paid&lang='+lang)
   await until(p,lang==='ko'?'결제가 완료됐어요':'reviewing your booking')
   await capture('paid')
-  console.log('Captured 10 screens',width,lang)
+  console.log(directory ? 'Captured 11 screens' : 'Checked 11 screens',width,lang)
 }

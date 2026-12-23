@@ -43,7 +43,7 @@ function StoryPhoto({ photo, alt }: { photo: 'flavours' | 'giftbox'; alt: string
     width="960" height="720" alt={alt} loading="lazy" decoding="async" />
 }
 
-export function MochiProductStory({ language, pickupArea = "Sydney" }: { language: Language, pickupArea?: string }) {
+export function MochiProductStory({ language, pickupArea = "Sydney", pickupAddress }: { language: Language, pickupArea?: string, pickupAddress?: string }) {
   const ko = language === 'ko'
   const [, storage, allergens] = MOCHI_PUBLIC_INFORMATION[language]
   return <div className="mochi-story" lang={language} data-detail-section="product-introduction">
@@ -81,6 +81,7 @@ export function MochiProductStory({ language, pickupArea = "Sydney" }: { languag
           ? '같은 맛을 여러 개 골라도 좋아요. 선택한 네 개의 가격만 결제하시면 선물박스 포장은 무료예요. 단품은 원하는 수량만큼 주문하고 개당 AUD 0.50에 개별포장을 추가할 수 있어요.'
           : 'Mix four flavours or repeat a favourite. You pay only for the four pieces and we include the gift box for free. Order as many singles as you like, with optional individual wrapping at AUD 0.50 each.'}</p>
         <h3>{pickupArea} {ko ? '픽업' : 'pickup'}</h3>
+        {pickupAddress && <p>{pickupAddress}</p>}
         <p>{ko ? '준비에 최소 24시간이 필요해요.' : 'Please allow at least 24 hours for preparation.'}</p>
         <p>{renewalPickupCopy(language).hours}</p>
       </div>

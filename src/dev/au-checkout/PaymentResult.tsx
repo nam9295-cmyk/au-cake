@@ -3,7 +3,8 @@ import { amount } from '../../features/au-checkout/model'
 import type { Language } from '../../lib/i18n'
 import type { PaymentState } from './payment'
 
-export function PaymentResult({ language, state, totalCents, onChange }: {
+export function PaymentResult({ language, state, totalCents, onChange, pickupAddress }: {
+  pickupAddress?: string
   language: Language, state: Exclude<PaymentState, 'form'>, totalCents: number, onChange: (state: PaymentState) => void
 }) {
   const ko = language === 'ko'
@@ -34,6 +35,7 @@ export function PaymentResult({ language, state, totalCents, onChange }: {
       <p>{ko ? '입력한 정보와 장바구니가 유지됩니다.' : 'Your details and bag are still here.'}</p>
       <button className="au-primary" onClick={() => onChange('form')}>{ko ? '주문서로 돌아가기' : 'Return to checkout'}</button>
     </>}
+    {pickupAddress && (state === 'paid' || state === 'transfer') && <p>{pickupAddress}</p>}
     {state === 'paid' && <p>{ko ? '매장 예약 확정 대기 중' : 'Awaiting store confirmation'}</p>}
     {state === 'transfer' && <>
       <p>{ko ? '입금 확인 전 · 예약 미확정' : 'Awaiting payment · Booking unconfirmed'}</p>

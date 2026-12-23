@@ -10,6 +10,9 @@ import { marketConfig } from '../src/lib/market'
 import { ClassReservePage } from '../src/pages/ClassReservePage'
 import { mount } from './family-client-mount.jsx'
 import BagPage from '../src/pages/AuRenewalBag'
+import { RENEWAL_CART_KEY } from '../src/lib/renewal-cart'
+import { readCustomerCart } from '../src/lib/customer-cart-storage'
+import { TransferReceipt } from '../src/features/au-checkout/TransferReceipt'
 import { BookingPromoField } from '../src/components/BookingPromoField'
 import { CustomerOrderDetail } from '../src/components/CustomerOrderDetail'
 import { OrderDetailRows } from '../src/components/ProductDetailRows'
@@ -89,18 +92,26 @@ const mixedGiftLines = [{lineId:'gift',offerId:'almond-triangle-gift-4x60g',quan
 async function mountFamilyBag(t, lines, pickupDate) {
   const handlers={addEventListener(){},removeEventListener(){},setInterval(){},clearInterval(){},setTimeout(){},clearTimeout(){}}
   t.mock.method(globalThis,'FormData', function(target){return target})
-  const previousWindow=globalThis.window,previousDocument=globalThis.document
-  Object.assign(globalThis,{window:{...handlers,location:new URL('https://example.invalid/cart')},document:handlers})
-  t.after(()=>Object.assign(globalThis,{window:previousWindow,document:previousDocument}))
+  const previous = {window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage}
+  const stored = JSON.stringify({version:1,lines})
+  const localStorage = {getItem:key=>key===RENEWAL_CART_KEY?stored:null}
+  Object.assign(globalThis,{window:{...handlers,location:new URL('https://example.invalid/reserve')},document:handlers,localStorage})
+  t.after(()=>Object.assign(globalThis,previous))
   const removeRenewalSubmitted=t.mock.fn()
-  const basket={renewalLines:lines,checkoutOwner:'guest',ready:true,isCurrent:()=>true,lines:[],paveReselectionLines:[],almondReselectionLines:[],removeRenewalSubmitted}
+  const basket={...readCustomerCart(localStorage,'guest'),owner:'guest',checkoutOwner:'guest',ready:true,isCurrent:()=>true,removeRenewalSubmitted}
   const context=ctx=>ctx===CustomerAccountContext?disabledCustomerAccount:ctx===AuLanguageContext?{language:'en'}:basket
-  const outer=mount(BagPage,{settings:DEFAULT_SETTINGS},context).render()
+  const outer=mount(BagPage,{mode:'checkout',settings:DEFAULT_SETTINGS},context).render()
   const page=mount(outer.type,outer.props,context);await page.flush()
-  page.find(n=>n.type?.name==='RenewalPickupDatePicker').props.onChange(pickupDate);page.render()
-  const select=page.find(n=>n.type==='select');select.props.onChange({target:{value:select.props.children[1][0].props.children}});page.render()
-  const fields=new Map(Object.entries({name:'Fixture Buyer',email:'fixture@example.invalid',phone:'0412345678',promo:inputCode,privacy:'on',note:''}))
-  const submit=()=>page.find(n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:fields})
+  const view=()=>page.find(n=>n.props?.formRef)
+  const bar=view().props.fulfilment.props.children[0]
+  bar.props.onChange({mode:'pickup',pickup:{date:pickupDate,time:'10:00'}})
+  page.render()
+  const fields=new Map(Object.entries({name:'Fixture Buyer',email:'fixture@example.invalid',phone:'0412345678',promo:inputCode,privacy:'on',note:'',payment:'transfer'}))
+  const submit=()=>{
+    const checkout=view()
+    assert.equal(checkout.props.canSubmit,true)
+    return checkout.type(checkout.props).props.onSubmit({preventDefault(){},currentTarget:fields})
+  }
   return { page, submit, removeRenewalSubmitted }
 }
 
@@ -113,14 +124,20 @@ for (const mixedGift of [false, true]) test(mixedGift ? 'bag sends mixed gift re
     const saved=buildRenewalOrderData(data,{now:at,reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
     receipt=renewalReservationProjection(saved);return success(receipt)
   })
-  const { page, submit }=await mountFamilyBag(t,lines,'2026-12-04')
+  const { page, submit, removeRenewalSubmitted }=await mountFamilyBag(t,lines,'2026-12-04')
   await submit()
   assert.equal(calls.filter(c=>c.action==='create-cake').length,1)
   if(mixedGift) {
     const { data }=calls.find(c=>c.action==='create-cake');assert.equal(data.almondGiftCouponVersion,1);assert.equal(data.expectedAlmondGiftBoxPriceCents,4000)
     assert.deepEqual([receipt.discountBasisCents,receipt.discountCents,receipt.totalPriceCents],[1200,120,5080])
   }
-  const result=html(page.render());assert.match(result,/Request received/);assert.equal(receipt.individualPackagingFeeCents,mixedGift?0:300)
+  const submitted=calls.find(c=>c.action==='create-cake').data.orderLines
+  assert.deepEqual(submitted.map(line=>line.lineId),lines.map(line=>line.lineId))
+  assert.deepEqual(removeRenewalSubmitted.mock.calls.map(call=>call.arguments),[[submitted]])
+  const result=html(page.render());assert.match(result,/Request received/)
+  assert.match(result,/1 Bundil Blvd, Melrose Park NSW 2114/)
+  assert.doesNotMatch(result,/Reserve Road/)
+  assert.equal(receipt.individualPackagingFeeCents,mixedGift?0:300)
   for(const key of mixedGift?['discountCents','totalPriceCents']:['discountCents','individualPackagingFeeCents','totalPriceCents']) assert.ok(result.includes(`AUD ${(receipt[key]/100).toFixed(2)}`),`receipt missing ${key}`)
   const lookup=html(<dl><OrderDetailRows reservation={receipt} language="en"/></dl>)
   const account=html(<CustomerOrderDetail language="en" onClose={()=>{}} detail={{...receipt,contact:{name:'Fixture',phone:'',email:''},view:{...receipt,format:'renewal'}}}/>)
@@ -147,7 +164,7 @@ function orderStore() {
   return { db, rows, mutations }
 }
 
-test('bag recovers the saved mixed family receipt after a lost response across gift sale expiry', {skip:!configuredAu}, async t=>{
+test('checkout blocks resubmission after a lost response and API replay preserves the mixed family receipt across gift sale expiry', {skip:!configuredAu}, async t=>{
   let serviceTime=Date.parse('2026-12-06T12:59:59.999Z')
   t.mock.timers.enable({apis:['Date'],now:serviceTime})
   const { db, rows, mutations }=orderStore()
@@ -178,14 +195,18 @@ test('bag recovers the saved mixed family receipt after a lost response across g
   const saved=structuredClone(rows.get(first.data.requestId))
   assert.equal(saved.totalPriceCents,5080)
   assert.deepEqual(mutations,['create:orders'])
-  page.render()
-  assert.equal(page.find(n=>n.props?.role==='alert').props.children,'Lost response after order save')
+  const unresolved=html(page.render())
+  assert.match(unresolved,/Check your order/)
+  assert.doesNotMatch(unresolved,/<form|Send request|Request received/)
   assert.equal(removeRenewalSubmitted.mock.callCount(),0)
 
   serviceTime+=1
   t.mock.timers.tick(1)
-  page.render()
-  await submit()
+  assert.match(html(page.render()),/Check your order/)
+  assert.equal(attempts.length,1)
+  // Exercise idempotent replay at the client boundary. An uncertain checkout
+  // must keep its bag and cannot offer a second submission.
+  const recovered = await createRenewalOrder({...first.data,expectedAlmondGiftBoxPriceCents:5000})
   assert.equal(attempts.length,2)
   const retry=attempts[1]
   assert.equal(retry.data.requestId,first.data.requestId)
@@ -196,11 +217,13 @@ test('bag recovers the saved mixed family receipt after a lost response across g
   assert.deepEqual({reader:retry.data.almondGiftCouponVersion,status:retry.status,code:retry.body.code},
     {reader:1,status:200,code:undefined})
   assert.deepEqual(retry.body.result,first.body.result)
-  const confirmation=html(page.render())
+  assert.deepEqual(recovered,first.body.result)
+  const confirmation=html(<TransferReceipt language="en" settings={DEFAULT_SETTINGS}
+    result={{receipt:recovered,lines:recovered.orderLines,today:'2027-01-01',customerName:'Fixture Buyer',cartSaved:false}}/>)
   assert.match(confirmation,/Request received/)
   assert.ok(confirmation.includes(saved.reservationNumber))
   assert.match(confirmation,/AUD 50\.80/)
-  assert.deepEqual(removeRenewalSubmitted.mock.calls.map(call=>call.arguments),[[mixedGiftLines]])
+  assert.equal(removeRenewalSubmitted.mock.callCount(),0)
 })
 
 test('same guest email can order twice; request replay gives the original receipt without a usage ledger', {skip:!configuredAu},async()=>{

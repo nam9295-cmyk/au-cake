@@ -46,7 +46,7 @@ export function CompletePage({
             <p className="notice-line" role="status">DEMO · This order was not saved or sent.</p>
           )}
           {!showAuPaymentInstructions && <p>{copy.reservationCompleteText}</p>}
-          {reservation && 'contractVersion' in reservation && <AuPickupNotice language={language} />}
+          {reservation && 'contractVersion' in reservation && <AuPickupNotice language={language} pickupDate={reservation.pickupDate} />}
 
           {reservation ? (
             <dl className="detail-list">

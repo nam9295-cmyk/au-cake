@@ -300,12 +300,12 @@ test('Pave exposes the approved compact bilingual detail contract', () => {
   ])
   assert.equal(compactEnglish.highlights?.length, 3)
   assert.equal(compactKorean.highlights?.length, 3)
-  assert.equal(compactEnglish.orderingNotice?.title, 'Made to order · Melrose Park pick-up')
+  assert.equal(compactEnglish.orderingNotice?.title, 'Made to order · Artarmon pick-up')
   assert.equal(
     compactEnglish.orderingNotice?.body,
     'No payment is taken now. Our team confirms availability before sending payment details.',
   )
-  assert.equal(compactKorean.orderingNotice?.title, '주문 후 제작 · Melrose Park 픽업')
+  assert.equal(compactKorean.orderingNotice?.title, '주문 후 제작 · Artarmon 픽업')
   assert.equal(
     compactKorean.orderingNotice?.body,
     '지금 결제되지 않습니다. 베리굿 팀이 제작 가능 여부를 확인한 뒤 결제 정보를 안내합니다.',

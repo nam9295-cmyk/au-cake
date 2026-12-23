@@ -26,7 +26,7 @@ const productStartingPrices = Object.fromEntries(
 test('AU public content owns the approved homepage contract', () => {
   assert.equal(content.home.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(content.home.h1, 'Made-to-Order Chocolate Cakes in Sydney')
-  assert.equal(content.home.description, "Browse made-to-order cakes and treats for pre-arranged pickup in Sydney: Pavé chocolate gâteau, signature gâteau loaf, cupcakes, vanilla fresh cream cake, brownie basque cheesecake, lemon cake and s'more sticks.")
+  assert.equal(content.home.description, "Browse made-to-order cakes and treats for pre-arranged pickup in Artarmon, Sydney: Pavé chocolate gâteau, signature gâteau loaf, cupcakes, vanilla fresh cream cake, brownie basque cheesecake, lemon cake and s'more sticks.")
   assert.equal(content.home.pickup, 'Cake pick-up · Wed & Fri 09:00–20:00 · Sat & Sun 09:00–13:00')
   assert.equal('orderingSteps' in content.home, false)
   assert.match(content.home.faq[0].answer, /Wednesday and Friday 09:00–20:00/)

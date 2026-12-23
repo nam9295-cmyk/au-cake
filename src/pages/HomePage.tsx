@@ -13,7 +13,7 @@ import { AuRedesignHeader } from '../components/AuRedesignChrome'
 import { AuHeroVideo } from '../components/AuHeroVideo'
 import { HomePage as LegacyHomePage } from './LegacyHomePage'
 import serviceAssets from '../content/au-service-assets.json'
-import { auPickupLocation } from '../lib/au-pickup-location'
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import homeCopy from '../content/au-home-v02.json'
 import {
   getAuHomeBest,
@@ -65,8 +65,7 @@ function AuHomePage({
 }: Parameters<typeof LegacyHomePage>[0]) {
   const t = (en: string, ko: string) => (language === 'ko' ? ko : en)
   useChristmasGiftSetPromo()
-  const { suburb, closure } = auPickupLocation()
-  const location = closure ? 'Sydney' : suburb
+  const studio = storefrontPickupLocation()
   const collections = getAuHomeCollections(language)
   const customCollections = getAuHomeCustomCollections(language)
   const best = getAuHomeBest(language)
@@ -150,8 +149,8 @@ function AuHomePage({
           </h1>
           <p className="au-v02-hero-description">
             {t(
-              closure ? homeCopy.description : homeCopy.description.replace('Sydney', location + ', Sydney'),
-              '4인치 파베 초콜릿 케이크, 브라우니 바스크 치즈케이크, 초콜릿 선물을 주문 제작합니다. ' + (closure ? '' : location + '에서 픽업하세요.'),
+              homeCopy.description,
+              '4인치 파베 초콜릿 케이크, 브라우니 바스크 치즈케이크, 초콜릿 선물을 주문 제작합니다. ' + studio.suburb + '에서 픽업하세요.',
             )}
           </p>
           <div className="au-v02-hero-actions">
@@ -371,8 +370,8 @@ function AuHomePage({
           <h2 id="au-story-title">{t('OUR STORY.', '우리의 이야기.')}</h2>
           <p>
             {t(
-              'Handcrafted cakes and chocolate creations, made to order in our Sydney atelier. Chocolatier-grade couverture chocolate and thoughtful ingredients, with pre-arranged pickup in ' + location + '.',
-              '시드니 아틀리에에서 케이크와 초콜릿을 정성껏 주문 제작합니다. 쇼콜라티에급 커버춰와 엄선한 재료를 사용하며, ' + location + '에서 사전 약속 후 픽업합니다.',
+              'Handcrafted cakes and chocolate creations, made to order in our Sydney atelier. Chocolatier-grade couverture chocolate and thoughtful ingredients, with pre-arranged pickup in ' + studio.suburb + '.',
+              '시드니 아틀리에에서 케이크와 초콜릿을 정성껏 주문 제작합니다. 쇼콜라티에급 커버춰와 엄선한 재료를 사용하며, ' + studio.suburb + '에서 사전 약속 후 픽업합니다.',
             )}
           </p>
           <a className="au-v02-button au-v02-button-outline" href={homeCopy.links.portfolio.href}>
@@ -383,6 +382,7 @@ function AuHomePage({
         <ServicePhoto asset="worktable" />
       </section>
       <footer className="rd-footer au-v02-footer">
+        <p><a href={studio.mapUrl} target="_blank" rel="noopener noreferrer">{studio.address} ↗</a></p>
         <p>{t(renewalPickupCopy('en').hours,renewalPickupCopy('ko').hours)}</p>
         <div className="au-v02-footer-links">
           <div>

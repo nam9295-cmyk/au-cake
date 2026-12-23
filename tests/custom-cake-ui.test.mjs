@@ -270,10 +270,13 @@ test('customer-facing promotion, response-time, and pickup copy stays conditiona
   assert.match(english, /review your request and get back to you after checking the design and availability/)
   assert.match(korean, /디자인과 제작 가능 여부를 확인한 후 요청 내용을 검토해 연락드리겠습니다/)
 
-  assert.match(english, /Pre-arranged pick-up in Melrose Park, Sydney\. Exact handoff details are provided after your request is confirmed\./)
-  assert.match(korean, /시드니 Melrose Park에서 사전 약속 픽업으로 진행됩니다\. 정확한 전달 장소와 방법은 주문 확정 후 안내드립니다\./)
-  assert.doesNotMatch(english, /our Melrose Park, Sydney kitchen|Melrose Park pickup location/)
-  assert.doesNotMatch(korean, /멜로즈 파크 매장에서 픽업/)
+  for (const html of [english, korean]) {
+    assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+    assert.match(html, /api=1&amp;query=14%2F108/)
+    assert.doesNotMatch(html, /Melrose Park|멜로즈 파크/)
+  }
+  assert.match(english, /Pre-arranged pick-up/)
+  assert.match(korean, /사전 예약 픽업/)
 
   assert.match(english, /You may provide your own figurines or ask Verygood to source them\. Handoff details and timing for customer-provided figurines will be arranged during order confirmation\./)
   assert.match(korean, /직접 피규어를 준비하시거나 Verygood에서 준비하도록 요청하실 수 있습니다\. 고객이 준비한 피규어의 전달 방법과 일정은 주문 확정 과정에서 안내드립니다\./)

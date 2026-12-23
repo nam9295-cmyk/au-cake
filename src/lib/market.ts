@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import type { CacaoPercent, CakeSize, ChocolateType, PaymentStatus, PoundAddon, ProductId, ReservationStatus, StoreSettings } from './types.js'
 import { CHOCOLATE_PRODUCTS } from '../../appwrite-functions/reservation-api/src/chocolate-products.js'
 
@@ -148,7 +149,7 @@ const AU_SETTINGS: StoreSettings = {
   dailyLimitText: 'Made to order with chocolatier-grade couverture chocolate',
   reservationNotice: 'We will confirm availability after your request. Payment details and final confirmation will follow by message.',
   pickupNotice: '',
-  storeAddress: 'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; our team will bring the cake down to you.',
+  storeAddress: ARTARMON_ADDRESS,
   storePhone: '+61 mobile number TBC',
 }
 

@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from './lib/au-pickup-location'
 import { OptionButton } from './components/ProductOptionControls'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
@@ -701,7 +702,7 @@ export default function CakeDetailPage({
           </div>
           <div className="au-pave-selection" aria-live="polite"><span>{selection.quantity} × {formatCurrentCakeSizeLabel(product.id, selection.cakeSize)}</span><span>{selectedChocolateExtra.label}</span><strong>Total {formatCurrency(total)}</strong></div>
           {addedToOrder && <div className="au-pave-added"><p role="status">Added to your order.</p><button type="button" onClick={onViewOrder}>View order</button></div>}
-          <div className="au-pave-pickup"><strong>{compactOrderingNotice?.title || 'Melrose Park, Sydney pick-up'}</strong><p>{compactOrderingNotice?.body || 'No payment is taken now. Our team confirms availability before sending payment details.'}</p></div>
+          <div className="au-pave-pickup"><strong>{compactOrderingNotice?.title || `${storefrontPickupLocation().suburb}, Sydney pick-up`}</strong><p>{compactOrderingNotice?.body || 'No payment is taken now. Our team confirms availability before sending payment details.'}</p></div>
         </div>
       </section>
       <AuPaveProductStory detail={detail} editorial={editorial} language={language} onOpenCake={onOpenCake} />

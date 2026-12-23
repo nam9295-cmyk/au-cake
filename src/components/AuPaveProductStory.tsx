@@ -123,7 +123,7 @@ export function AuPaveProductStory({ detail, editorial, language, onOpenCake, re
     <section className="au-pave-packaging" data-pave-reveal>
       <div className="au-pave-packaging-photo"><PavePhoto image="packaging" sizes="(max-width: 767px) calc(100vw - 40px), 50vw" /></div>
       <StoryHeading eyebrow="PRESENTATION & TRAVEL" title="READY TO TAKE HOME." />
-      <div className="au-pave-packaging-copy"><p>Your cake, ready for collection in {pickupArea}.</p><p>Arrange your pick-up with our team after availability is confirmed.</p></div>
+      <div className="au-pave-packaging-copy"><p>Your cake, ready for collection {pickupArea === 'Sydney' ? 'in' : 'at'} {pickupArea}.</p><p>Arrange your pick-up with our team after availability is confirmed.</p></div>
     </section>
     <section className="au-pave-practical" data-pave-reveal>
       <StoryHeading eyebrow="SPECIFICATIONS & CARE" title="CAKE DETAILS & ALLERGENS" />

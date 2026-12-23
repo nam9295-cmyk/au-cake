@@ -1,3 +1,4 @@
+import { auPickupLocation, ARTARMON_FROM } from '../../lib/au-pickup-location'
 import { useState } from 'react'
 import { FulfilmentBar } from '../../features/au-checkout/FulfilmentBar'
 import type { Language } from '../../lib/i18n'
@@ -103,7 +104,7 @@ export function PreviewFulfilment(props: Props) {
   const { language, availability, value, onChange, deliveryDemo, compact } = props
   const ko = language === 'ko'
   const delivery = value.mode === 'delivery' ? value.delivery : null
-  return <FulfilmentBar {...props}
+  return <FulfilmentBar {...props} location={auPickupLocation(value.pickup?.date ?? ARTARMON_FROM)}
     modes={<Modes value={value} language={language} onChange={onChange} />}
     editor={compact && availability.kind === 'open' ? <EditFulfilment {...props} availability={availability} /> : undefined}
     alternative={delivery ? {

@@ -10,6 +10,7 @@ test('static custom cake hub renders four menus with publicly resolvable photos'
  assert.match(html,/private-class&amp;tier=double/)
  const enquiry = html.match(/<section id="private-class-enquiry"[^>]*>([\s\S]*?)<\/section>/)?.[1]
  assert.ok(enquiry)
+ assert.ok(enquiry.includes('14/108 Reserve Road, Artarmon NSW 2064'))
  assert.match(enquiry, /href="https:\/\/www\.instagram\.com\/verygood_syd\/?"/)
  assert.doesNotMatch(enquiry, /<button/)
  const events = pages['/business/events'].fallbackHtml

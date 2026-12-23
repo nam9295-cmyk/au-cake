@@ -564,7 +564,9 @@ export function cakeCopy(language: Language) {
       announcement: marketConfig.market === 'AU' ? renewalPickupCopy('ko').hours : '케이크 픽업 · 매일 08:00–20:00',
       brandName: 'Verygood Chocolate',
       homeTitle: '시드니 주문 제작 케이크',
-      homeDescription: 'Very Good Chocolate이 쇼콜라티에용 커버춰 초콜릿으로 만드는 케이크를 Melrose Park 픽업 예약으로 만나보세요.',
+      homeDescription: marketConfig.market === 'AU'
+        ? 'Very Good Chocolate이 쇼콜라티에용 커버춰 초콜릿으로 만드는 케이크를 시드니 픽업 예약으로 만나보세요.'
+        : 'Very Good Chocolate이 쇼콜라티에용 커버춰 초콜릿으로 만드는 케이크를 Melrose Park 픽업 예약으로 만나보세요.',
       reserveCta: '픽업 주문하기',
       lookupNav: '주문 조회',
       adminNav: 'Admin',
@@ -576,13 +578,17 @@ export function cakeCopy(language: Language) {
       options: '옵션',
       pickupLocationKicker: '픽업 장소',
       pickupLocationTitle: 'Google Maps에서 확인하기',
-      pickupLocationText: '매장 방문 판매 없이 Melrose Park에서 사전 약속 픽업으로 진행됩니다. 정확한 전달 장소와 방법은 베리굿 팀이 주문 확정 후 안내드려요.',
+      pickupLocationText: marketConfig.market === 'AU'
+        ? '매장 방문 판매 없이 사전 예약 픽업으로 진행됩니다. 주문 확정 후 픽업 방법을 안내해 드려요.'
+        : '매장 방문 판매 없이 Melrose Park에서 사전 약속 픽업으로 진행됩니다. 정확한 전달 장소와 방법은 베리굿 팀이 주문 확정 후 안내드려요.',
       openMap: 'Google Maps 열기',
       guideSteps: [
         { title: '주문 신청', text: '원하는 케이크와 픽업 시간을 선택해 주세요.' },
         { title: '확인 메시지', text: '베리굿 팀이 가능 여부를 확인한 뒤 결제 안내를 보내드립니다.' },
         { title: '결제 후 확정', text: '입금 확인 후 주문이 확정됩니다. 온라인 결제는 아직 없어요.' },
-        { title: '픽업', text: '확정된 시간에 Melrose Park에서 픽업합니다.' },
+        { title: '픽업', text: marketConfig.market === 'AU'
+          ? '예약한 장소와 시간에 픽업합니다.'
+          : '확정된 시간에 Melrose Park에서 픽업합니다.' },
       ],
       pickupHours: [marketConfig.market === 'AU' ? renewalPickupCopy('ko').hours : '케이크 픽업 · 매일 08:00–20:00'],
       paymentLabel: '결제 정보',
@@ -681,7 +687,9 @@ export function cakeCopy(language: Language) {
     options: 'Options',
     pickupLocationKicker: 'Pick-up location',
     pickupLocationTitle: 'Find us on Google Maps',
-    pickupLocationText: 'This is a pre-arranged Melrose Park meeting point, not a walk-in shop. Our team confirms the exact handoff details with your booking confirmation.',
+    pickupLocationText: marketConfig.market === 'AU'
+      ? 'Please arrange pickup in advance. Our team will confirm the details with your booking.'
+      : 'This is a pre-arranged Melrose Park meeting point, not a walk-in shop. Our team confirms the exact handoff details with your booking confirmation.',
     openMap: 'Open in Google Maps',
     guideSteps: marketConfig.guideSteps,
     pickupHours: [marketConfig.market === 'AU' ? renewalPickupCopy('en').hours : 'Cake pick-up · Every day 08:00–20:00'],

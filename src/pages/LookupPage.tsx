@@ -171,7 +171,7 @@ export function LookupPage({
                 </dd>
               </div>
             </dl>
-            {'contractVersion' in reservation && <AuPickupNotice language={language} />}
+            {'contractVersion' in reservation && <AuPickupNotice language={language} pickupDate={reservation.pickupDate} />}
           </section>
         )}
       </main>

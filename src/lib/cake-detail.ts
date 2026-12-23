@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from './au-pickup-location.js'
 import {
   DEFAULT_CAKE_SIZE,
   DEFAULT_CHOCOLATE_TYPE,
@@ -279,7 +280,7 @@ const DETAIL_OPERATION_COPY: Record<Language, {
   accordions: readonly { title: string; body: string }[]
 }> = {
   en: {
-    trustPoints: ['Chocolatier-grade couverture', 'Made to order', 'Melrose Park pick-up'],
+    trustPoints: ['Chocolatier-grade couverture', 'Made to order', `${storefrontPickupLocation().suburb} pick-up`],
     accordions: [
       {
         title: 'How ordering works',
@@ -287,7 +288,7 @@ const DETAIL_OPERATION_COPY: Record<Language, {
       },
       {
         title: 'Pick-up',
-        body: 'Orders are collected by pre-arranged pick-up in Melrose Park, Sydney. This is not a walk-in shop.',
+        body: `Pre-arranged pick-up at ${storefrontPickupLocation().address}. Please confirm a time before visiting.`,
       },
       {
         title: 'Order confirmation',
@@ -296,7 +297,7 @@ const DETAIL_OPERATION_COPY: Record<Language, {
     ],
   },
   ko: {
-    trustPoints: ['쇼콜라티에용 커버춰 초콜릿', '주문 후 제작', 'Melrose Park 픽업'],
+    trustPoints: ['쇼콜라티에용 커버춰 초콜릿', '주문 후 제작', `${storefrontPickupLocation().suburb} 픽업`],
     accordions: [
       {
         title: '주문 방법',
@@ -304,7 +305,7 @@ const DETAIL_OPERATION_COPY: Record<Language, {
       },
       {
         title: '픽업',
-        body: 'Sydney Melrose Park에서 사전 약속 픽업으로 진행합니다. 방문 판매 매장은 아닙니다.',
+        body: `사전 예약 픽업 · ${storefrontPickupLocation().address}. 방문 전 픽업 시간을 확인해 주세요.`,
       },
       {
         title: '주문 확정',

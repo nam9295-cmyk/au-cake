@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { getAuChocolateCollectionCards, getAuOrderableCakeCards } from '../lib/au-catalog'
 import { getDetailImage, type DetailPresentation } from '../lib/au-detail-presentation'
@@ -125,7 +126,7 @@ export function AuDetailStory({ presentation, detail, editorial, language = 'en'
     <section className="au-pave-packaging" data-detail-section="packaging" data-detail-reveal>
       <div className="au-pave-packaging-photo">{packagingPhoto ?? photo('packaging', `${presentation.title} packaging reference`, '(max-width: 767px) calc(100vw - 40px), 50vw')}</div>
       <DetailHeading eyebrow="PRESENTATION & COLLECTION" title="READY TO TAKE HOME." />
-      <div className="au-pave-packaging-copy"><p>{presentation.packagingNote || 'Collection in Melrose Park, Sydney. Confirm your requirements and availability with our team.'}</p>
+      <div className="au-pave-packaging-copy"><p>{presentation.packagingNote || `Collection at ${storefrontPickupLocation().address}. Confirm your requirements and availability with our team.`}</p>
       </div>
     </section>
     <section className="au-pave-practical" data-detail-section="practical" data-detail-reveal>
@@ -138,7 +139,7 @@ export function AuDetailStory({ presentation, detail, editorial, language = 'en'
           {compact.storageAndServing && <details open><summary>{compact.storageAndServing.title}</summary><div>{compact.storageAndServing.items.map((item) => <p key={item}>{item}</p>)}</div></details>}
         </>}
         {detail?.accordions.map((item) => <details key={item.title} open><summary>{item.title}</summary><div><p>{item.body}</p></div></details>)}
-        {!detail && <details open><summary>Collection & product information</summary><div><p>Melrose Park pick-up by arrangement. Availability and payment details are confirmed after your request.</p><p>Please contact us before ordering for current ingredient and allergen information.</p></div></details>}
+        {!detail && <details open><summary>Collection & product information</summary><div><p>Pick-up by arrangement at {storefrontPickupLocation().address}. Availability and payment details are confirmed after your request.</p><p>Please contact us before ordering for current ingredient and allergen information.</p></div></details>}
       </div>
     </section>
     {relatedContent ?? <DetailRelated presentation={presentation} language={language} onOpenCake={onOpenCake} />}

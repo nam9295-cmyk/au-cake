@@ -1,3 +1,4 @@
+import { auBookingLocation } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import { manualOrderSummary, isManualOrderDocument } from '../../appwrite-functions/reservation-api/src/manual-order.js'
 import {
   CUPCAKE_PACK_SIZE,
@@ -328,6 +329,11 @@ function formatAuCreamCakeDetails(reservation: Reservation) {
   return `Cake sheet: ${sheet}\nFlavour: ${flavour}\nPoint colour: ${colour}\n`
 }
 
+function auSmsPickupLocation(date: string) {
+  const site = auBookingLocation(date)
+  return site.suburb === 'Artarmon' ? site.address + '\n' + site.mapUrl : site.mapUrl
+}
+
 export function buildSmsMessage(reservation: Reservation, settings: StoreSettings = marketConfig.defaultSettings) {
   if (isManualOrderDocument(reservation)) throw new Error('MANUAL_ORDER_MESSAGES_DISABLED')
   const product = getProductById(reservation.productId)
@@ -347,7 +353,7 @@ Total items: ${getReservationItemCount(reservation)}
 Total: ${formatCurrency(reservation.totalPriceCents === undefined ? reservation.totalPrice : reservation.totalPriceCents / 100)}
 ${labels.pickupDate}: ${reservation.pickupDate}
 ${labels.pickupTime}: ${reservation.pickupTime}
-Pick-up location: https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw
+Pick-up location: ${auSmsPickupLocation(reservation.pickupDate)}
 
 Thank you for your order:)
 Have a verygood day!`
@@ -364,7 +370,7 @@ ${(product.usesSizeOptions || isCheesecakeProduct(product.id)) ? `${labels.size}
 ${formatAuBrownieCreamDetails(reservation)}${formatAuCreamCakeDetails(reservation)}${product.usesCacaoOptions ? `${labels.cacao}: ${formatCacaoLabel(reservation.cacaoPercent)}\n` : ''}${usesReservationChocolateType(product.id, reservation.poundAddon) ? `Chocolate: ${formatChocolateTypeLabel(reservation.chocolateType)}\n` : ''}${product.usesPoundAddonOptions ? `Finish: ${formatPoundAddonLabel(reservation.poundAddon)}\n` : ''}${isFreshLemonCupcakeProduct(product.id) ? formatLemonIcingMix(reservation, marketConfig.locale.startsWith('ko')) : ''}${isCupcakeProduct(product.id) ? formatCupcakeFinishMix(reservation, marketConfig.locale.startsWith('ko')) : ''}${formatIndividualPackaging(reservation, marketConfig.locale.startsWith('ko'))}${labels.pickupDate}: ${reservation.pickupDate}
 ${labels.pickupTime}: ${reservation.pickupTime}
 Total: ${formatCurrency(reservation.totalPriceCents === undefined ? reservation.totalPrice : reservation.totalPriceCents / 100)}
-Pick-up location: https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw
+Pick-up location: ${auSmsPickupLocation(reservation.pickupDate)}
 
 Thank you for your order:)
 Have a verygood day!`

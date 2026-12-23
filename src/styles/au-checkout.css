@@ -111,7 +111,8 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
       padding: 6px 0;
     }
     summary::-webkit-details-marker { display: none; }
-    summary span:last-child { font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+    summary > span:first-child { min-width: 0; }
+    summary > span:last-child { flex: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
     small { display: block; font-size: 14px; font-weight: 450; }
     strong { font-size: 18px; }
     p { font-size: 15px; margin: 8px 0 16px; }
@@ -209,6 +210,15 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   .au-collection h2 { text-transform: uppercase; margin-bottom: 24px; }
   .au-compact, .au-between, .au-tools, .au-stepper, .au-check, .au-action > div {
     display: flex; align-items: center; gap: 12px;
+  }
+  .au-address {
+    display: block;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: balance;
+    word-break: normal;
+    margin-block: 2px;
   }
   .au-compact, .au-between { justify-content: space-between; }
   .au-compact {
@@ -383,7 +393,7 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   @media (min-width: 1100px) { position: sticky; top: 88px; }
   .au-pave-fieldset legend { color: #1F5A46; text-transform: uppercase; }
   .au-compact {
-    padding-block: 0;
+    padding-block: 6px;
     margin: 0;
     font-size: 14px;
     > button { max-width: 50%; }
@@ -447,6 +457,7 @@ main.au-checkout.au-receipt {
   gap: 14px;
   .detail-list { margin: 0; }
   .detail-list div { display: flex; justify-content: space-between; gap: 14px; }
-  dd { text-align: right; margin: 0; }
+  .detail-list dt { flex-shrink: 0; }
+  dd { text-align: right; margin: 0; min-width: 0; text-wrap: balance; }
   .renewal-payment-notice { margin: 0; }
 }

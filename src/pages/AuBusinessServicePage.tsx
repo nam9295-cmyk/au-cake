@@ -1,3 +1,4 @@
+import { storefrontPickupLocation } from '../lib/au-pickup-location'
 import content from '../content/au-business-services.json'
 import assets from '../content/au-service-assets.json'
 import publicContent from '../content/au-public-pages.json'
@@ -138,7 +139,7 @@ export default function AuBusinessServicePage({ slug }: { slug: string }) {
           {copy(page.cta.button)}
         </a>
         <p className="au-business-contact-note">
-          {t('Enquiries via @verygood_syd · Melrose Park, Sydney', '문의 @verygood_syd · Melrose Park, Sydney')}
+          {t('Enquiries via @verygood_syd', '문의 @verygood_syd')} · {storefrontPickupLocation().address}
         </p>
       </section>
       <nav className="au-business-related" aria-label="Business services">

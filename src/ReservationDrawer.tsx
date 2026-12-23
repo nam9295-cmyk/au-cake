@@ -344,7 +344,7 @@ export function ReservationDrawer({
             </fieldset>}
             <label>
               픽업 날짜
-              {isAu && <AuPickupNotice language="ko" driver />}
+              {isAu && <AuPickupNotice language="ko" pickupDate={pickupDate} driver />}
               <input type="date" disabled={card} value={pickupDate} onChange={(event) => changeDate(event.target.value)} />
             </label>
             <label>

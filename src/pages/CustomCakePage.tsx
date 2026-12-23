@@ -1,3 +1,4 @@
+import { auPickupLocation, storefrontPickupLocation } from '../lib/au-pickup-location'
 import { getCustomCakeInitialTier } from '../lib/custom-cake-menu'
 import { useState, useId, useEffect, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, Minus, Plus } from 'lucide-react'
@@ -97,6 +98,10 @@ export function CustomCakePage({
   const [flavour, setFlavour] = useState<CustomCakeFlavour | null>(null)
   const [quantity, setQuantity] = useState(1)
   const [pickupDate, setPickupDate] = useState('')
+  const pickupSite = pickupDate ? auPickupLocation(pickupDate) : storefrontPickupLocation()
+  const pickupNote = language === 'ko'
+    ? `사전 예약 픽업 · ${pickupSite.address}. 주문 확정 후 픽업 방법을 안내드립니다.`
+    : `Pre-arranged pick-up at ${pickupSite.address}. We’ll confirm the handoff details with your order.`
   const [pickupTime, setPickupTime] = useState('12:00')
   const [promoCode, setPromoCode] = useState('')
   const [designNote, setDesignNote] = useState('')
@@ -292,7 +297,9 @@ export function CustomCakePage({
               </article>
               <article>
                 <span>02</span>
-                <strong>{language === 'ko' ? '시드니 Melrose Park 사전 약속 픽업' : 'Pre-arranged Melrose Park, Sydney pick-up'}</strong>
+                <strong>{isAuRedesign
+                  ? language === 'ko' ? `${pickupSite.suburb} 사전 예약 픽업` : `Pre-arranged ${pickupSite.suburb} pick-up`
+                  : language === 'ko' ? '시드니 Melrose Park 사전 약속 픽업' : 'Pre-arranged Melrose Park, Sydney pick-up'}</strong>
               </article>
               <article>
                 <span>03</span>
@@ -524,7 +531,7 @@ export function CustomCakePage({
                 <span>{language === 'ko' ? '희망 픽업 일정' : 'Preferred Pickup Schedule'}</span>
               </legend>
               <p className="custom-cake-field-note">
-                {language === 'ko'
+                {isAuRedesign ? <>{pickupNote} {language === 'ko' ? '금 18:00–20:00 · 토–일 08:00–20:00' : 'Fri 18:00–20:00 · Sat–Sun 08:00–20:00'}</> : language === 'ko'
                   ? '시드니 Melrose Park에서 사전 약속 픽업으로 진행됩니다. 정확한 전달 장소와 방법은 주문 확정 후 안내드립니다. 운영 시간: 금 18:00–20:00 · 토–일 08:00–20:00.'
                   : 'Pre-arranged pick-up in Melrose Park, Sydney. Exact handoff details are provided after your request is confirmed. Available times: Fri 18:00–20:00 · Sat–Sun 08:00–20:00.'}
               </p>
@@ -768,7 +775,12 @@ export function CustomCakePage({
             <details open>
               <summary>{language === 'ko' ? '픽업 장소 및 일정' : 'Pick-up Location & Hours'}</summary>
               <p>
-                {language === 'ko'
+                {isAuRedesign ? <>
+                  {pickupNote} {language === 'ko'
+                    ? '금요일 18:00–20:00, 토–일 08:00–20:00에 픽업 가능합니다. 특정 일정은 요청서에 남겨주세요.'
+                    : 'Available Friday 18:00–20:00 and Saturday–Sunday 08:00–20:00. Include special timing requests in the form.'}
+                  <br /><a href={pickupSite.mapUrl} target="_blank" rel="noopener noreferrer">{language === 'ko' ? '지도 보기' : 'Open in Google Maps'} ↗</a>
+                </> : language === 'ko'
                   ? '시드니 Melrose Park에서 사전 약속 픽업으로 진행됩니다. 정확한 전달 장소와 방법은 주문 확정 후 안내드립니다. 운영 시간은 금요일 18:00–20:00, 토–일 08:00–20:00이며 특정 일정 요청은 요청서에 남겨주세요.'
                   : 'Pre-arranged pick-up in Melrose Park, Sydney. Exact handoff details are provided after your request is confirmed. Available times are Friday 18:00–20:00 and Saturday–Sunday 08:00–20:00; note any special timing request in the form.'}
               </p>

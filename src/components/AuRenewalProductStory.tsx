@@ -59,9 +59,9 @@ function RenewalRelated({ card, language, productHref }: StoryProps) {
 
 export function AuRenewalProductStory({ card, language, productHref, pickupDate }: StoryProps) {
   const location = auPickupLocation(pickupDate)
-  const pickupArea = location.closure ? 'Sydney' : location.area
+  const pickupArea = location.closure ? 'Sydney' : location.address
   const ko = language === 'ko'
-  if (card.id === 'mochi') return <MochiProductStory pickupArea={pickupArea} language={language} />
+  if (card.id === 'mochi') return <MochiProductStory pickupArea={location.closure ? 'Sydney' : location.area} pickupAddress={location.closure ? undefined : location.address} language={language} />
   const editorial = renewalEditorial(card, language)
   const features = card.id === 'almond' ? (ko
     ? ['통아몬드', '초콜릿 코팅', '80g 파우치와 60g 삼각박스 · 단품 또는 5+1 · 파우치 2개입 블랙 통과 삼각박스 4개입 선물 박스']
@@ -76,7 +76,7 @@ export function AuRenewalProductStory({ card, language, productHref, pickupDate 
       { title: ko ? '주문 방법' : 'How ordering works', body: ko
         ? '위에서 구성과 수량을 선택해 장바구니에 담고 예약을 요청해주세요. 베리굿 팀이 가능 여부를 확인한 뒤 결제 정보를 안내합니다.'
         : 'Choose your options and quantity above, add to your bag and request a reservation. Our team checks availability before sending payment details.' },
-      { title: ko ? '픽업' : 'Pick-up', body: renewalPickupCopy(language).hours },
+      { title: ko ? '픽업' : 'Pick-up', body: [pickupArea, renewalPickupCopy(language).hours].join(' · ') },
       { title: ko ? '주문 확정' : 'Order confirmation', body: ko
         ? '예약 요청만으로 주문이 확정되지는 않습니다. 제작 가능 여부 확인과 결제가 끝난 뒤 최종 확정됩니다.'
         : 'Submitting a request does not confirm the order. Your order is confirmed after availability is checked and payment is received.' },
@@ -84,9 +84,8 @@ export function AuRenewalProductStory({ card, language, productHref, pickupDate 
   }
   const related = <RenewalRelated card={card} language={language} productHref={productHref} />
   if (card.id === 'pave') return <AuPaveProductStory pickupArea={pickupArea} detail={detail} editorial={editorial} language={language} relatedContent={related} />
-  const presentation = renewalDetailPresentation(card)
-  if (presentation) return <AuDetailStory presentation={{ ...presentation,
-    packagingNote: (presentation.packagingNote || 'Collection in Melrose Park, Sydney.').replace('Melrose Park, Sydney', pickupArea) }} detail={detail} editorial={editorial} language={language} relatedContent={related}
+  const presentation = renewalDetailPresentation(card, undefined, undefined, pickupDate)
+  if (presentation) return <AuDetailStory presentation={presentation} detail={detail} editorial={editorial} language={language} relatedContent={related}
     packagingPhoto={['gateau-loaf', 'brownie-whole'].includes(card.id) ? <ProductPhoto label={ko ? `${card.ko} 포장` : `${card.en} packaging`} /> : undefined} />
   return <div className="au-pave-story">
     {card.id === 'smore-bouquet' && <section className="renewal-short-story">

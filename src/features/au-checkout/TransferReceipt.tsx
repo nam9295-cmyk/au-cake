@@ -29,6 +29,7 @@ export function TransferReceipt({ settings, language, result }: {
     {!cartSaved && <p className="au-notice" role="alert">{ko
       ? '요청은 접수되었으나 장바구니를 업데이트하지 못했습니다. 다시 주문하지 마세요.'
       : 'Your request was received, but your bag could not be updated. Please do not reorder.'}</p>}
+    <AuPickupNotice language={language} today={result.today} pickupDate={receipt.pickupDate} />
     <details>
       <summary>{ko ? '주문 내역' : 'Order summary'}</summary>
       {lines.map(line => <p key={line.selection.lineId}>{productLabel(line.productId, language)} × {line.quantity}
@@ -41,6 +42,5 @@ export function TransferReceipt({ settings, language, result }: {
     <RenewalPaymentNotice settings={settings} language={language} customerName={customerName}
       reservationNumber={receipt.reservationNumber} payableCents={receipt.totalPriceCents} />
     <a href="/lookup">{ko ? '주문 조회' : 'Order lookup'}</a>
-    <AuPickupNotice language={language} today={result.today} pickupDate={receipt.pickupDate} />
   </main>
 }

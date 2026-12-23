@@ -1,3 +1,4 @@
+import { ARTARMON_ADDRESS } from '../lib/au-pickup-location'
 import { CLASS_ARCHIVE_COPY } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { marketConfig } from '../lib/market'
 import kidsClassHeroImg from '../assets/kids-class-hero.webp'
@@ -35,6 +36,7 @@ export function ClassesPage({ navigate, language, setLanguage, cartItemCount }: 
             <h1 id="kids-class-title">{archive.title}</h1>
             <p>{archive.intro}</p>
             <p>{archive.courses}</p>
+            <p>{language === 'ko' ? '2027년부터 수업 장소' : 'Classes from 2027'} · {ARTARMON_ADDRESS}</p>
             <a href="/custom-cakes">{archive.link}</a>
           </div>
           <div className="kids-photo-card"><img src={kidsClassHeroImg} alt={archive.archive} /></div>

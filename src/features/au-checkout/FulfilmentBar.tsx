@@ -1,3 +1,4 @@
+import { auPickupLocation } from '../../lib/au-pickup-location'
 import { useRef, type ReactNode } from 'react'
 import { renewalPickupCopy } from '../../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
 import type { Language } from '../../lib/i18n'
@@ -16,7 +17,7 @@ type Props = {
   modes?: ReactNode
   editor?: ReactNode
   alternative?: { label: string, area: string, detail: string, fields: ReactNode }
-  area?: string
+  location?: ReturnType<typeof auPickupLocation>
   compact?: boolean
   editing: boolean
   setEditing: (open: boolean) => void
@@ -57,7 +58,7 @@ export function FulfilmentBar(props: Props) {
 
   const { slot, dates } = availability
   const pickup = slot.kind === 'invalid' ? slot.previous : value.pickup
-  const area = props.area ?? 'Artarmon, NSW'
+  const location = props.location ?? auPickupLocation(pickup?.date)
   const picker = editing && (props.editor ?? <SlotPicker language={language} availability={availability}
     onCancel={dismiss} onApply={choice => { onChange({ mode: 'pickup', pickup: choice }); dismiss() }} />)
   if (props.compact) {
@@ -66,7 +67,8 @@ export function FulfilmentBar(props: Props) {
     return (
       <section className="au-compact" aria-label={ko ? '수령 방법' : 'Fulfilment'}>
         <div aria-live="polite">
-          <strong>{[label, alternative?.area ?? area].filter(Boolean).join(' · ')}</strong>
+          <strong>{[label, alternative?.area ?? location.area].filter(Boolean).join(' · ')}</strong>
+          {!alternative && <small className="au-address">{location.address}</small>}
           {detail && <span>{detail}</span>}
           {!alternative && slot.kind === 'invalid' && <p className="au-slot-warning" role="alert">
             {warnings[slot.reason][language]} {slot.alternatives[0] && (ko ? '가능한 시간 · ' : 'Next available · ') + describe(slot.alternatives[0])}
@@ -86,11 +88,15 @@ export function FulfilmentBar(props: Props) {
       {alternative?.fields ?? <>
         <details className="au-location">
           <summary>
-            <span><strong>{area}</strong>
+            <span><strong>{location.area}</strong>
+              <small className="au-address">{location.address}</small>
               <small>{ko ? '무료 픽업 · 시드니 시간' : 'Free pickup · Sydney time'}</small>
             </span>
             <span>{ko ? '상세 안내' : 'Details'}</span>
           </summary>
+          <a href={location.mapUrl} target="_blank" rel="noopener noreferrer">
+            {ko ? '지도 보기' : 'Open in Google Maps'} ↗
+          </a>
           <p>{copy.hours}</p>
           <strong>{ko ? '직접 기사를 보내시나요?' : 'Sending your own driver?'}</strong>
           <p>{copy.driver}</p>

@@ -1,3 +1,5 @@
+import { marketConfig } from '../lib/market'
+import { auPickupLocation } from '../lib/au-pickup-location'
 import { Check } from 'lucide-react'
 import { BankAccountBox } from '../components/BankAccountBox'
 import { SiteHeader } from '../components/SiteChrome'
@@ -34,8 +36,8 @@ export function ClassCompletePage({ navigate, reservation, language, setLanguage
 
           {reservation && <dl className="detail-list">
             <div><dt>{copy.complete.summary.plan}</dt><dd>{copy.reserve.coursePlans[reservationCoursePlan].label}</dd></div>
-            <div><dt>{copy.complete.summary.firstSession}</dt><dd>{copy.complete.sessionSummary(reservation.classDate, reservation.classTime, reservation.durationMinutes || 120, reservation.extensionMinutes === 30)}</dd></div>
-            {reservation.advancedClassDate && reservation.advancedClassTime && <div><dt>{copy.complete.summary.advancedSession}</dt><dd>{copy.complete.sessionSummary(reservation.advancedClassDate, reservation.advancedClassTime, reservation.advancedDurationMinutes || 120, reservation.advancedExtensionMinutes === 30)}</dd></div>}
+            <div><dt>{copy.complete.summary.firstSession}</dt><dd>{copy.complete.sessionSummary(reservation.classDate, reservation.classTime, reservation.durationMinutes || 120, reservation.extensionMinutes === 30)}{marketConfig.market === 'AU' && <><br />{auPickupLocation(reservation.classDate).address}</>}</dd></div>
+            {reservation.advancedClassDate && reservation.advancedClassTime && <div><dt>{copy.complete.summary.advancedSession}</dt><dd>{copy.complete.sessionSummary(reservation.advancedClassDate, reservation.advancedClassTime, reservation.advancedDurationMinutes || 120, reservation.advancedExtensionMinutes === 30)}{marketConfig.market === 'AU' && <><br />{auPickupLocation(reservation.advancedClassDate).address}</>}</dd></div>}
             <div><dt>{copy.complete.summary.subtotal}</dt><dd>{formatCurrency((reservation.subtotalCents ?? reservation.totalPriceCents ?? Math.round(reservation.totalPrice * 100)) / 100)}</dd></div>
             {(reservation.discountCents || 0) > 0 && <div><dt>{copy.complete.summary.packageDiscount}</dt><dd>{reservation.discountPercent}% · -{formatCurrency((reservation.discountCents || 0) / 100)}</dd></div>}
             <div><dt>{copy.complete.summary.total}</dt><dd>{formatCurrency((reservation.totalPriceCents ?? Math.round(reservation.totalPrice * 100)) / 100)}</dd></div>

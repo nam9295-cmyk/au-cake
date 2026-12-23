@@ -53,7 +53,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
     new URLSearchParams(window.location?.search).has('customerResume'));
   const invalidResume = resume.status === 'owner-changed' || resume.status === 'invalid' || resume.status === 'cart-changed';
   const guestReturn = resume.status === 'cart-changed' && (resume.draft.cartOwner ?? 'guest') === 'guest' && owner !== 'guest';
-  const { choice, select, editingTime, setEditingTime, localPickupPreview, caps, orderNow, today, area,
+  const { choice, select, editingTime, setEditingTime, localPickupPreview, caps, orderNow, today, pickupLocation,
     pickup: availability, refresh, retry: retryPickup, markClosed, markFailed } = useAuPickup(owner, cart.renewalLines,
       resume.status === 'restored' ? {date: String(resume.draft.form.date), time: String(resume.draft.form.time)} : undefined);
   const pickup = settingsState === 'ready' || availability.kind === 'closed' ? availability : {kind: settingsState};
@@ -486,6 +486,6 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
     guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
-    retry, area, today, localPickupPreview, submit, canSubmit, onChange,
+    retry, pickupLocation, today, localPickupPreview, submit, canSubmit, onChange,
     contact, setContact, extras, setExtras, formElement, byCard, setByCard, offer, cartChanged: needsReview, guestReturn, reviewBag };
 }

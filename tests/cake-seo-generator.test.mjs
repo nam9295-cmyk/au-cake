@@ -157,7 +157,7 @@ test('Custom Cake has a standalone directory entry with app assets for direct lo
   assert.match(html, /<h1>Custom Cake Sydney<\/h1>/)
   assert.match(html, /Bespoke cakes made to order/)
   assert.match(html, /From AUD \$159/)
-  assert.match(html, /Pre-arranged pickup in Melrose Park/)
+  assert.match(html, /Pre-arranged pickup at 14\/108 Reserve Road, Artarmon NSW 2064/)
   assert.match(html, /<div id="root">/)
   assert.match(html, /<script type="module" crossorigin src="\/assets\/app.js"><\/script>/)
   assert.match(html, /<link rel="stylesheet" crossorigin href="\/assets\/app.css" \/>/)
@@ -326,10 +326,10 @@ test('llms text exposes current public menu, confirmed prices and archived class
  // Service summaries extend the existing catalogue; its product and price text stays intact.
  const current = renderRenewalLlms(site)
  assert.ok(llms.startsWith(current))
- // The checked-in menu is a December launch snapshot. Verify its dated text
+ // The checked-in menu is a January reopening snapshot. Verify its dated text
  // separately, and require the rest of the generated file to match exactly.
  const snapshot = await readFile(llmsPath,'utf8')
- const launch = renderRenewalLlms(site, [], new Date('2026-12-15T00:00:00Z'))
+ const launch = renderRenewalLlms(site, [], new Date('2027-01-01T00:00:00Z'))
  assert.ok(snapshot.startsWith(launch))
  assert.equal(llms.slice(current.length),snapshot.slice(launch.length))
  for (const link of Object.values(homeCopy.links)) assert.ok(llms.includes(new URL(link.href, site).href))

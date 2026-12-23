@@ -1,3 +1,5 @@
+import { PickupLocationCard } from '../src/components/SiteChrome'
+import { auPickupLocation } from '../src/lib/au-pickup-location'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import React from 'react'
@@ -143,10 +145,15 @@ test('checkout estimates discounts without exposing payment coordinates until a 
     const html = renderToStaticMarkup(<TransferReceipt language={language}
       settings={{...DEFAULT_SETTINGS,bankName:'BSB 000111',bankAccount:'Account 222333',accountHolder:'TEST STORE'}}
       result={{receipt,today:'2027-01-07',customerName:'Fixture Guest',lines:quote.lines,cartSaved:false}} />)
-    for (const word of ['VG-TEST-42','Fixture Guest','AUD 57.00','BSB 000111','Account 222333','TEST STORE','copy-button','PayID','0421 567 776']) assert.ok(html.includes(word), word)
+    for (const word of ['14/108 Reserve Road, Artarmon NSW 2064','VG-TEST-42','Fixture Guest','AUD 57.00','BSB 000111','Account 222333','TEST STORE','copy-button','PayID','0421 567 776']) assert.ok(html.includes(word), word)
     assert.match(html,language==='en' ? /Payment awaiting check/ : /입금 확인 대기/)
     assert.match(html,language==='en' ? /bag could not be updated/ : /장바구니를 업데이트하지 못/)
     assert.doesNotMatch(html,/Send request|Estimated total|Temporary closure|임시 휴무|<form/)
+    const history = renderToStaticMarkup(<TransferReceipt language={language} settings={DEFAULT_SETTINGS}
+      result={{receipt:{...receipt,pickupDate:'2026-12-20'},today:'2027-01-07',customerName:'Fixture Guest',lines:quote.lines,cartSaved:true}} />)
+    assert.ok(history.includes('1 Bundil Blvd, Melrose Park NSW 2114'))
+    assert.match(history, /Pulse\+-\+Melrose\+Park/)
+    assert.doesNotMatch(history, /Artarmon|Reserve Road/)
   }
 })
 
@@ -205,6 +212,8 @@ test('AU collection and detail share pickup only and the approved date-aware sto
     assert.ok(html.indexOf('au-fulfilment') > html.indexOf('</h1>'))
     assert.ok(html.indexOf('au-fulfilment') < html.indexOf('renewal-grid'))
     assert.match(html, /Artarmon, NSW/)
+    assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+    assert.ok(html.replaceAll('&amp;', '&').includes(auPickupLocation().mapUrl))
     assert.match(html, /Sending your own driver/)
     assert.doesNotMatch(html, /Melrose Park|Delivery|Postcode/)
   }
@@ -212,7 +221,7 @@ test('AU collection and detail share pickup only and the approved date-aware sto
     const html = renderCheckout('en',path)
     assert.match(html, /au-compact/)
     assert.match(html, /Check pickup times/)
-    assert.match(html, /Artarmon/)
+    assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
     assert.doesNotMatch(html, /Melrose Park|Delivery|Recipient/)
   }
   const pave = renderCheckout('en','/cakes/pave-chocolate-cake')
@@ -293,5 +302,26 @@ test('guest can enter contact without a gate, with one sign-in option only on Ch
     assert.equal(html.match(/>Sign in</g)?.length ?? 0, path === '/cart' ? 0 : 1)
     assert.doesNotMatch(html,/Continue as Guest/)
     assert.equal(html.includes('name="email"'),path === '/reserve')
+  }
+})
+
+test('Sydney rollover and explicit pickup dates select the correct address, iframe and maps link', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:59:59Z') })
+  const legacy = auPickupLocation()
+  assert.equal(legacy.address, '1 Bundil Blvd, Melrose Park NSW 2114')
+  assert.match(legacy.mapUrl, /Pulse.+Melrose/)
+  t.mock.timers.setTime(Date.parse('2026-12-31T13:00:00Z'))
+  const current = auPickupLocation()
+  assert.equal(current.address, '14/108 Reserve Road, Artarmon NSW 2064')
+  assert.equal(current.mapUrl, 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064')
+  assert.equal(current.mapEmbedUrl, 'https://www.google.com/maps?q=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064&output=embed')
+  assert.deepEqual(auPickupLocation('2026-12-31'), legacy)
+  for (const language of ['en', 'ko'] as const) {
+    const html = renderToStaticMarkup(<PickupLocationCard language={language} />).replaceAll('&amp;', '&')
+    assert.ok(html.includes(current.address) && html.includes(current.mapUrl) && html.includes(current.mapEmbedUrl))
+    assert.doesNotMatch(html, /Pulse|Melrose/)
+    const history = renderToStaticMarkup(<PickupLocationCard language={language} pickupDate="2026-12-20" />).replaceAll('&amp;', '&')
+    assert.ok(history.includes(legacy.address) && history.includes(legacy.mapUrl) && history.includes(legacy.mapEmbedUrl))
+    assert.doesNotMatch(history, /Artarmon|Reserve Road/)
   }
 })

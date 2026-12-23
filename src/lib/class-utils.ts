@@ -1,3 +1,4 @@
+import { auPickupLocation, storefrontPickupLocation } from './au-pickup-location.js'
 import type { ClassAgeGroup, ClassBookingType, ClassCoursePlan, ClassExtensionMinutes, ClassPartySize, ClassReservation, ClassReservationFilters, ClassReservationInput, ClassType } from './types.js'
 import { escapeCsvCell } from './csv.js'
 import { MARKET_CONFIG } from './market.js'
@@ -385,6 +386,17 @@ function buildClassPricingAudit(reservation: ClassReservation) {
   return `Subtotal: ${formatClassCurrency(subtotalCents / 100)}${discountLine}\nTotal: ${formatClassCurrency(totalPriceCents / 100)}`
 }
 
+export function classMessageLocation(reservation?: ClassReservation) {
+  const site = reservation ? auPickupLocation(reservation.classDate) : storefrontPickupLocation()
+  const advanced = reservation?.coursePlan === 'basic-advanced-package' && reservation.advancedClassDate && reservation.advancedClassTime
+    ? auPickupLocation(reservation.advancedClassDate) : null
+  const directions = (location: typeof site) => location.address + '\n' + location.mapUrl
+  if (advanced && advanced.suburb !== site.suburb) {
+    return `First session · ${directions(site)}\nAdvanced session · ${directions(advanced)}`
+  }
+  return site.suburb === 'Artarmon' ? directions(site) : '1 Bundil Blvd, Melrose Park, Sydney'
+}
+
 export function buildClassPaymentMessage(reservation: ClassReservation) {
   const packageSession = reservation.coursePlan === 'basic-advanced-package' && reservation.advancedClassDate && reservation.advancedClassTime
     ? `\nAdvanced session:\n${formatClassSessionLine(reservation.advancedClassDate, reservation.advancedClassTime, reservation.advancedDurationMinutes || 120, reservation.advancedExtensionMinutes)}\n`
@@ -410,7 +422,7 @@ Once your payment is confirmed, we will send you a final confirmation message!
 ${buildClassSafetyNotes()}
 
 Location:
-1 Bundil Blvd, Melrose Park, Sydney
+${classMessageLocation(reservation)}
 
 We're excited to see you soon.
 Thank you:)`
@@ -436,7 +448,7 @@ ${buildClassPricingAudit(reservation)}
 ${buildClassSafetyNotes()}
 
 Location:
-1 Bundil Blvd, Melrose Park, Sydney
+${classMessageLocation(reservation)}
 
 We're excited to see you soon.
 Thank you:)`

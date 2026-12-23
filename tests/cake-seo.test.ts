@@ -27,7 +27,7 @@ test('service landing runtime metadata matches paused classes and enquiry-only w
 test('Custom Cake runtime SEO stays indexable without becoming a catalogue product', () => {
   const config = getSeoConfig('/cakes/custom-cake')
   assert.equal(config.title, 'Custom Cake Sydney | Bespoke Celebration Cakes | verygood chocolate')
-  assert.equal(config.description, 'Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup in Melrose Park.')
+  assert.equal(config.description, 'Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064.')
   assert.equal(config.canonical, `${SITE_URL}/cakes/custom-cake`)
   assert.notEqual(config.noindex, true)
   assert.equal(config.structuredData?.some(item => item['@type'] === 'Product') ?? false, false)
@@ -61,7 +61,7 @@ test('homepage owns the approved Sydney chocolate cake metadata', () => {
   const config = getSeoConfig('/')
   assert.equal(config.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(config.description, homeCopy.description)
-  assert.match(config.description, /4-inch Pavé.*Brownie Basque.*pickup in Sydney/)
+  assert.match(config.description, /4-inch Pavé.*Brownie Basque.*pickup in Artarmon, Sydney/)
   assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
   const organization = config.structuredData?.find((entry) => entry['@type'] === 'Organization')
   const faq = config.structuredData?.find((entry) => entry['@type'] === 'FAQPage')
