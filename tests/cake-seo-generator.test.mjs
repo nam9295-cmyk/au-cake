@@ -52,12 +52,18 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-async function generate() {
+async function generate(at) {
   const workdir = await mkdtemp(join(tmpdir(), 'au-cake-seo-generator-'))
   const dist = join(workdir, 'dist')
   await mkdir(dist)
   await writeFile(join(dist, 'index.html'), template)
-  const result = spawnSync(process.execPath, [generatorPath], { cwd: workdir, encoding: 'utf8' })
+  const args = [generatorPath]
+  if (at) {
+    const clock = join(workdir, 'clock.mjs')
+    await writeFile(clock, `import { mock } from 'node:test'; mock.timers.enable({ apis: ['Date'], now: ${Date.parse(at)} })`)
+    args.unshift('--import', clock)
+  }
+  const result = spawnSync(process.execPath, args, { cwd: workdir, encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
   return { workdir, dist }
 }
@@ -99,7 +105,7 @@ test('service landing HTML contains the visible enquiry content and paused class
   }
 })
 
-test('home entity markup identifies the same public business without inventing ratings or an address', async () => {
+test('home entity markup identifies the public organization without inventing ratings', async () => {
   const { dist } = await generate()
   const html = await readFile(join(dist, 'index.html'), 'utf8')
   const data = jsonLd(html)
@@ -124,7 +130,7 @@ test('home entity markup identifies the same public business without inventing r
   assert.doesNotMatch(product.match(/<img\b[^>]*src="\/products\/[^>]*>/)?.[0] || '', /loading="lazy"/)
   const root = html.split('<div id="root">')[1]
   for (const link of Object.values(homeCopy.links)) assert.ok(root.includes(`href="${link.href}"`))
-  assert.doesNotMatch(JSON.stringify(data), /LocalBusiness|streetAddress|aggregateRating/)
+  assert.doesNotMatch(JSON.stringify(data), /LocalBusiness|aggregateRating/)
 })
 
 test('AI-readable service information states what is paused or coming soon and links to each public service', async () => {
@@ -283,7 +289,8 @@ test('all indexable artifacts keep canonical brand, schema, canonical URLs, and 
     for (const entity of data) {
       const serialized = JSON.stringify(entity)
       assert.notEqual(entity['@type'], 'LocalBusiness', path)
-      assert.doesNotMatch(serialized, /PostalAddress|streetAddress|aggregateRating|"review"\s*:/, path)
+      assert.doesNotMatch(serialized, /aggregateRating|"review"\s*:/, path)
+      if (entity['@type'] !== 'Organization') assert.doesNotMatch(serialized, /PostalAddress|streetAddress|hasMap/, path)
     }
   }
 
@@ -326,12 +333,21 @@ test('llms text exposes current public menu, confirmed prices and archived class
  // Service summaries extend the existing catalogue; its product and price text stays intact.
  const current = renderRenewalLlms(site)
  assert.ok(llms.startsWith(current))
- // The checked-in menu is a January reopening snapshot. Verify its dated text
- // separately, and require the rest of the generated file to match exactly.
+ // A sync during the relocation pause includes the dated reopening notice.
+ // Only the time-dependent menu section may differ after the move.
  const snapshot = await readFile(llmsPath,'utf8')
- const launch = renderRenewalLlms(site, [], new Date('2027-01-01T00:00:00Z'))
- assert.ok(snapshot.startsWith(launch))
- assert.equal(llms.slice(current.length),snapshot.slice(launch.length))
+ const snapshotDate = snapshot.includes('Pickup from 1 January 2027') ? '2026-12-31' : '2027-01-01'
+ const baseline = renderRenewalLlms(site, [], snapshotDate)
+ assert.ok(snapshot.startsWith(baseline))
+ assert.equal(llms.slice(current.length),snapshot.slice(baseline.length))
+ for (const text of [snapshot, llms]) {
+   const directions = JSON.parse(text.split('```json')[1].split('```')[0])
+   assert.deepEqual(directions.address, {
+     '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon',
+     addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
+   })
+   assert.equal(directions.hasMap, 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064')
+ }
  for (const link of Object.values(homeCopy.links)) assert.ok(llms.includes(new URL(link.href, site).href))
  assert.ok(llms.includes(site+'/journal/feed.xml'))
  const articles = llms.split('## Journal articles\n')[1].split('\n## ')[0].trim().split('\n')
@@ -382,4 +398,24 @@ test('SEO-01/04 all emitted documents have valid robots; sitemap contains only i
   assert.ok(html.includes(`rel="canonical" href="${url}"`),url)
  }
  assert.doesNotMatch(urls.join("\n"),/\?|\/admin|\/cart|levain-cookies|bento-cake/)
+})
+
+test('static AU organization data agrees on the homepage, reviews and portfolio across the move', async () => {
+  for (const [at, streetAddress, addressLocality, postalCode, hasMap] of [
+    ['2026-12-31T12:59:59.999Z', '1 Bundil Blvd', 'Melrose Park', '2114', 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'],
+    ['2026-12-31T13:00:00.000Z', '14/108 Reserve Road', 'Artarmon', '2064', 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'],
+  ]) {
+    const { dist } = await generate(at)
+    for (const file of ['index.html', 'reviews.html', 'portfolio.html', 'portfolio/index.html']) {
+      const data = jsonLd(await readFile(join(dist, file), 'utf8'))
+      const organizations = data.filter(node => node['@type'] === 'Organization')
+      assert.equal(organizations.length, 1, file)
+      const [org] = organizations
+      assert.equal(org['@id'], site + '/#organization', file)
+      assert.deepEqual(org.address, {
+        '@type': 'PostalAddress', streetAddress, addressLocality, addressRegion: 'NSW', postalCode, addressCountry: 'AU',
+      }, file)
+      assert.equal(org.hasMap, hasMap, file)
+    }
+  }
 })

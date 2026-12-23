@@ -1,5 +1,5 @@
 import { ARTARMON_ADDRESS } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
-import { renewalSeoPages, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { auOrganizationSchema, renewalSeoPages, seoRobots, classArchiveSeo } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import auPublicPages from '../src/content/au-public-pages.json' with { type: 'json' }
@@ -20,16 +20,8 @@ const distDir = join(process.cwd(), 'dist')
 const defaultSocialImage = auPublicPages.site.defaultSocialImage
 const defaultSocialImageUrl = `${siteUrl}${defaultSocialImage.path}`
 
-const organization = {
-  '@type': 'Organization',
-  '@id': `${siteUrl}/#organization`,
-  name: brand,
-  url: siteUrl,
-  logo: `${siteUrl}/favicon.png`,
-  description: auPublicPages.site.organizationDescription,
-  sameAs: auPublicPages.site.socialProfiles,
-  areaServed: { '@type': 'City', name: 'Sydney' },
-}
+const seoBuildTime = new Date()
+const organization = isAuMarket ? auOrganizationSchema(siteUrl, auPublicPages.site, seoBuildTime) : null
 
 const cakeEntries = Object.entries(auPublicPages.cakePages).map(([slug, page]) => ({ slug, ...page }))
 const legacyCakeEntries = Object.entries(auPublicPages.legacyCakePages).map(([slug, page]) => ({ slug, ...page }))
@@ -101,7 +93,7 @@ function productSchema(cake, path) {
       priceCurrency: 'AUD',
       price: cake.startingPrice,
       ...(cake.availability ? { availability: cake.availability } : {}),
-      seller: { '@type': 'Organization', name: brand, url: siteUrl },
+      seller: organization,
     },
   }
 }
@@ -461,8 +453,8 @@ const template = await readFile(join(distDir, 'index.html'), 'utf8')
 const templateWithoutCatalog = removeHeadTag(template, /\s*<link\b[^>]*\bdata-au-catalog\b[^>]*>/g)
 const hogirlSeo = isAuMarket ? await getHogirlSeoDefinitions({ siteUrl, brand }) : null
 const portfolioPages = isAuMarket ? { '/portfolio': await getPortfolioSeoDefinition(siteUrl) } : {}
+if (isAuMarket) portfolioPages['/portfolio'].structuredData.push(organization)
 const servicePages = isAuMarket ? await getServiceSeoDefinitions(siteUrl) : {}
-const seoBuildTime = new Date()
 const renewedPages = isAuMarket ? renewalSeoPages(siteUrl, auPublicPages, homeV02, seoBuildTime) : {}
 const publishedStories = isAuMarket ? publishedJournalEntries() : []
 if (isAuMarket) {

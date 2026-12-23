@@ -1,4 +1,4 @@
-import { renewalSeoPages, seoRobots, classArchiveSeo } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { auOrganizationSchema, renewalSeoPages, seoRobots, classArchiveSeo } from '../../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 import portfolioSeo from '../content/au-portfolio-seo.json' with { type: 'json' }
 import homeV02 from '../content/au-home-v02.json' with { type: 'json' }
 import serviceRoutes from '../content/au-service-routes.json' with { type: 'json' }
@@ -37,20 +37,6 @@ export type SeoConfig = {
   structuredData?: Array<Record<string, unknown>>
 }
 
-const organization: Record<string, unknown> = {
-  '@type': 'Organization',
-  '@id': `${SITE_URL}/#organization`,
-  name: publicContent.site.brand,
-  url: SITE_URL,
-  logo: `${SITE_URL}/favicon.png`,
-  description: publicContent.site.organizationDescription,
-  sameAs: publicContent.site.socialProfiles,
-  areaServed: {
-    '@type': 'City',
-    name: 'Sydney',
-  },
-}
-
 function getBreadcrumbList(pathname: string, name: string): Record<string, unknown> {
   return {
     '@type': 'BreadcrumbList',
@@ -73,7 +59,7 @@ const publicSeo: Record<string, SeoConfig> = {
     title: getPublicRoutePage('/reviews')!.title,
     description: getPublicRoutePage('/reviews')!.description,
     canonical: `${SITE_URL}/reviews`,
-    structuredData: [organization],
+    get structuredData() { return [auOrganizationSchema(SITE_URL, publicContent.site)] },
   },
 }
 
@@ -192,7 +178,7 @@ export function getSeoConfig(pathname: string): SeoConfig {
       title: portfolioSeo.title, description: portfolioSeo.description,
       canonical: `${SITE_URL}/portfolio`,
       image: `${SITE_URL}${image.src}`, imageType: 'image/webp', imageWidth: image.width, imageHeight: image.height,
-      structuredData: [{ '@type': 'AboutPage', '@id': `${SITE_URL}/portfolio#webpage`, name: portfolioSeo.title, url: `${SITE_URL}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${SITE_URL}/#organization` } }, organization],
+      structuredData: [{ '@type': 'AboutPage', '@id': `${SITE_URL}/portfolio#webpage`, name: portfolioSeo.title, url: `${SITE_URL}/portfolio`, inLanguage: 'en-AU', about: { '@id': `${SITE_URL}/#organization` } }, auOrganizationSchema(SITE_URL, publicContent.site)],
     }
   }
   if (publicSeo[pathname]) return publicSeo[pathname]

@@ -46,7 +46,9 @@ export const ARTARMON_ADDRESS: string;
 export const ARTARMON_MAP_URL: string;
 export const ARTARMON_MAP_EMBED_URL: string;
 export function auBookingLocation(date?: string): {
+  streetAddress: string;
   suburb: "Artarmon" | "Melrose Park";
+  postalCode: string;
   address: string;
   mapUrl: string;
 };

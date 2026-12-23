@@ -227,3 +227,21 @@ test('SEO-07 class archive aliases keep the same visible page and canonical',()=
 test('AU hydrated homepage preserves organization, website and list without invisible FAQ schema', () => {
   assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
 })
+
+test('AU navigation refreshes every Organization on the Sydney move date', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:59:59.999Z') })
+  for (const [streetAddress, addressLocality, postalCode, map] of [
+    ['1 Bundil Blvd', 'Melrose Park', '2114', 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'],
+    ['14/108 Reserve Road', 'Artarmon', '2064', 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'],
+  ]) {
+    for (const path of ['/', '/reviews', '/portfolio/']) {
+      const organization = getSeoConfig(path).structuredData?.find(entry => entry['@type'] === 'Organization')
+      assert.equal(organization?.['@id'], SITE_URL + '/#organization')
+      assert.deepEqual(organization?.address, {
+        '@type': 'PostalAddress', streetAddress, addressLocality, addressRegion: 'NSW', postalCode, addressCountry: 'AU',
+      }, path)
+      assert.equal(organization?.hasMap, map, path)
+    }
+    t.mock.timers.tick(1)
+  }
+})

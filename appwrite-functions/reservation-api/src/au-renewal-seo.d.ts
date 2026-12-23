@@ -1,9 +1,11 @@
 export const KEEPSAKE_INFORMATION: Partial<Record<string, Record<'en' | 'ko', { description: string; story: string; care: string }>>>;
 export const DOT_CAKE_INFORMATION: Record<'en' | 'ko', { description: string; care: string }>;
+type AuSeoSite = { brand?: string; socialProfiles: string[]; organizationDescription?: string };
+export function auOrganizationSchema(siteUrl: string, site: AuSeoSite, now?: Date): Record<string, unknown>;
 export function renewalSeoPages(
   siteUrl: string,
   content?: {
-    site: { socialProfiles: string[]; organizationDescription?: string };
+    site: AuSeoSite;
     home: {
       title: string;
       description: string;

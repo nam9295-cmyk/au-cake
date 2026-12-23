@@ -196,9 +196,30 @@ test('AU product HTML, maps and machine-readable menu use the Sydney booking loc
     ['2026-12-31T13:00:00Z', '14/108 Reserve Road, Artarmon NSW 2064'],
   ]) {
     const pages = seo.renewalSeoPages('https://example.test', content, home, at)
-    for (const text of [pages['/'].fallbackHtml, pages['/cakes'].fallbackHtml, seo.renderRenewalLlms('https://example.test', [], at)]) {
+    const llms = seo.renderRenewalLlms('https://example.test', [], at)
+    const directions = JSON.parse(llms.split('```json')[1].split('```')[0])
+    const organization = pages['/'].structuredData.find(entry => entry['@type'] === 'Organization')
+    assert.deepEqual(directions.address, organization.address)
+    assert.equal(directions.hasMap, organization.hasMap)
+    for (const text of [pages['/'].fallbackHtml, pages['/cakes'].fallbackHtml, llms]) {
       assert.ok(text.includes(address))
       if (at.startsWith('2026-12-31')) assert.doesNotMatch(text, /Melrose Park/)
     }
+  }
+})
+
+test('the AU organization moves at Sydney midnight even while the menu announces reopening', () => {
+  for (const [at, streetAddress, addressLocality, postalCode, map] of [
+    ['2026-12-31T12:59:59.999Z', '1 Bundil Blvd', 'Melrose Park', '2114', 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'],
+    ['2026-12-31T13:00:00.000Z', '14/108 Reserve Road', 'Artarmon', '2064', 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'],
+  ]) {
+    const page = seo.renewalSeoPages(origin, content, home, at)['/']
+    const organization = page.structuredData.find(entry => entry['@type'] === 'Organization')
+    assert.deepEqual(organization.address, {
+      '@type': 'PostalAddress', streetAddress, addressLocality, addressRegion: 'NSW', postalCode, addressCountry: 'AU',
+    })
+    assert.equal(organization.hasMap, map)
+    assert.ok(organization.description.includes(`${streetAddress}, ${addressLocality} NSW ${postalCode}`))
+    assert.equal(page.fallbackHtml.includes('Pickup from 1 January 2027'), addressLocality === 'Melrose Park')
   }
 })

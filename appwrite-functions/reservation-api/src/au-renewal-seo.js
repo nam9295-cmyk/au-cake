@@ -107,6 +107,33 @@ function pickupClock(time) {
   return (hour % 12 || 12) + (minute ? time.slice(2) : '') + (hour >= 12 ? 'pm' : 'am');
 }
 
+function pickupMetadata(pickup) {
+  return {
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: pickup.streetAddress,
+      addressLocality: pickup.suburb,
+      addressRegion: 'NSW',
+      postalCode: pickup.postalCode,
+      addressCountry: 'AU',
+    },
+    hasMap: pickup.mapUrl,
+  };
+}
+
+export function auOrganizationSchema(siteUrl, site, now = new Date()) {
+  // The December closure advertises the next pickup site. The organization
+  // itself changes address only at midnight in Sydney on the move date.
+  const pickup = auBookingLocation(pickupDayKey.format(now));
+  return {
+    '@type': 'Organization', '@id': siteUrl + '/#organization', name: site.brand ?? 'verygood chocolate',
+    url: siteUrl, logo: siteUrl + '/favicon.png',
+    description: site.organizationDescription?.replace(ARTARMON_ADDRESS, pickup.address),
+    sameAs: site.socialProfiles, areaServed: { '@type': 'City', name: 'Sydney' },
+    ...pickupMetadata(pickup),
+  };
+}
+
 function publicPickup(now) {
   const pickup = renewalPickupCopy('en');
   const today = pickupDayKey.format(now);
@@ -269,11 +296,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const homepage = pages['/'];
   if (content) {
     homepage.title = content.home.title;
-    const organization = {
-      '@type': 'Organization', '@id': siteUrl + '/#organization', name: 'verygood chocolate',
-      url: siteUrl, logo: siteUrl + '/favicon.png', description: localCopy(content.site.organizationDescription),
-      sameAs: content.site.socialProfiles, areaServed: { '@type': 'City', name: 'Sydney' },
-    };
+    const organization = auOrganizationSchema(siteUrl, content.site, now);
     const website = {
       '@type': 'WebSite', '@id': siteUrl + '/#website', name: organization.name, url: siteUrl,
       inLanguage: 'en-AU', description: homepage.description, publisher: { '@id': organization['@id'] },
@@ -291,5 +314,10 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
 export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()) {
   const now = new Date(at);
   const pickup = publicPickup(now);
-  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. ${pickup.collection} ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+  const directions = {
+    '@context': 'https://schema.org', '@type': 'Place', ...pickupMetadata(pickup),
+  };
+  return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. ${pickup.collection} ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,
+    '', '## Pickup location', '```json', JSON.stringify(directions, null, 2), '```',
+    '', '## Menu', ...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }
