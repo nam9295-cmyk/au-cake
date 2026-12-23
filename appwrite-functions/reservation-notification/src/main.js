@@ -1,3 +1,4 @@
+import { auBookingLocation, ARTARMON_MAP_URL } from '../shared/reservation-api/au-renewal-pickup-policy.js'
 import { isManualOrderDocument } from '../shared/reservation-api/manual-order.js'
 import { renewalLineSummary, isRenewalContract } from '../shared/reservation-api/au-renewal.js'
 import { customerEmailContactText, customerEmailContactHtml } from '../shared/customer-email-contact.js'
@@ -40,8 +41,6 @@ const BOOKING_CONFIRMATION_ALLOWED_STATUSES = Object.freeze({
   cake: '예약확정',
   class: 'Confirmed',
 })
-const CAKE_PICKUP_LOCATION = 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'
-const CLASS_LOCATION = '1 Bundil Blvd, Melrose Park, Sydney'
 
 const MARKET_CONFIG = {
   KR: {
@@ -734,7 +733,8 @@ export function buildNotificationHtml(reservation) {
   return buildHtml(reservation, getConfig(reservation))
 }
 
-function customerCakeRows(reservation, config) {
+function customerCakeRows(reservation, config, confirmed = false) {
+  const site = config.currency === 'AUD' ? auBookingLocation(reservation.pickupDate) : null
   const storedLines = readStoredCakeLines(reservation)
   const lines = storedLines || [reservation]
   const detailRows = lines.length > 1
@@ -749,7 +749,10 @@ function customerCakeRows(reservation, config) {
     ['Pick-up date', reservation.pickupDate],
     ['Pick-up time', reservation.pickupTime],
     ...(note ? [['Your request', note]] : []),
-    ['Pick-up location', 'Melrose Park, Sydney. We’ll share the exact meeting details with your final confirmation.'],
+    ...(site
+      ? [['Pick-up location', site.address], ['Map', site.mapUrl]]
+      : [['Pick-up location', confirmed ? 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'
+        : 'Melrose Park, Sydney. We’ll share the exact meeting details with your final confirmation.']]),
   ]
 }
 
@@ -792,7 +795,24 @@ function auOrderPaymentEmail(reservation, config, confirmed = false) {
   })
 }
 
-function customerClassRows(reservation, config) {
+function classLocationRows(reservation, config, confirmed, hasAdvancedSession) {
+  const first = auBookingLocation(reservation.classDate)
+  const advanced = hasAdvancedSession && auBookingLocation(reservation.advancedClassDate)
+  const historical = confirmed ? '1 Bundil Blvd, Melrose Park, Sydney'
+    : 'Melrose Park, Sydney. We’ll share the exact address with your final confirmation.'
+  if (config.currency !== 'AUD' || (first.suburb !== 'Artarmon' && (!advanced || advanced.suburb !== 'Artarmon'))) {
+    return [['Location', historical]]
+  }
+  if (advanced && first.suburb !== advanced.suburb) {
+    return [
+      ['First session location', first.address], ['First session map', first.mapUrl],
+      ['Advanced session location', advanced.address], ['Advanced session map', advanced.mapUrl],
+    ]
+  }
+  return [['Location', first.address], ['Map', first.mapUrl]]
+}
+
+function customerClassRows(reservation, config, confirmed = false) {
   const pricing = getClassPricingAudit(reservation, config)
   const hasAdvancedSession = Boolean(reservation.advancedClassDate && reservation.advancedClassTime)
   return [
@@ -804,7 +824,7 @@ function customerClassRows(reservation, config) {
     ['First session', [reservation.classDate, reservation.classTime].filter(Boolean).join(' ')],
     ...(hasAdvancedSession ? [['Advanced session', `${reservation.advancedClassDate} ${reservation.advancedClassTime}`]] : []),
     ['Total', pricing.total],
-    ['Location', 'Melrose Park, Sydney. We’ll share the exact address with your final confirmation.'],
+    ...classLocationRows(reservation, config, confirmed, hasAdvancedSession),
   ]
 }
 
@@ -835,6 +855,11 @@ const CUSTOMER_EMAIL_KOREAN_LABELS = Object.freeze({
   'First session': '첫 수업',
   'Advanced session': 'Advanced 세션',
   Location: '장소',
+  Map: '지도',
+  'First session location': '첫 수업 장소',
+  'First session map': '첫 수업 지도',
+  'Advanced session location': 'Advanced 세션 장소',
+  'Advanced session map': 'Advanced 세션 지도',
   Payment: '결제 안내',
   Preparation: '준비사항',
 })
@@ -872,11 +897,17 @@ function bilingualTextSection(section, includeContact) {
   ].join('\n')
 }
 
+function emailCell(label, value) {
+  const text = escapeHtml(plainTextCell(value))
+  if (!/(?:\bmap|지도)$/i.test(label) || value !== ARTARMON_MAP_URL) return text
+  return `<a href="${text}" rel="noopener noreferrer">Google Maps</a>`
+}
+
 function bilingualHtmlRows(rows) {
   return rows.map(([label, value]) => `
     <tr>
       <th style="width: 42%; padding: 10px 12px; border: 1px solid #e8ded5; background: #fbf6ef; text-align: left; vertical-align: top;">${escapeHtml(plainTextCell(label))}</th>
-      <td style="padding: 10px 12px; border: 1px solid #e8ded5; vertical-align: top;">${escapeHtml(plainTextCell(value))}</td>
+      <td style="padding: 10px 12px; border: 1px solid #e8ded5; vertical-align: top;">${emailCell(label, value)}</td>
     </tr>`).join('')
 }
 
@@ -1119,17 +1150,9 @@ export function buildBookingDeliveryPayload({
   }
 }
 
-function confirmationCakeRows(reservation, config) {
-  const rows = customerCakeRows(reservation, config)
-  return rows.map(([label, value]) => label === 'Pick-up location'
-    ? ['Pick-up location', CAKE_PICKUP_LOCATION]
-    : [label, value])
-}
-
 function confirmationClassRows(reservation, config) {
-  const rows = customerClassRows(reservation, config)
   return [
-    ...rows.map(([label, value]) => label === 'Location' ? ['Location', CLASS_LOCATION] : [label, value]),
+    ...customerClassRows(reservation, config, true),
     ['Payment', 'We will contact you if any payment details still need attention.'],
     ['Preparation', 'Please arrive 5 minutes early. Tie back long hair; clothes may get chocolate or cream on them.'],
   ]
@@ -1181,7 +1204,7 @@ function confirmationEmailCopy(reservation, sourceType, config) {
 function confirmationRows(reservation, sourceType, config) {
   return sourceType === 'class'
     ? confirmationClassRows(reservation, config)
-    : confirmationCakeRows(reservation, config)
+    : customerCakeRows(reservation, config, true)
 }
 
 function buildBookingConfirmationText(reservation, sourceType, config) {

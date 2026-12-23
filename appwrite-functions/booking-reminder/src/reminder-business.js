@@ -1,3 +1,4 @@
+import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
 import { isManualOrderDocument } from '../shared/reservation-api/manual-order.js'
 import { renewalLineSummary, isRenewalContract } from '../shared/reservation-api/au-renewal.js'
 import { customerEmailContactText, customerEmailContactHtml } from '../shared/customer-email-contact.js'
@@ -26,7 +27,6 @@ export const BOOKING_REMINDER_MODE_SEND = 'send'
 
 const CAKE_CONFIRMED_STATUS = '예약확정'
 const CLASS_CONFIRMED_STATUS = 'Confirmed'
-const CAKE_PICKUP_MAP_URL = 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'
 const CAKE_PRODUCT_LABELS = Object.freeze({
   'pave-cake': 'Pave Chocolate Cake',
   'vanilla-fresh-cream-cake': 'Vanilla Fresh Cream Cake',
@@ -217,33 +217,35 @@ export function buildCakeReminderPayload({ reservation, from, replyTo = null } =
       reservation.paymentStatus !== '입금확인' || reservation.status !== CAKE_CONFIRMED_STATUS)) return null
   const sourceId = sourceIdForReservation(reservation)
   const name = plainTextCell(reservation?.customerName)
+  const site = auBookingLocation(reservation?.pickupDate)
+  const address = site.suburb === 'Artarmon' ? site.address : 'Melrose Park, Sydney'
   const rows = [
     ['예약번호', reservation?.reservationNumber],
     ['픽업 일시', [reservation?.pickupDate, reservation?.pickupTime].filter(Boolean).join(' ')],
-    ['픽업 장소', 'Melrose Park, Sydney'],
+    ['픽업 장소', address],
     ['주문', compactCakeOrderSummary(reservation)],
   ]
   const englishRows = [
     ['Booking number', reservation?.reservationNumber],
     ['Pickup', [reservation?.pickupDate, reservation?.pickupTime].filter(Boolean).join(' ')],
-    ['Location', 'Melrose Park, Sydney'],
+    ['Location', address],
     ['Order', compactCakeOrderSummary(reservation)],
   ]
   const korean = {
     language: '한국어', greeting: `안녕하세요, ${name}님.`, heading: '내일은 베리굿 케이크 픽업 예정일이에요.',
     intro: '예약하신 케이크 픽업 일정을 안내드립니다.', rows,
-    followUp: '변경사항이나 문의가 있으시면 연락해주세요. 내일 뵐게요 :)', mapUrl: CAKE_PICKUP_MAP_URL, mapLabel: '지도 보기',
+    followUp: '변경사항이나 문의가 있으시면 연락해주세요. 내일 뵐게요 :)', mapUrl: site.mapUrl, mapLabel: '지도 보기',
     signOff: ['Verygood Chocolate Sydney'],
   }
   const english = {
     language: 'English', greeting: `Hi ${name},`, heading: 'Your Verygood cake pickup is tomorrow.',
     intro: 'Here is a reminder of your collection details.', rows: englishRows,
-    followUp: 'If you need any help or changes, please contact us. See you tomorrow.', mapUrl: CAKE_PICKUP_MAP_URL, mapLabel: 'View map',
+    followUp: 'If you need any help or changes, please contact us. See you tomorrow.', mapUrl: site.mapUrl, mapLabel: 'View map',
     signOff: ['Verygood Chocolate Sydney'],
   }
   const text = bilingualText({
-    korean: [korean.greeting, '', korean.heading, '', rowText(rows), '', `지도 보기: ${CAKE_PICKUP_MAP_URL}`, '', korean.followUp, '', ...korean.signOff],
-    english: [english.greeting, '', english.heading, '', rowText(englishRows), '', `View map: ${CAKE_PICKUP_MAP_URL}`, '', english.followUp, '', ...english.signOff],
+    korean: [korean.greeting, '', korean.heading, '', rowText(rows), '', `지도 보기: ${site.mapUrl}`, '', korean.followUp, '', ...korean.signOff],
+    english: [english.greeting, '', english.heading, '', rowText(englishRows), '', `View map: ${site.mapUrl}`, '', english.followUp, '', ...english.signOff],
   })
   return completePayload({
     sourceType: 'cake', sourceId, occurrence: plainTextCell(reservation?.pickupDate), recipient: reservation?.customerEmail,
@@ -255,32 +257,37 @@ export function buildCakeReminderPayload({ reservation, from, replyTo = null } =
 export function buildClassReminderPayload({ reservation, sessionKind, from, replyTo = null } = {}) {
   const sourceId = sourceIdForReservation(reservation)
   const session = sessionProjection(reservation, sessionKind)
+  const site = auBookingLocation(session.date)
+  const mapUrl = site.suburb === 'Artarmon' ? site.mapUrl : null
+  const address = mapUrl ? site.address : '1 Bundil Blvd, Melrose Park, Sydney'
   const parentName = plainTextCell(reservation?.parentName)
   const childName = plainTextCell(reservation?.childName)
   const course = classCourseLabel(reservation)
   const rows = [
     ['예약번호', reservation?.reservationNumber], ['클래스', course], ['세션', session.koreanKind],
-    ['일시', `${session.date} ${session.time}`], ['장소', '1 Bundil Blvd, Melrose Park, Sydney'],
+    ['일시', `${session.date} ${session.time}`], ['장소', address],
   ]
   const englishRows = [
     ['Booking number', reservation?.reservationNumber], ['Class', course], ['Session', session.englishKind],
-    ['Date and time', `${session.date} ${session.time}`], ['Location', '1 Bundil Blvd, Melrose Park, Sydney'],
+    ['Date and time', `${session.date} ${session.time}`], ['Location', address],
   ]
   const korean = {
     language: '한국어', greeting: `안녕하세요, ${parentName}님.`, heading: `내일 ${childName}님의 베리굿 키즈 클래스가 예정되어 있어요.`,
     intro: '수업 일정을 안내드립니다.', rows,
     followUp: '수업 전에 필요한 준비사항을 한 번 더 확인해주세요. 사전에 알려주신 알러지 정보가 있다면 수업 전 다시 확인해주세요.',
+    mapUrl, mapLabel: '지도 보기',
     signOff: ['감사합니다.', 'Verygood Chocolate Sydney'],
   }
   const english = {
     language: 'English', greeting: `Hi ${parentName},`, heading: `${childName}'s Verygood Kids Class is tomorrow.`,
     intro: 'Here is a reminder of the class details.', rows: englishRows,
     followUp: 'Please review any preparation instructions before class and reconfirm any allergy information you previously provided.',
+    mapUrl, mapLabel: 'View map',
     signOff: ['Thank you,', 'Verygood Chocolate Sydney'],
   }
   const text = bilingualText({
-    korean: [korean.greeting, '', korean.heading, '', rowText(rows), '', korean.followUp, '', ...korean.signOff],
-    english: [english.greeting, '', english.heading, '', rowText(englishRows), '', english.followUp, '', ...english.signOff],
+    korean: [korean.greeting, '', korean.heading, '', rowText(rows), '', ...(mapUrl ? ['지도 보기: ' + mapUrl, ''] : []), korean.followUp, '', ...korean.signOff],
+    english: [english.greeting, '', english.heading, '', rowText(englishRows), '', ...(mapUrl ? ['View map: ' + mapUrl, ''] : []), english.followUp, '', ...english.signOff],
   })
   return completePayload({
     sourceType: 'class', sourceId, occurrence: `${sessionKind}:${session.date}`, recipient: reservation?.parentEmail,

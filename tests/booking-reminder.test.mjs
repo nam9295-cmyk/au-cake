@@ -479,3 +479,23 @@ test('pagination processes more than 50 Cake candidates with no more than three 
   assert.equal(result.cakeCandidates, 51)
   assert.ok(peak <= 3)
 })
+
+test('D-1 uses the pickup or individual session date across the Artarmon move', () => {
+  const booking = { ...classReservation(), classDate: '2026-12-31', advancedClassDate: '2027-01-01' }
+  for (const old of [
+    buildCakeReminderPayload({ reservation: { ...cakeReservation(), pickupDate: booking.classDate }, from: FROM }),
+    buildClassReminderPayload({ reservation: booking, sessionKind: 'first', from: FROM }),
+  ]) {
+    assert.match(old.text, /Melrose Park/)
+    assert.doesNotMatch(old.html, /Artarmon/)
+  }
+  for (const current of [
+    buildCakeReminderPayload({ reservation: { ...cakeReservation(), pickupDate: booking.advancedClassDate }, from: FROM }),
+    buildClassReminderPayload({ reservation: booking, sessionKind: 'advanced', from: FROM }),
+  ]) {
+    assert.ok(current.text.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+    assert.ok(current.text.includes('https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'))
+    assert.match(current.html, /href="https:.*api=1&amp;query=14%2F108/)
+    assert.doesNotMatch(current.html, /Melrose|bSVbF/)
+  }
+})

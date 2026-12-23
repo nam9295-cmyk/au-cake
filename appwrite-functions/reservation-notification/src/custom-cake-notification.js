@@ -1,3 +1,4 @@
+import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
 import { customCakeFamilyDiscountCents, validateCustomCakeManualDiscountQuote } from '../shared/reservation-api/custom-cake-discount.js'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
@@ -119,7 +120,10 @@ function renderEmailPayload({ id, event, from, replyTo = null, role = 'customer'
   const recipientEmail = normalizeRecipientEmail(s.customer.customerEmail)
   const recipients = role === 'operator' ? normalizeRecipientEmailSet(operatorRecipients) : [recipientEmail]
   const title = event.eventType.endsWith('.received') ? 'Request received' : event.eventType.endsWith('.quoted') ? `Custom Cake quote ${event.quoteVersion}` : 'Custom Cake confirmed'
+  const site = auBookingLocation(s.pickup.pickupDate)
+  const showAddress = site.suburb === 'Artarmon'
   const details = [title, `Reference: ${event.requestNumber}`, `Customer: ${s.customer.customerName}`, `Pickup: ${s.pickup.pickupDate} ${s.pickup.pickupTime} (Sydney)`]
+  if (showAddress) details.push('Pickup location: ' + site.address)
   if (role === 'operator') details.push(`Contact phone: ${s.customer.customerPhone}`, `Contact email: ${recipientEmail}`, ...operatorOrderSummary(s))
   if (q) {
     const manual = q.manualDiscount, family = Object.hasOwn(q, 'familyDiscountCents')
@@ -144,8 +148,9 @@ function renderEmailPayload({ id, event, from, replyTo = null, role = 'customer'
   if (event.eventType !== 'custom-cake.confirmed') details.push('This request is not a confirmed booking. Receipt or a quote does not guarantee production or pickup, and does not authorize payment.')
   const template = event.eventType, sourceType = q ? 'custom-cake' : 'cake-order-v2', sourceId = id
   const eventKey = buildEmailDeliveryEventKey({ template, sourceType, sourceId, occurrence: role }, policy)
-  const text = [...details, ...(role === 'customer' ? [customerEmailContactText('en')] : [])].join('\n')
-  const payload = { eventKey, template, templateVersion: 'v1', sourceType, sourceId, occurrence: role, from: from.trim(), replyTo, ...(role === 'operator' ? { recipientEmails: recipients } : { recipientEmail }), to: recipients, subject: `[Very Good Chocolate] ${title} · ${event.requestNumber}`, text, html: `<div>${details.map(line => `<p>${escape(line)}</p>`).join('')}${role === 'customer' ? customerEmailContactHtml('en') : ''}</div>`, recipientHash: role === 'operator' ? recipientHashForEmailSet(recipients) : recipientHashForEmail(recipientEmail), idempotencyKey: resendIdempotencyKeyForEvent(eventKey) }
+  const mapLink = showAddress ? `<p><a href="${escape(site.mapUrl)}">Open in Google Maps</a></p>` : ''
+  const text = [...details, ...(showAddress ? [site.mapUrl] : []), ...(role === 'customer' ? [customerEmailContactText('en')] : [])].join('\n')
+  const payload = { eventKey, template, templateVersion: 'v1', sourceType, sourceId, occurrence: role, from: from.trim(), replyTo, ...(role === 'operator' ? { recipientEmails: recipients } : { recipientEmail }), to: recipients, subject: `[Very Good Chocolate] ${title} · ${event.requestNumber}`, text, html: `<div>${details.map(line => `<p>${escape(line)}</p>`).join('')}${mapLink}${role === 'customer' ? customerEmailContactHtml('en') : ''}</div>`, recipientHash: role === 'operator' ? recipientHashForEmailSet(recipients) : recipientHashForEmail(recipientEmail), idempotencyKey: resendIdempotencyKeyForEvent(eventKey) }
   return { ...payload, payloadHash: payloadHashForEmail(payload, policy) }
 }
 function validatePayload(id, event, payload, role) {

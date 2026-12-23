@@ -40,7 +40,12 @@ test('all four real local packagers include Git dependencies, Family and canonic
       assert.equal(expected['shared/email-delivery/email-delivery.js'], gitHash('shared/email-delivery.js'))
       const shared = 'shared/reservation-api/reservation-input-policy.js'
       if (id === 'review-api') assert.equal(actual[shared], undefined)
-      else assert.equal(expected[shared], gitHash('reservation-api/src/reservation-input-policy.js'))
+      else {
+        assert.equal(expected[shared], gitHash('reservation-api/src/reservation-input-policy.js'))
+        const policy = 'shared/reservation-api/au-renewal-pickup-policy.js'
+        assert.equal(expected[policy], gitHash('reservation-api/src/au-renewal-pickup-policy.js'))
+        assert.equal(actual[policy], expected[policy])
+      }
     }
   }
 })

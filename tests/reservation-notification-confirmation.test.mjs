@@ -453,3 +453,18 @@ test('manual confirmation actions are never interpreted as reservation-created e
   assert.equal(result.code, 'BOOKING_CONFIRMATION_INVALID_ACTION')
   assert.deepEqual(subject.reads, [])
 })
+
+test('class receipts and confirmations show each session venue when the dates span the move', () => {
+  for (const first of ['2026-12-31','2027-01-01']) {
+    const reservation = { ...classReservation(), classDate: first, advancedClassDate: '2027-01-08' }
+    for (const payload of [
+      buildBookingDeliveryPayload({ reservation, role: 'customer', from: FROM }),
+      buildBookingConfirmationPayload({ reservation, sourceType: 'class', from: FROM }),
+    ]) {
+      assert.equal(payload.text.includes('Melrose Park'), first === '2026-12-31')
+      assert.ok(payload.text.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+      assert.ok(payload.text.includes('https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'))
+      assert.match(payload.html, /href="https:.*api=1&amp;query=14%2F108/)
+    }
+  }
+})

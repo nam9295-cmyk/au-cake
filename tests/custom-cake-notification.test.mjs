@@ -147,3 +147,13 @@ test('missing operator configuration keeps the durable event pending and resumes
   assert.equal(messages.length, 2)
   assert.deepEqual(messages.map(m => m.occurrence), ['customer', 'operator'])
 })
+
+test('custom cake pickup directions use the event snapshot day', () => {
+  for (const date of ['2026-12-20', '2027-01-01']) {
+    const value = event()
+    value.snapshot.pickup.pickupDate = date
+    const payload = notification.buildCustomCakeEmailPayload({ id: eventId(value), event: value, ...mail, role: 'customer' })
+    assert.equal(payload.text.includes('14/108 Reserve Road, Artarmon NSW 2064'), date === '2027-01-01')
+    assert.equal(payload.html.includes('api=1&amp;query=14%2F108'), date === '2027-01-01')
+  }
+})

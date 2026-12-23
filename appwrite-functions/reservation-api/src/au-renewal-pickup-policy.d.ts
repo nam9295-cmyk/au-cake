@@ -40,3 +40,13 @@ export function renewalPickupCopy(language?: "en" | "ko"): {
   hours: string;
   driver: string;
 };
+
+export const ARTARMON_FROM: "2027-01-01";
+export const ARTARMON_ADDRESS: string;
+export const ARTARMON_MAP_URL: string;
+export const ARTARMON_MAP_EMBED_URL: string;
+export function auBookingLocation(date?: string): {
+  suburb: "Artarmon" | "Melrose Park";
+  address: string;
+  mapUrl: string;
+};

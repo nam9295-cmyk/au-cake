@@ -1,3 +1,4 @@
+import { buildAuOrderPaymentEmail } from '../appwrite-functions/reservation-notification/src/au-order-payment-email.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
@@ -155,5 +156,41 @@ test('KR cake and AU class receipt and confirmation payloads remain byte-compati
       buildBookingDeliveryPayload({ reservation, from: FROM, role: 'customer', env: {} }),
       buildBookingConfirmationPayload({ reservation, from: FROM, sourceType, env: {} }),
     ].map(digest), hashes)
+  }
+})
+
+test('receipts and confirmations follow the Sydney pickup date, including undated new bookings', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T13:00:00Z') })
+  for (const build of [receipt, confirmation]) {
+    const old = build({ ...base, pickupDate: '2026-12-31' })
+    assert.match(old.text, /1 Bundil Blvd, Melrose Park/)
+    assert.doesNotMatch(old.html, /Reserve Road/)
+    for (const pickupDate of ['2027-01-01', undefined]) {
+      const result = build({ ...base, pickupDate })
+      assert.ok(result.text.includes('https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'))
+      assert.ok(result.html.includes('href="https://www.google.com/maps/search/?api=1&amp;query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064"'))
+      for (const body of [result.text, result.html]) {
+        assert.ok(body.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+        assert.match(body, /Pre-arranged pickup/)
+        assert.match(body, /사전 예약 픽업/)
+        assert.doesNotMatch(body, /Melrose|playground|bring your order down|놀이터|내려갑니다|bSVbF/)
+      }
+    }
+  }
+})
+
+test('card receipts and confirmations use the scheduled location without transfer instructions', () => {
+  for (const confirmed of [false, true]) {
+    for (const pickupDate of ['2026-12-20','2027-01-01']) {
+      const result = buildAuOrderPaymentEmail({
+        reservation: { ...base, checkoutMethod: 'stripe', pickupDate }, amount: 'AUD 123.45',
+        detailRows: [], koreanDetailRows: [], confirmed,
+      })
+      for (const body of [result.text, result.html]) {
+        assert.equal(body.includes('14/108 Reserve Road, Artarmon NSW 2064'), pickupDate === '2027-01-01')
+        assert.equal(body.includes('Melrose Park'), pickupDate === '2026-12-20')
+        assert.doesNotMatch(body, /PayID|BSB/)
+      }
+    }
   }
 })

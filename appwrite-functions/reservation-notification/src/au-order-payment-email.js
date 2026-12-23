@@ -1,6 +1,6 @@
+import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
 import { AU_CUSTOMER_EMAIL_CONTACT as CONTACT } from '../shared/customer-email-contact.js'
 
-const MAP = 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'
 const INSTAGRAM = `https://www.instagram.com/${CONTACT.instagram}/`
 const SUBJECTS = {
   received: '[Verygood] Order Received: Payment Required 🍫 | 주문이 접수되었습니다! 결제를 진행해 주세요',
@@ -41,7 +41,11 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
   const next = ko ? '입금 확인 후 예약 최종 확정 메일을 보내드립니다.' : 'Once your payment has been checked, we’ll send your Booking Confirmed email.'
   const detailsHeading = ko ? '🛍️ 주문 및 픽업 안내' : '🛍️ Order & pickup details'
   const pickupTime = cell(reservation.pickupTime)
-  const location = ['1 Bundil Blvd, Melrose Park', ko ? '인근 길가, 작은 놀이터 쪽' : 'Street pickup nearby, by the small playground']
+  const site = auBookingLocation(reservation.pickupDate)
+  const artarmon = site.suburb === 'Artarmon'
+  const location = artarmon
+    ? [site.address, ko ? '사전 예약 픽업' : 'Pre-arranged pickup']
+    : ['1 Bundil Blvd, Melrose Park', ko ? '인근 길가, 작은 놀이터 쪽' : 'Street pickup nearby, by the small playground']
   const rows = [
     [ko ? '예약 번호' : 'Booking number', cell(reservation.reservationNumber)],
     ...detailRows.map(([label, value]) => [cell(label), cell(value)]),
@@ -50,7 +54,9 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
   ]
   const locationLabel = ko ? '픽업 장소' : 'Pickup location'
   const mapLabel = ko ? '지도' : 'Map'
-  const arrive = ko ? '도착하시면 아래 제니 연락처로 전화나 문자를 주세요. 주문하신 상품을 가지고 내려갑니다.' : 'Please call or text Jenny when you arrive, and she will bring your order down to you.'
+  const arrive = artarmon
+    ? ko ? '픽업 도착 시 아래 제니 연락처로 전화나 문자를 주세요.' : 'Please call or text Jenny when you arrive for pickup.'
+    : ko ? '도착하시면 아래 제니 연락처로 전화나 문자를 주세요. 주문하신 상품을 가지고 내려갑니다.' : 'Please call or text Jenny when you arrive, and she will bring your order down to you.'
   const contactLabel = `${ko ? '문의' : 'Contact'}: ${CONTACT.name} · `
   const phone = ko ? CONTACT.local : CONTACT.international
   const signOff = ko ? '감사합니다.' : 'Thank you,'
@@ -66,13 +72,13 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
     const text = [
       '[' + language + ']', greeting, '', message, '',
       ...items.map(([label, value]) => label + '  ' + cell(value)),
-      locationLabel + '  ' + location.join(' — '), MAP, ...(confirmed ? [arrive] : []),
+      locationLabel + '  ' + location.join(' — '), site.mapUrl, ...(confirmed ? [arrive] : []),
       '', contactLabel + phone, notice,
     ].join('\n')
     const html = '<section lang="' + (ko ? 'ko' : 'en') + '">' + para(escape(greeting)) +
       para('<strong>' + escape(message) + '</strong>') +
       panel(title, table([...items.map(([label, value]) => [label, escape(value)]),
-        [locationLabel, location.map(escape).join('<br>')], [mapLabel, link(MAP, mapLabel)]])) +
+        [locationLabel, location.map(escape).join('<br>')], [mapLabel, link(site.mapUrl, mapLabel)]])) +
       (confirmed ? para(escape(arrive)) : '') + para(escape(contactLabel) + link(CONTACT.telephoneUri, phone)) +
       para(escape(notice)) + '</section>'
     return { text, html }
@@ -84,7 +90,7 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
     `[${language}]`, heading, '', greeting, '', intro, '', paymentHeading, `${amountLabel}: ${amount}`,
     ...(confirmed ? [noFurtherPayment] : [chooseMethod, payId, bank, ...bankLines, reference, referenceHelp, '', nextHeading, next]),
     '', detailsHeading, ...rows.map(([label, value]) => `${label}: ${value}`),
-    `${locationLabel}: ${location.join(' — ')}`, `${mapLabel}: ${MAP}`, '', arrive,
+    `${locationLabel}: ${location.join(' — ')}`, `${mapLabel}: ${site.mapUrl}`, '', arrive,
     '', `${contactLabel}${phone}`, `Instagram: @${CONTACT.instagram}`, '', signOff, 'Very Good Chocolate', '', notice,
   ].join('\n')
   const paymentHtml = `<div style="padding:16px;"><div style="font-size:13px;color:#6b4b3e;">${amountLabel}</div><div style="font-size:28px;font-weight:700;margin:3px 0 ${confirmed ? '8' : '12'}px;">${escape(amount)}</div>${confirmed ? noFurtherPayment : [
@@ -96,7 +102,7 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
   const html = `<section lang="${ko ? 'ko' : 'en'}"><p style="margin:0 0 8px;color:#6b4b3e;font-size:13px;font-weight:700;">[${language}]</p><h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;">${heading}</h1>${para(escape(greeting))}${para(intro)}${panel(paymentHeading, paymentHtml)}${confirmed ? '' : para(`<strong>${nextHeading}</strong><br>${ko ? '입금 확인 후 <strong>예약 최종 확정 메일</strong>을 보내드립니다.' : 'Once your payment has been checked, we’ll send your <strong>Booking Confirmed email</strong>.'}`)}${panel(detailsHeading, table([
     ...rows.map(([label, value]) => [label, escape(value)]),
     [locationLabel, location.map(escape).join('<br>')],
-    [mapLabel, link(MAP, ko ? '픽업 위치 지도 열기 ↗' : 'Open pickup map ↗')],
+    [mapLabel, link(site.mapUrl, ko ? '픽업 위치 지도 열기 ↗' : 'Open pickup map ↗')],
   ]))}${para(arrive)}${para(`<strong>${escape(contactLabel)} ${link(CONTACT.telephoneUri, phone)}</strong><br>Instagram: ${link(INSTAGRAM, `@${CONTACT.instagram}`)}`)}${para(`${signOff}<br>Very Good Chocolate`)}<p style="margin:0;color:#6b4b3e;font-size:13px;">${notice}</p></section>`
   return { text, html }
 }

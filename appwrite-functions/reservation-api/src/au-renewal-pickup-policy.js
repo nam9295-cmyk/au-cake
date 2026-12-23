@@ -60,6 +60,21 @@ const sydneyDateFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+// Shared by the storefront, order notifications and D-1 reminders. Use the
+// scheduled Sydney day, even when the message is sent across the move.
+export const ARTARMON_FROM = "2027-01-01";
+export const ARTARMON_ADDRESS = "14/108 Reserve Road, Artarmon NSW 2064";
+const artarmonQuery = encodeURIComponent(ARTARMON_ADDRESS).replaceAll("%20", "+");
+export const ARTARMON_MAP_URL = "https://www.google.com/maps/search/?api=1&query=" + artarmonQuery;
+export const ARTARMON_MAP_EMBED_URL = "https://www.google.com/maps?q=" + artarmonQuery + "&output=embed";
+
+export function auBookingLocation(date) {
+  const day = date || sydneyDateFormatter.format(new Date());
+  return day >= ARTARMON_FROM
+    ? { suburb: "Artarmon", address: ARTARMON_ADDRESS, mapUrl: ARTARMON_MAP_URL }
+    : { suburb: "Melrose Park", address: "1 Bundil Blvd, Melrose Park NSW 2114", mapUrl: "https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw" };
+}
+
 export function activeAuClosureWindow(dateOrNow = new Date()) {
   const date = typeof dateOrNow === "string"
     ? dateOrNow
