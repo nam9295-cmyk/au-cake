@@ -218,7 +218,7 @@ export function buildCakeReminderPayload({ reservation, from, replyTo = null } =
   const sourceId = sourceIdForReservation(reservation)
   const name = plainTextCell(reservation?.customerName)
   const site = auBookingLocation(reservation?.pickupDate)
-  const address = site.suburb === 'Artarmon' ? site.address : 'Melrose Park, Sydney'
+  const { address } = site
   const rows = [
     ['예약번호', reservation?.reservationNumber],
     ['픽업 일시', [reservation?.pickupDate, reservation?.pickupTime].filter(Boolean).join(' ')],

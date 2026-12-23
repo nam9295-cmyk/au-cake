@@ -146,7 +146,9 @@ test('both new templates suppress historical sent identities without modifying o
 
 // Fixed pre-change payload digests prove out-of-scope content is byte-compatible.
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-test('KR cake and AU class receipt and confirmation payloads remain byte-compatible', () => {
+test('KR cake and historical AU class receipt and confirmation payloads remain byte-compatible', t => {
+  // The legacy class fixture has no date, so use the Sydney day of the original campaign.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-02T00:00:00Z') })
   const fixtures = [
     ['cake', { $id: 'baseline', reservationNumber: 'VG-C-KR-TEST', customerEmail: 'test@example.invalid', customerName: 'Test', productId: 'pave-cake', quantity: 1, totalPrice: 50000 }, ['f9edabfa5aea8ec85b3b0a20df08d6f30f62cea898e56582df781b474c88667a', 'e1252dcb0a09f29abae8fc2e1e6f23c1b42139d8674f2b0504033235fba09e99']],
     ['class', { $id: 'baseline', reservationNumber: 'VG-KC-AU-TEST', parentEmail: 'test@example.invalid', parentName: 'Test', childName: 'Child', classType: 'school-holiday-private-cake-class', totalPriceCents: 9900 }, ['257f864a5bf457dd6be48bc764b9856e286d93f2d856785d8afd59ebecf1cf8d', '6c799078ae4998a726e6093296626468aec8770013751b363d171863b7a55ba3']],

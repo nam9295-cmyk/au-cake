@@ -486,7 +486,7 @@ test('D-1 uses the pickup or individual session date across the Artarmon move', 
     buildCakeReminderPayload({ reservation: { ...cakeReservation(), pickupDate: booking.classDate }, from: FROM }),
     buildClassReminderPayload({ reservation: booking, sessionKind: 'first', from: FROM }),
   ]) {
-    assert.match(old.text, /Melrose Park/)
+    assert.match(old.text, /1 Bundil Blvd, Melrose Park/)
     assert.doesNotMatch(old.html, /Artarmon/)
   }
   for (const current of [
