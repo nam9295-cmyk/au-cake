@@ -19,12 +19,13 @@ export function renewalDetailPresentation(card: RenewalCard, size?: string, fini
       imageOverrides: { 'mini-basic': miniImages['basque-mini'], 'mini-cream': miniImages['basque-on-cream-mini'] },
     } : {}),
     ...(finish === 'vanilla-fresh-cream-strawberries' ? {
-      gallery: ['cream-strawberry', 'strawberry', ...original.gallery],
-      imageOverrides: { 'cream-strawberry': strawberryImages['basque-cream-strawberry'], strawberry: strawberryImages['basque-strawberry'] },
+      gallery: ['cream-strawberry', ...original.gallery],
+      imageOverrides: { 'cream-strawberry': strawberryImages['basque-cream-strawberry'] },
     } : {}),
-    editionTitle: 'Basic, Vanilla Fresh Cream Or Cream + Strawberries',
+    ...(size !== '4in' && finish === 'vanilla-fresh-cream' ? { gallery: ['edition-02', ...original.gallery] } : {}),
+    editionTitle: 'Classic or Vanilla Whipped Cream',
     editions: original.editions?.slice(0, 2).map((edition, index) => index === 1
-      ? { ...edition, title: 'Vanilla Fresh Cream', body: 'Choose vanilla fresh cream or cream + strawberries using the options above. The surcharge depends on cake size.' }
+      ? { ...edition, title: 'Vanilla Whipped Cream', body: 'Add fresh strawberries to the vanilla cream finish. Prices vary by size.' }
       : edition),
     packagingNote: `Your cake is prepared for pre-arranged collection ${collection}.`,
   }

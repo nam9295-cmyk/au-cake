@@ -20,3 +20,8 @@ export const HALLOWEEN_LAST_PICKUP: string;
 export const HALLOWEEN_ORDER_DEADLINE: string;
 export function halloweenMeringueAvailable(now?: Date | string | number): boolean;
 export function isHalloweenMeringue(offerId: string): boolean;
+
+export interface CakeStyle { card: RenewalCard; en: string; ko: string; cents: number; pieces: number }
+export interface CakeFamily { id: string; en: string; ko: string; styles: CakeStyle[] }
+export const CAKE_FAMILIES: readonly CakeFamily[];
+export function cakeFamilyFor(id: string): CakeFamily | undefined;

@@ -1,7 +1,9 @@
+import { RoundFinishPicker } from './CakeStylePicker'
+import { finishLabel } from './cake-options'
 import { useState, type ReactNode } from 'react'
 import type { RenewalCard } from '../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import {
-  RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, priceRenewalOrder, renewalFinishName, renewalSizeName,
+  RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, priceRenewalOrder, renewalSizeName,
   type RenewalSelection,
 } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import type { Language } from '../../lib/i18n'
@@ -42,9 +44,7 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
   const selections = [item, ...extras]
   const price = (lines: RenewalSelection[]) => priceRenewalOrder(lines, { localPreview: true, now })
   const quote = valid ? price(selections) : null
-  const finishes = offer.sizes ? (offerId === 'pave-cake' ? ['basic','fresh-strawberries']
-    : ['basic','vanilla-fresh-cream','vanilla-fresh-cream-strawberries'])
-    : offer.cream ? ['basic', 'vanilla-fresh-cream'] : Object.keys(offer.finishes ?? {})
+  const finishes = offer.sizes ? [] : offer.cream ? ['basic', 'vanilla-fresh-cream'] : Object.keys(offer.finishes ?? {})
   const packable = !gift && ['lemon','cupcake','mochi'].includes(offer.family ?? '')
   const patch = (changes: Partial<RenewalSelection>) => {
     setSaved(false)
@@ -108,10 +108,11 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
             <span className="au-pave-option-price">{formatAudCents(offer.sizes![size])}</span>
           </>
         }, size => patch({ size }), 'au-pave-size-options')}
-        {!!finishes.length && choices(ko ? '토핑 선택' : 'Choose your finish', finishes, item.finish, finish => {
+        {offer.sizes && <RoundFinishPicker id={offerId} size={item.size!} finish={item.finish ?? 'basic'} onChange={finish => patch({ finish })} />}
+        {!!finishes.length && choices(ko ? '마감 선택' : 'Choose your finish', finishes, item.finish, finish => {
           const unit = (finish: string) => price([{ ...item, chocolateType: undefined, finish }]).lines[0].unitPriceCents
           const delta = unit(finish) - unit('basic')
-          const label = renewalFinishName(finish, language)
+          const label = finishLabel(offerId, finish, language)
           return <>
             {!offer.sizes && <FinishPhoto card={card} offerId={offerId} finish={finish} label={label} />}
             <strong>{label}</strong>
@@ -184,7 +185,7 @@ export function ProductView({ card, language, now, editing, linked, totalCents, 
         </div>
       </section>
     </div>
-    <AuRenewalProductStory pickupDate={pickupDate} card={card} language={language} productHref={related => '#' + productPath(related)} />
+    <AuRenewalProductStory finish={item.finish} pickupDate={pickupDate} card={card} language={language} productHref={related => '#' + productPath(related)} />
     {saved ? <div className="au-pave-sticky-order">{viewBag}</div>
       : <PurchaseBar total={total} label={saveLabel} disabled={!quote} onAdd={save} />}
   </>

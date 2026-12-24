@@ -30,8 +30,8 @@ function renewalEditorial(card: RenewalCard, language: Language): CompactCakeEdi
     details: { ...editorial.details, items: [
       ...editorial.details.items.slice(0, 4),
       card.id === 'brownie-whole'
-        ? language === 'ko' ? '바닐라 생크림 또는 생크림 + 딸기 — 사이즈별 추가금은 위 옵션에서 확인해주세요.' : 'Vanilla Fresh Cream or Cream + Strawberries — See the options above for the surcharge for your cake size.'
-        : language === 'ko' ? '바닐라 생크림 — AUD 10을 추가해 선택할 수 있습니다.' : 'Vanilla Fresh Cream — Available for an additional AUD 10.',
+        ? language === 'ko' ? '바닐라 생크림 또는 생크림 + 딸기 — 사이즈별 추가금은 위 옵션에서 확인해주세요.' : 'Choose Vanilla Whipped Cream with or without fresh strawberries. Prices vary by size.'
+        : language === 'ko' ? '바닐라 생크림 — AUD 10을 추가해 선택할 수 있습니다.' : 'Add Vanilla Whipped Cream for AUD 10.',
     ] },
   }
   return editorial
@@ -40,6 +40,7 @@ function renewalEditorial(card: RenewalCard, language: Language): CompactCakeEdi
 type StoryProps = {
   card: RenewalCard
   language: Language
+  finish?: string
   pickupDate?: string
   productHref?: (card: RenewalCard) => string
 }
@@ -57,7 +58,7 @@ function RenewalRelated({ card, language, productHref }: StoryProps) {
   </section>
 }
 
-export function AuRenewalProductStory({ card, language, productHref, pickupDate }: StoryProps) {
+export function AuRenewalProductStory({ card, language, productHref, pickupDate, finish }: StoryProps) {
   const location = auPickupLocation(pickupDate)
   const pickupArea = location.closure ? 'Sydney' : location.address
   const ko = language === 'ko'
@@ -83,7 +84,7 @@ export function AuRenewalProductStory({ card, language, productHref, pickupDate 
     ],
   }
   const related = <RenewalRelated card={card} language={language} productHref={productHref} />
-  if (card.id === 'pave') return <AuPaveProductStory pickupArea={pickupArea} detail={detail} editorial={editorial} language={language} relatedContent={related} />
+  if (card.id === 'pave') return <AuPaveProductStory finish={finish} pickupArea={pickupArea} detail={detail} editorial={editorial} language={language} relatedContent={related} />
   const presentation = renewalDetailPresentation(card, undefined, undefined, pickupDate)
   if (presentation) return <AuDetailStory presentation={presentation} detail={detail} editorial={editorial} language={language} relatedContent={related}
     packagingPhoto={['gateau-loaf', 'brownie-whole'].includes(card.id) ? <ProductPhoto label={ko ? `${card.ko} 포장` : `${card.en} packaging`} /> : undefined} />

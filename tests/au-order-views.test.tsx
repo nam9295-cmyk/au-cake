@@ -173,7 +173,7 @@ test('Pavé reuses the storefront gallery, expanded options, purchase bar and st
     now={new Date('2027-01-07T10:00:00+11:00')} linked={[]} totalCents={3700}
     fulfilment={<button>Change</button>} fulfilmentLabel="Fri 8 Jan · 10:30 am" onSave={() => true} />)
   for (const value of ['au-pave-gallery-main', 'au-pave-thumbnails', 'Fri 8 Jan · 10:30 am', 'Change',
-    'cake-detail-option is-selected', 'serves approx. 8–10', 'Choose your finish', 'au-pave-story',
+    'cake-detail-option is-selected', 'serves approx. 8–10', 'Choose your finish', 'Chocolate Whipped Cream', 'Fresh Strawberries', 'au-pave-story',
     'au-pave-sticky-order', 'Order total', 'AUD 45.00', 'href="#/cakes/signature-gateau-au-chocolat"']) {
     assert.ok(html.includes(value), value)
   }

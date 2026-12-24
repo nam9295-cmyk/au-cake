@@ -38,6 +38,13 @@ test("all AU product details expose click options, output steppers and a mobile 
     for (const language of ["en", "ko"] as const) {
       const html = render(card.href, language);
       assert.doesNotMatch(html, /<select|type="number"/, card.id);
+      if (card.id === 'brownie-cupcakes') {
+        assert.match(html, /discontinued|판매가 종료/)
+        assert.match(html, /form=whole/)
+        assert.match(html, /form=loaf/)
+        assert.doesNotMatch(html, /au-pave-sticky-order|Add to bag|장바구니에 담기/)
+        continue
+      }
       assert.match(html, /<output/, card.id);
       assert.match(html, /au-pave-sticky-order/, card.id);
       assert.doesNotMatch(html, /Chocolate Extra Set|Signature 4.*35/);
@@ -48,6 +55,10 @@ test("size tiles use current prices, approved servings and only eligible cakes h
   for (const price of ["75.00", "107.00", "11.40", "6.65", "9.50"])
     assert.ok(pave.includes(price), price);
   assert.match(pave, /8–10/);
+  assert.ok(pave.indexOf('Choose your style') < pave.indexOf('Choose your size'));
+  assert.ok(pave.indexOf('Choose your size') < pave.indexOf('Choose your finish'));
+  assert.match(pave, /Chocolate Whipped Cream/);
+  assert.match(pave, /Fresh Strawberries/);
   assert.doesNotMatch(pave, /AUD 159\.00/);
   const brownie = render("/cakes/brownie-cheesecake");
   for (const price of ["82.00", "117.00"])
@@ -120,8 +131,11 @@ test("restored stories use the current menu and do not revive discontinued brown
     const brownie = render("/cakes/brownie-cheesecake", language);
     assert.doesNotMatch(brownie, /Pavé Brownie Cheesecake|Pave chocolate on top|파베 초콜릿 on top|brownie-cheesecake\/edition-03/);
     const loaf = render("/cakes/brownie-cheesecake?form=loaf", language);
-    assert.doesNotMatch(loaf.slice(loaf.indexOf("<main"), loaf.indexOf('class="au-pave-related"')), /src="\/products\/details\/brownie-cheesecake\//, "whole-cake photographs must not stand in for the loaf");
-    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => c.id !== "mochi" && !RENEWAL_CARDS.keepsakes.includes(c))) {
+    // The alternate Round shortcut has its own preview, separate from the selected loaf.
+    const loafContent = loaf.slice(loaf.indexOf("<main"), loaf.indexOf('class="au-pave-related"')).replace(/<fieldset id="cake-style"[\s\S]*?<\/fieldset>/, '')
+    assert.match(loafContent, /cheese-pound-hero/)
+    assert.doesNotMatch(loafContent, /src="\/products\/details\/brownie-cheesecake\//, "whole-cake photographs must not stand in for the loaf");
+    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => !["mochi", "brownie-cupcakes"].includes(c.id) && !RENEWAL_CARDS.keepsakes.includes(c))) {
       const html = render(card.href, language);
       const related = html.slice(html.indexOf('class="au-pave-related"'));
       assert.match(related, /AUD 75\.00|AUD 45\.00|AUD 82\.00/);
@@ -291,6 +305,7 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
 test("only food product details show two standalone keepsake actions below the order controls", () => {
   for (const card of [...RENEWAL_CARDS.cakes, ...RENEWAL_CARDS.celebrate, ...RENEWAL_CARDS.chocolates]) {
     const html = render(card.href)
+    if (card.id === 'brownie-cupcakes') { assert.doesNotMatch(html,/keepsake-strip/); continue }
     const strip = html.slice(html.indexOf('class="keepsake-strip"'))
     assert.ok(html.indexOf('class="keepsake-strip"') > html.indexOf('au-pave-sticky-order'), card.id)
     assert.ok(strip.includes("Complete your gift · Keepsakes"))

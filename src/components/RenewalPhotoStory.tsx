@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { Language } from '../lib/i18n'
 import { ProductPhoto } from './ProductOptionControls'
 import { renewalPhoto, renewalPhotos } from "../lib/renewal-photos"
-export function RenewalPhotoGallery({ id, title }: { id: string; title: string }) {
-  const [active, setActive] = useState(0)
+export function RenewalPhotoGallery({ id, title, initial = 0 }: { id: string; title: string; initial?: number }) {
+  const [active, setActive] = useState(initial)
   const photos = renewalPhotos(id)
   return <div className="au-pave-gallery renewal-upload-gallery">
     <ProductPhoto src={renewalPhoto(photos[active])} label={`${title} · ${active + 1}`} />

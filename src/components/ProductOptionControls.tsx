@@ -122,7 +122,7 @@ export function PurchaseBar({
   return (
     <div className="au-pave-sticky-order">
       <div>
-        <span>{t("Order total", "주문 합계")}</span>
+        <span>{t("Item total", "선택 금액")}</span>
         <strong aria-live="polite">{total}</strong>
       </div>
       <button

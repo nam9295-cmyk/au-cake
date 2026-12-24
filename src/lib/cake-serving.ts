@@ -99,3 +99,11 @@ export function formatStoredCakeSizeLabel(productId: ProductId, cakeSize: CakeSi
 export function normalizeStoredCakeSize(cakeSize: CakeSize | undefined): CakeSize {
   return cakeSize || '15cm'
 }
+
+// Only these two Gâteau sizes are on the AU renewal menu. The wider legacy
+// table above is also used for archived orders and other markets.
+export function roundCakeServing(offerId: string, size: string, language: CakeServingGuideLanguage) {
+  if (offerId !== 'pave-cake' || (size !== '6in' && size !== '8in')) return null
+  const label = CURRENT_SERVING_LABELS.gateau[size].split('|')[1].trim()
+  return language === 'ko' ? label.replace('serves approx.', '약') + '인분' : label
+}

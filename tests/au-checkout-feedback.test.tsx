@@ -210,7 +210,7 @@ test('AU collection and detail share pickup only and the approved date-aware sto
   for (const path of ['/cakes', '/chocolates', '/celebrate', '/keepsakes']) {
     const html = renderCheckout('en',path)
     assert.ok(html.indexOf('au-fulfilment') > html.indexOf('</h1>'))
-    assert.ok(html.indexOf('au-fulfilment') < html.indexOf('renewal-grid'))
+    assert.ok(html.indexOf('au-fulfilment') < html.indexOf(path === '/cakes' ? 'cake-families' : 'renewal-grid'))
     assert.match(html, /Artarmon, NSW/)
     assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
     assert.ok(html.replaceAll('&amp;', '&').includes(auPickupLocation().mapUrl))

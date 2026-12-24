@@ -1,6 +1,7 @@
+import { renewalFinishName } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { getAuChocolateCollectionCards, getAuOrderableCakeCards } from '../lib/au-catalog'
-import { paveImageSource, paveOccasions, paveTexture } from '../lib/au-pave-presentation'
+import { gateauFinishes, paveImageSource, paveOccasions, paveTexture } from '../lib/au-pave-presentation'
 import type { CakeDetailData } from '../lib/cake-detail'
 import type { CakeEditorialContent } from '../lib/cake-editorial'
 import type { Language } from '../lib/i18n'
@@ -58,7 +59,8 @@ export function PaveVideoMoment({ videoSrc }: { videoSrc?: string }) {
   </section>
 }
 
-export function AuPaveProductStory({ detail, editorial, language, onOpenCake, relatedContent, pickupArea = 'Sydney' }: {
+export function AuPaveProductStory({ finish = 'basic', detail, editorial, language, onOpenCake, relatedContent, pickupArea = 'Sydney' }: {
+  finish?: string
   pickupArea?: string
   detail: Pick<CakeDetailData, 'accordions'>; editorial: CakeEditorialContent | null; language: Language; onOpenCake?: (slug: string) => void; relatedContent?: ReactNode
 }) {
@@ -80,6 +82,20 @@ export function AuPaveProductStory({ detail, editorial, language, onOpenCake, re
     media.addEventListener('change', reveal)
     return () => { observer.disconnect(); media.removeEventListener('change', reveal); nodes.forEach((node) => node.classList.remove('au-pave-awaiting')) }
   }, [])
+  if (finish.startsWith('chocolate-') && Object.hasOwn(gateauFinishes, finish)) {
+    const ko = language === 'ko'
+    return <div className="au-pave-story">
+      <section className="au-pave-hook">
+        <p className="au-pave-eyebrow">{ko ? '시그니처 초콜릿 갸또' : 'SIGNATURE CHOCOLATE GÂTEAU'}</p>
+        <h2>{renewalFinishName(finish, language, 'pave-cake')}</h2>
+        <p>{ko ? '6인치와 8인치 중에서 선택하세요. 생딸기를 추가할 수 있어요.' : 'Available in 6 and 8 inches, with or without fresh strawberries.'}</p>
+      </section>
+      <section className="au-pave-practical">
+        {detail.accordions.map(item => <details key={item.title}><summary>{item.title}</summary><p>{item.body}</p></details>)}
+      </section>
+      {relatedContent}
+    </div>
+  }
   const compact = editorial?.layout === 'compact' ? editorial : null
   const cakes = getAuOrderableCakeCards(language)
   const related = [

@@ -30,7 +30,7 @@ test('all six Gâteau cupcake schema links restore the selected box, finish and 
   assert.equal(selected.length,1,offer.url)
   assert.ok(selected[0].includes((i<3?'6':'12')+' cupcakes per box'),offer.url)
   const active=selected[0].match(/aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/)?.[1]
-  assert.ok(active?.includes(['Basic','Vanilla Fresh Cream','Chocolate Buttercream'][i%3]),offer.url)
+  assert.ok(active?.includes(['Classic','Vanilla Whipped Cream','Chocolate Buttercream'][i%3]),offer.url)
   assert.ok(html.includes('<strong><span class="au-mobile-price">AUD '+offer.price+'</span></strong>'),offer.url)
  }
 })
@@ -57,7 +57,8 @@ for(const language of ['en','ko'] as const) test(`whole cakes start at 6 inches,
  assert.match(pave,/AUD 186\.00/)
  const brownie=render('/cakes/brownie-cheesecake?size=8in&finish=vanilla-fresh-cream-strawberries&quantity=2',language)
  assert.match(brownie,/AUD 314\.00/)
- assert.match(brownie,/AUD 40\.00/)
+ assert.match(brownie,/\+A\$15/)
+ assert.match(brownie,/\+A\$25/)
  assert.doesNotMatch(brownie,/>vanilla-fresh-cream-strawberries</)
 })
 test('retired Milk keeps other local and account items and requires explicit reselection',()=>{
@@ -169,7 +170,7 @@ test('strawberry options lead with the matching photos at every cake size',()=>{
   assert.equal(first(render(`/cakes/pave-chocolate-cake?size=${size}&finish=fresh-strawberries`)),'/products/pave-strawberry-960.webp');
   const html=render(`/cakes/brownie-cheesecake?size=${size}&finish=vanilla-fresh-cream-strawberries`);
   assert.equal(first(html),'/products/basque-cream-strawberry-960.webp');
-  assert.match(html,/basque-strawberry-960.webp/);
+  assert.doesNotMatch(html,/basque-strawberry-|tree decoration/);
  }
 });
 
@@ -208,3 +209,38 @@ test('a saved retired size needs an explicit choice and restores the original fi
  assert.match(html,/data-extra="addon-pave"/)
  assert.match(html,/Cancel/)
 })
+
+for (const language of ['en','ko'] as const) {
+ test(`both cake families link directly to each current style (${language})`,()=>{
+  const menu=render('/cakes',language)
+  assert.equal(menu.match(/data-au-product=/g)?.length,2)
+  for(const path of ['pave-chocolate-cake','signature-gateau-au-chocolat','chocolate-cupcakes','brownie-cheesecake?form=whole','brownie-cheesecake?form=loaf'])
+   assert.ok(menu.includes('href="/cakes/'+path))
+  for(const price of [75,45,31,82,58])assert.ok(menu.includes('A$'+price))
+  assert.doesNotMatch(menu,/brownie-cupcakes/)
+ })
+ test(`round finishes stay independent of strawberries at either size (${language})`,()=>{
+  for (const [finish,photo] of [['chocolate-buttercream','gateau-buttercream'],['chocolate-whipped-cream','gateau-whipped-cream']])
+   for (const [size,price] of [['6in',93],['8in',137]]) {
+    const html=render(`/cakes/pave-chocolate-cake?size=${size}&finish=${finish}-strawberries`,language)
+    assert.ok(html.includes('AUD '+price+'.00'))
+    assert.ok(html.includes(photo+'-strawberry-960.webp'))
+    assert.ok(html.includes(language==='en'?'Reference image':'참고 이미지'))
+    assert.match(html,/type="checkbox"[^>]*checked/)
+    assert.doesNotMatch(html,/PAVÉ GANACHE INSIDE|Smooth pavé ganache between|tree decoration|>Milk<|>Dark<|>Included</)
+   }
+  for(const [finish,price] of [['basic',82],['vanilla-fresh-cream',92],['vanilla-fresh-cream-strawberries',107]]) {
+   const html=render('/cakes/brownie-cheesecake?finish='+finish,language)
+   assert.ok(html.includes('AUD '+price+'.00'))
+   assert.equal(html.includes('type="checkbox"'),finish!=='basic')
+  }
+ })
+ test(`loaf chocolate choices and mixed box URLs (${language})`,()=>{
+  const loaf=render('/cakes/signature-gateau-au-chocolat?finish=extra-chocolate&chocolateType=milk',language)
+  assert.match(loaf,language==='en'?/>Milk</:/>밀크</)
+  assert.doesNotMatch(loaf,/Choose your size|사이즈 선택/)
+  const boxes=render('/cakes/chocolate-cupcakes?box=6:chocolate-buttercream:1:0&box=12:vanilla-fresh-cream:1:0',language)
+  assert.match(boxes,/AUD 105\.00/)
+  assert.doesNotMatch(boxes,/>Milk<|>밀크</)
+ })
+}

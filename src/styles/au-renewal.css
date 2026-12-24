@@ -648,3 +648,41 @@
   .mochi-guide h3 { font-size: 16px; }
   .mochi-guide .mochi-spec { font-size: 13px; }
 }
+
+/* The main picture links to Round. The sibling shortcuts each own their price. */
+.cake-families { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(24px,4vw,56px); }
+.cake-families article { display: flex; flex-direction: column; min-width: 0; }
+.cake-families article > a { text-decoration: none; }
+.cake-families article > a img { display: block; width: 100%; height: auto; aspect-ratio: 4/3; object-fit: cover; }
+.cake-families h2 { margin: 18px 0; font-size: clamp(20px,2.1vw,29px); letter-spacing: -.035em; line-height: 1.13; }
+.cake-styles, .renewal-detail .renewal-cup-pack .renewal-option-grid,
+.renewal-detail .cake-finishes .renewal-option-grid {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); grid-template-columns: none; gap: 10px;
+}
+.cake-styles { margin-top: auto; }
+.cake-styles .cake-detail-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 9px;
+  border: 1px solid #dce5df; min-width: 0; font-size: 13px; text-decoration: none;
+}
+.cake-styles .cake-detail-option img { width: 100%; height: auto; aspect-ratio: 1.65; object-fit: cover; }
+.cake-styles .cake-detail-option span { font-size: 12px; line-height: 1.3; }
+.cake-styles a:hover { border-color: var(--au-green, #205b49); }
+#cake-style { scroll-margin-top: 104px; }
+.renewal-detail .au-pave-purchase .au-pave-size-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.renewal-detail .cake-finishes .cake-berries {
+  display: flex; align-items: center; flex-direction: row; flex-wrap: wrap;
+  margin-top: 12px; gap: 10px; min-height: 56px; cursor: pointer;
+}
+.renewal-detail .cake-berries input { width: 18px; height: 18px; accent-color: var(--au-green); }
+.renewal-detail .cake-berries img { width: 60px; height: 45px; object-fit: cover; }
+.renewal-detail .cake-berries span { margin-left: auto; }
+.renewal-detail .cake-finishes :is(p, [role=status]:not(:empty)) { margin: 12px 0 0; line-height: 1.5; font-size: 14px; }
+.renewal-detail .cake-reference { display: block; text-align: center; font-size: 13px; margin-top: 10px; }
+.renewal-detail .cake-cancel { display: flex; align-items: center; min-height: 44px; }
+@media(max-width:767px) {
+  .cake-families { grid-template-columns: 1fr; gap: 40px; }
+  .cake-families h2 { margin: 14px 0; }
+  .cake-styles .cake-detail-option, .renewal-detail .cake-finishes .cake-detail-option,
+  .renewal-detail .renewal-cup-pack .cake-detail-option { padding: 7px; }
+  .cake-styles, .renewal-detail .cake-finishes .renewal-option-grid, .renewal-detail .renewal-cup-pack .renewal-option-grid { gap: 7px; }
+}

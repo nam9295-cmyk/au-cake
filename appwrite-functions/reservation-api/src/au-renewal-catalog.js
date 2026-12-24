@@ -1,4 +1,4 @@
-import { ALMOND_GIFT_BOX_ID } from "./au-renewal.js";
+import { ALMOND_GIFT_BOX_ID, RENEWAL_OFFERS } from "./au-renewal.js";
 const card = (id, en, ko, href, offers, image = "") => ({
   id,
   en,
@@ -156,6 +156,21 @@ export const RENEWAL_CARDS = Object.freeze({
       ["cotton-pouch"], "/products/keepsakes/cotton-pouch/studio-1-960.webp"),
   ],
 });
+// A style is a link to an existing card, never a second sales catalogue.
+const cardById = new Map(Object.values(RENEWAL_CARDS).flat().map(c => [c.id, c]));
+function style(id, en, ko) {
+  const card = cardById.get(id);
+  const offer = RENEWAL_OFFERS[card.offers[0]];
+  return { card, en, ko, cents: offer.price, pieces: offer.pieces };
+}
+export const CAKE_FAMILIES = [
+  { id: 'gateau', en: 'Signature Chocolate Gâteau', ko: '시그니처 초콜릿 갸또',
+    styles: [style('pave', 'Round', '원형'), style('gateau-loaf', 'Loaf', '파운드'), style('gateau-cupcakes', 'Cupcakes', '컵케이크')] },
+  { id: 'basque', en: 'Brownie Basque Cheesecake', ko: '브라우니 바스크 치즈케이크',
+    styles: [style('brownie-whole', 'Round', '원형'), style('brownie-loaf', 'Loaf', '파운드')] },
+];
+export const cakeFamilyFor = id => CAKE_FAMILIES.find(f => f.styles.some(s => s.card.id === id));
+
 // Retained after expiry so stored carts and order descriptions remain readable.
 export const HALLOWEEN_MERINGUE_CARD = Object.freeze(card(
   "halloween-meringue", "Halloween Meringue Pops", "할로윈 머랭쿠키",

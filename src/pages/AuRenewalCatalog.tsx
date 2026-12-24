@@ -16,20 +16,13 @@ import {
   PurchaseBar,
   ViewBag,
 } from "../components/ProductOptionControls";
-import { AuPaveGallery } from "../components/AuPaveGallery";
+import { CakeFamilies, CakeStylePicker, RoundFinishPicker } from '../features/au-checkout/CakeStylePicker'
+import { cakeImage, finishLabel, mixedBoxes } from '../features/au-checkout/cake-options'
+import { ProductMedia } from '../features/au-checkout/ProductMedia'
 import { AuDetailGallery } from "../components/AuDetailGallery";
 import { AuRenewalProductStory } from "../components/AuRenewalProductStory";
 import { renewalDetailPresentation } from "../lib/renewal-detail-presentation";
-import { formatCurrentCakeSizeLabel } from "../lib/cake-serving";
-import gateauBasic from "../assets/options/gateau-basic.webp";
-import gateauChocolate from "../assets/options/gateau-onchocolate.webp";
-import gateauVanilla from "../assets/options/gateau-vanilla.webp";
-import cup6Basic from "../assets/options/cupcake-6-basic.webp";
-import cup6Vanilla from "../assets/options/cupcake-6-vanilla.webp";
-import cup6Chocolate from "../assets/options/cupcake-6-chocolate.webp";
-import cup12Basic from "../assets/options/cupcake-12-basic.webp";
-import cup12Vanilla from "../assets/options/cupcake-12-vanilla.webp";
-import cup12Chocolate from "../assets/options/cupcake-12-chocolate.webp";
+import { roundCakeServing } from "../lib/cake-serving";
 import {
   MochiBuilder,
   MochiReselectionNotice,
@@ -42,6 +35,7 @@ import { useCart, useOptionalCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import {
   RENEWAL_CARDS,
+  cakeFamilyFor,
   HALLOWEEN_MERINGUE_CARD,
   halloweenMeringueAvailable,
   isHalloweenMeringue,
@@ -53,9 +47,7 @@ import {
   ALMOND_GIFT_BOX_ID,
   almondGiftBoxPriceCents,
   RENEWAL_OFFERS,
-  renewalFinishName,
   renewalSizeName,
-  wholeCakeToppingSurchargeCents,
   priceRenewalOrder,
   type RenewalSelection,
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
@@ -68,7 +60,6 @@ import { giftSetLabel } from "../lib/christmas-gift-set";
 import { smoreBouquetPacks } from "../lib/smore-bouquet-packs";
 import { almondPacks } from "../lib/almond-packs";
 const localPreview = import.meta.env.DEV;
-const labelFinish = (f: string, ko: boolean) => renewalFinishName(f, ko ? "ko" : "en");
 
 function cardPrice(card: RenewalCard, ko = false) {
   if (card.id === "christmas-gift-set") return <GiftSetPrice id={card.offers[0]} ko={ko} decimals />;
@@ -108,12 +99,13 @@ export function RenewalCollection({
   useChristmasGiftSetPromo();
   const pickup = useCatalogPickup();
   const cards = category === "cakes" && seasonalAvailable
-    ? [HALLOWEEN_MERINGUE_CARD, ...RENEWAL_CARDS[category]] : RENEWAL_CARDS[category];
+    ? [HALLOWEEN_MERINGUE_CARD] : category === "cakes" ? [] : RENEWAL_CARDS[category];
   return (
     <main className="renewal-page renewal-collection">
-      <h1>{category === "keepsakes" ? t("Keepsakes", "굿즈 · 소품") : RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
+      <h1>{category === "cakes" ? t("Cakes", "케이크") : category === "keepsakes" ? t("Keepsakes", "굿즈 · 소품") : RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
       {pickup.summary}
-      <div className="renewal-grid">
+      {category === "cakes" && <CakeFamilies />}
+      {!!cards.length && <div className="renewal-grid">
         {cards.map((card) => (
           <article key={card.id} data-au-product={card.id}>
             <a href={card.href}>
@@ -144,7 +136,7 @@ export function RenewalCollection({
             </a>
           </article>
         ))}
-      </div>
+      </div>}
       <RelatedJournal path={`/${category}`} />
     </main>
   );
@@ -179,14 +171,18 @@ function packFromUrl(card: RenewalCard, query: URLSearchParams, fallback = card.
 }
 
 function cupcakePacks(card: RenewalCard, query: URLSearchParams, edit?: RenewalSelection) {
+  if (!edit && card.id === 'gateau-cupcakes') {
+    const boxes = mixedBoxes(card.offers, query);
+    if (boxes) return boxes;
+  }
   const selected = edit?.offerId || packFromUrl(card, query);
   const finishes = RENEWAL_OFFERS[selected].finishes;
-  const finish = query.get("finish") || edit?.finish || "basic";
-  const quantity = restoreQuantity(selected, query.get("quantity") || edit?.quantity || 1);
+  const finish = edit?.finish || query.get("finish") || "basic";
+  const quantity = restoreQuantity(selected, edit?.quantity || query.get("quantity") || 1);
   return Object.fromEntries(card.offers.map(id => [id, {
     quantity: id === selected ? quantity : 0,
     finish: id === selected && finishes && Object.hasOwn(finishes, finish) ? finish : "basic",
-    packaging: id === selected && edit?.individualPackaging === true,
+    packaging: id === selected && (edit ? !!edit.individualPackaging : query.get("wrap") === "1"),
   }]));
 }
 
@@ -207,46 +203,61 @@ function Product({ card }: { card: RenewalCard }) {
     [saving, setSaving] = useState(false),
     [saved, setSaved] = useState<{key:string; lines:readonly RenewalSelection[]} | null>(null);
   const params = new URLSearchParams(window.location.search);
+  const family = cakeFamilyFor(card.id);
   const editId = params.get("edit");
+  const from = family?.styles.find(style => style.card.id === params.get("from"))?.card;
+  const [reset] = useState(() => params.get('reset') === 'options');
   const retiredAlmond = card.id === "almond" && cart.almondReselectionLines.find(line => line.lineId === editId);
   // The saved parent and extras are authoritative while reselecting a retired
   // size. A query parameter alone must never resolve the selection.
   const savedCake = cart.cakeReselectionLines?.find(line =>
     line.lineId === editId && !line.parentLineId && card.offers.includes(line.offerId));
-  const editLine = savedCake || cart.renewalLines.find(line => line.lineId === editId && card.offers.includes(line.offerId));
+  const source = cart.renewalLines.find(line => line.lineId === editId && (from ?? card).offers.includes(line.offerId));
+  const editLine = savedCake || (source && card.offers.includes(source.offerId) ? source : undefined);
+  const canEdit = !editId || !!(source || savedCake || retiredAlmond);
   const initialOffer = editLine?.offerId || packFromUrl(card, params, retiredAlmond ? "almond-triangle-60g" : card.offers[0]);
   const [offerId, setOffer] = useState(initialOffer),
-    [size, setSize] = useState(savedCake?.size || params.get("size") || editLine?.size || (RENEWAL_OFFERS[initialOffer].sizes ? Object.keys(RENEWAL_OFFERS[initialOffer].sizes!)[0] : "6in")),
-    [finish, setFinish] = useState(savedCake?.finish || params.get("finish") || editLine?.finish || "basic"),
-    [chocolateType, setChocolate] = useState(savedCake?.chocolateType || params.get("chocolateType") || editLine?.chocolateType || "dark");
+    [size, setSize] = useState(editLine?.size || params.get("size") || "6in"),
+    [finish, setFinish] = useState(editLine?.finish || params.get("finish") || "basic"),
+    [chocolateType, setChocolate] = useState(editLine?.chocolateType || params.get("chocolateType") || "dark");
   const pickup = useCatalogPickup(offerId, editId);
-  const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, savedCake?.quantity || params.get("quantity") || editLine?.quantity || 1));
+  const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, editLine?.quantity || params.get("quantity") || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
   const [packs, setPacks] = useState(() => cupcakePacks(card, params, editLine));
-  const [addons, setAddons] = useState<Record<string, number>>(() => Object.fromEntries((savedCake ? cart.cakeReselectionLines : cart.renewalLines).filter(line => line.parentLineId === editId).map(line => [line.offerId, line.quantity])));
+  const [addons, setAddons] = useState<Record<string, number>>(() => Object.fromEntries((savedCake ? cart.cakeReselectionLines : cart.renewalLines).filter(line => line.parentLineId === editId && card.id !== "gateau-cupcakes").map(line => [line.offerId, line.quantity])));
   const editorial = getCakeEditorialBySlug(
     card.href.split("?")[0].split("/").at(-1)!,
     language,
   );
-  const presentation = renewalDetailPresentation(card, size, finish);
+  const presentation = renewalDetailPresentation(card, size, finish, pickup.pickupDate);
   const p = RENEWAL_OFFERS[offerId],
     isCup = p.family === "cupcake";
   const wholeCake = ["pave-cake", "brownie-whole"].includes(offerId);
   const needsSize = !!p.sizes && !Object.hasOwn(p.sizes, size);
+  const creamReference = offerId === 'pave-cake' && finish.startsWith('chocolate-');
+  const [focusBox, setFocusBox] = useState(initialOffer);
   const needsDark = offerId === "pave-cake" && chocolateType === "milk";
   useEffect(() => {
     const url = new URL(window.location.href);
+    url.searchParams.delete('reset');
+    url.searchParams.delete('box');
+    url.searchParams.delete('wrap');
     // A single-offer URL cannot describe a mix of two different cupcake boxes.
     const selected = isCup ? Object.keys(packs).filter(id => packs[id].quantity > 0) : [offerId];
     if (selected.length === 1) {
       const id = selected[0];
       url.searchParams.set("offer", id);
+      if (isCup && packs[id].packaging) url.searchParams.set("wrap", "1");
       if (packOnly) url.searchParams.delete("finish");
       else url.searchParams.set("finish", isCup ? packs[id].finish : finish);
       url.searchParams.set("quantity", String(isCup ? packs[id].quantity : quantity));
     } else {
       for (const key of ["offer", "finish", "quantity"]) url.searchParams.delete(key);
+      for (const id of selected) {
+        const box = packs[id];
+        url.searchParams.append('box', [RENEWAL_OFFERS[id].pieces, box.finish, box.quantity, Number(box.packaging)].join(':'));
+      }
     }
     if (p.sizes) url.searchParams.set("size", size);
     else url.searchParams.delete("size");
@@ -259,16 +270,17 @@ function Product({ card }: { card: RenewalCard }) {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
       const id = packFromUrl(card, query, isCup ? card.offers[0] : initialOffer);
-      if (isCup) setPacks(cupcakePacks(card, query));
+      if (editId) return;
+      if (isCup) { setPacks(cupcakePacks(card, query)); setFocusBox(id); }
       setOffer(id);
-      setSize(query.get("size") || Object.keys(RENEWAL_OFFERS[id].sizes || {})[0] || "6in");
+      setSize(query.get("size") || "6in");
       setFinish(query.get("finish") || "basic");
       setChocolate(query.get("chocolateType") || "dark");
       setQuantity(restoreQuantity(id, query.get("quantity") || 1));
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [card, initialOffer, isCup]);
+  }, [card, initialOffer, isCup, editId]);
   let selection: RenewalSelection[] = [];
   if (isCup)
     selection = card.offers
@@ -308,7 +320,7 @@ function Product({ card }: { card: RenewalCard }) {
   let quote: ReturnType<typeof priceRenewalOrder> | null = null,
     reason = "";
   try {
-    if (!needsDark) quote = priceRenewalOrder(selection, { localPreview });
+    if (canEdit && !needsDark) quote = priceRenewalOrder(selection, { localPreview });
   } catch (e) {
     reason = e instanceof Error ? e.message : "INVALID_SELECTION";
   }
@@ -316,28 +328,6 @@ function Product({ card }: { card: RenewalCard }) {
   const added = saved?.key === selectionKey && saved.lines === cart.renewalLines;
   const viewBag = added ? <ViewBag lines={cart.renewalLines} /> : null;
   const saveLabel = saving ? t("Saving…", "저장 중…") : editId ? t("Update bag", "장바구니 수정") : t("Add to bag", "장바구니에 담기");
-  function finishImage(id: string, f: string) {
-    const photos = renewalPhotos(id === "brownie-loaf" ? id : id.startsWith("brownie-cupcakes-") ? "brownie-cupcakes" : "");
-    if (photos.length) return renewalPhoto(photos[f === "basic" ? 0 : 2]);
-    const images: Record<string, Record<string, string>> = {
-      "pound-cake": {
-        basic: gateauBasic,
-        "extra-chocolate": gateauChocolate,
-        "vanilla-fresh-cream": gateauVanilla,
-      },
-      "cupcake-half-dozen": {
-        basic: cup6Basic,
-        "vanilla-fresh-cream": cup6Vanilla,
-        "chocolate-buttercream": cup6Chocolate,
-      },
-      "cupcake-dozen": {
-        basic: cup12Basic,
-        "vanilla-fresh-cream": cup12Vanilla,
-        "chocolate-buttercream": cup12Chocolate,
-      },
-    };
-    return images[id]?.[f];
-  }
   const extras = [
     {
       id: "addon-pave",
@@ -395,7 +385,7 @@ function Product({ card }: { card: RenewalCard }) {
       priceRenewalOrder(next, { localPreview });
       const failed = t("Your bag could not be updated. Please try again.", "장바구니에 저장하지 못했습니다. 다시 시도해 주세요.");
       if (editId) {
-        if (!editLine && !retiredAlmond) throw new Error("CART_ITEM_CHANGED");
+        if (!canEdit) throw new Error("CART_ITEM_CHANGED");
         if (!cart.replaceRenewal(editId, next)) return setError(failed);
         window.location.replace("/cart");
       } else {
@@ -418,8 +408,11 @@ function Product({ card }: { card: RenewalCard }) {
     <main className="renewal-page renewal-detail au-product-detail">
       <div className="au-pave-hero">
         <div className="renewal-product-media">
-          {card.id === "pave" ? (
-            <AuPaveGallery fulfilmentLabel={pickup.label} key={`${size}-${finish}`} mini={size === "4in"} strawberries={finish === "fresh-strawberries"} />
+          {family ? (
+            <ProductMedia card={card} fulfilmentLabel={pickup.label} item={{
+              offerId: isCup ? focusBox : offerId, lineId: 'detail', quantity, size,
+              finish: isCup ? packs[focusBox].finish : finish,
+            }} />
           ) : isDotCake ? (
             <DotCakePhoto id={offerId} ko={ko} />
           ) : isGiftSet ? (
@@ -441,7 +434,7 @@ function Product({ card }: { card: RenewalCard }) {
         <section className="renewal-options au-pave-purchase">
           <a
             href={
-              keepsake ? "/keepsakes" : RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
+              family ? "/cakes" : keepsake ? "/keepsakes" : RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
                 ? "/celebrate"
                 : !p.family
                   ? "/chocolates"
@@ -451,7 +444,7 @@ function Product({ card }: { card: RenewalCard }) {
             {t("Back to collection", "상품 목록")}
           </a>
           <header>
-            <h1>{ko ? card.ko : card.en}</h1>
+            <h1>{(family ?? card)[language]}</h1>
             {isDotCake && <p>{DOT_CAKE_INFORMATION[language].description}</p>}
             {isGiftSet && <p>{t(
               "1 × Almond Chocolate Triangle Box (60g) + 2 × Christmas Gâteau Cupcakes (festive buttercream & toppers) + brand postcard, packed in a clear-window kraft gift box.",
@@ -473,16 +466,15 @@ function Product({ card }: { card: RenewalCard }) {
             <p>{seasonalClosed ? t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다.") : t("Halloween special · Final pickup Sunday 1 November 2026", "할로윈 한정 · 마지막 픽업 2026년 11월 1일 일요일")}</p>
             <p>{t("Order at least 24 hours before pickup. Final orders: Saturday 31 October, 1pm (Sydney).", "픽업 최소 24시간 전에 주문해주세요. 최종 마감: 10월 31일 토요일 오후 1시 (시드니).")}</p>
           </div>}
-          {card.id.startsWith("brownie-") && p.family === "cake" && (
-            <nav className="renewal-inline">
-              <a href="/cakes/brownie-cheesecake?form=whole">
-                {t("Whole Cake", "홀케이크")}
-              </a>
-              <a href="/cakes/brownie-cheesecake?form=loaf">
-                {t("Loaf", "로프")}
-              </a>
-            </nav>
-          )}
+          {family && <>
+            <CakeStylePicker family={family} current={card.id} edit={source ? editId : undefined} from={from?.id}
+              extras={Object.values(addons).some(n => n > 0)}
+              paid={isCup ? Object.values(packs).some(box => box.quantity && (box.packaging || box.finish !== 'basic'))
+                : size === '8in' || finish !== 'basic'} />
+            {reset && <p role="status">{t('The previous options were cleared for this style. Check the new total.', '모양을 바꾸어 이전 옵션을 제외했어요. 금액을 확인해 주세요.')}</p>}
+            {!canEdit && <p role="alert">{t('This bag item has changed. Return to your bag to review it.', '장바구니 상품이 변경되었습니다. 다시 확인해 주세요.')}</p>}
+            {editId && <a className="cake-cancel" href="/cart">{t("Cancel", "취소")}</a>}
+          </>}
           {isDotCake ? (
             <DotCakeOptions offers={card.offers} selected={offerId} onSelect={setOffer} ko={ko} />
           ) : !isCup && card.offers.length > 1 && (
@@ -525,15 +517,9 @@ function Product({ card }: { card: RenewalCard }) {
             <fieldset className="au-pave-fieldset">
               <legend>{t("Choose your size", "사이즈 선택")}</legend>
               {needsSize && <p role="alert">{t("Choose a new size. Your previous size is no longer available.", "이전 사이즈는 판매가 종료되었습니다. 사이즈를 다시 선택해 주세요.")}</p>}
-              {savedCake && <a href="/cart">{t("Cancel", "취소")}</a>}
               <div className="au-pave-size-options">
                 {Object.keys(p.sizes).map((s) => {
-                  const serving =
-                    offerId === "pave-cake"
-                      ? formatCurrentCakeSizeLabel("pave-cake", s as "6in")
-                          ?.split("|")[1]
-                          ?.trim()
-                      : null;
+                  const serving = roundCakeServing(offerId, s, language);
                   return (
                     <OptionButton
                       key={s}
@@ -541,13 +527,7 @@ function Product({ card }: { card: RenewalCard }) {
                       onClick={() => setSize(s)}
                     >
                       <strong>{renewalSizeName(s, language)}</strong>
-                      {serving && (
-                        <span>
-                          {ko
-                            ? serving.replace("serves approx.", "약") + "인분"
-                            : serving}
-                        </span>
-                      )}
+                      {serving && <span>{serving}</span>}
                       <span className="au-pave-option-price">
                         {formatAudCents(p.sizes![s])}
                       </span>
@@ -557,6 +537,7 @@ function Product({ card }: { card: RenewalCard }) {
               </div>
             </fieldset>
           )}
+          {isCup && <h2>{t("Box size", "박스 구성")}</h2>}
           {isCup ? (
             card.offers.map((id) => {
               const offer = RENEWAL_OFFERS[id],
@@ -570,40 +551,35 @@ function Product({ card }: { card: RenewalCard }) {
                     {offer.pieces}
                     {t(" cupcakes per box", "개 / 박스")}
                   </legend>
+                  <p>{t("Choose your finish", "마감 선택")}</p>
                   <div className="renewal-option-grid">
-                    {Object.entries(offer.finishes!).map(([f, cents]) => (
+                    {["basic", "chocolate-buttercream", "vanilla-fresh-cream"].map(f => (
                       <OptionButton
                         key={f}
                         active={pack.finish === f}
-                        onClick={() =>
-                          setPacks({ ...packs, [id]: { ...pack, finish: f } })
-                        }
+                        onClick={() => {
+                          setFocusBox(id);
+                          setPacks({ ...packs, [id]: { ...pack, finish: f } });
+                        }}
                       >
                         <ProductPhoto
                           option
-                          src={finishImage(id, f)}
-                          label={labelFinish(f, ko)}
+                          src={cakeImage(id, f)}
+                          label={finishLabel(id, f, language)}
                         />
-                        <strong>{labelFinish(f, ko)}</strong>
-                        <span className="au-pave-option-price">
-                          {!offer.provisional || localPreview
-                            ? formatAudCents(cents)
-                            : t("Price awaiting approval", "가격 승인 대기")}
-                        </span>
-                        <span>
-                          {f !== "basic" && (!offer.provisional || localPreview)
-                            ? `+ ${formatAudCents(cents - offer.finishes!.basic)}`
-                            : t("Included", "기본 구성")}
-                        </span>
+                        <strong>{finishLabel(id, f, language)}</strong>
+                        <span className="au-pave-option-price">{formatAudCents(offer.finishes![f])}</span>
                       </OptionButton>
                     ))}
                   </div>
                   <QuantityStepper
                     label={`${offer.pieces}${t("-piece boxes", "개 박스 수")}`}
                     value={pack.quantity}
-                    onChange={(n) =>
-                      setPacks({ ...packs, [id]: { ...pack, quantity: n } })
-                    }
+                    max={5}
+                    onChange={(n) => {
+                      setFocusBox(n ? id : card.offers.find(other => other !== id && packs[other].quantity) ?? id);
+                      setPacks({ ...packs, [id]: { ...pack, quantity: n } });
+                    }}
                   />
                   <p>
                     {pack.quantity}
@@ -621,50 +597,28 @@ function Product({ card }: { card: RenewalCard }) {
                 <QuantityStepper label={t("Dark chocolate pieces per box", "박스당 초콜릿 마감 개수")} value={chocolateIcingCount} min={0} max={p.pieces} onChange={setChocolateIcingCount} />
                 <p>{t("Lemon icing", "레몬 아이싱")} {p.pieces-chocolateIcingCount} · {t("Dark chocolate", "다크 초콜릿")} {chocolateIcingCount}</p>
               </fieldset>}
-              {(wholeCake || p.finishes || p.cream) && (
+              {wholeCake && <RoundFinishPicker id={offerId} size={size} finish={finish} onChange={setFinish} />}
+              {!wholeCake && (p.finishes || p.cream) && (
                 <fieldset className="au-pave-fieldset">
-                  <legend>{t("Choose your finish", "토핑 선택")}</legend>
+                  <legend>{t("Choose your finish", "마감 선택")}</legend>
                   <div className="renewal-option-grid">
-                    {Object.keys(
-                      wholeCake ? (offerId === "pave-cake" ? { basic: 0, "fresh-strawberries": 0 } : { basic: 0, "vanilla-fresh-cream": 0, "vanilla-fresh-cream-strawberries": 0 }) : p.finishes || { basic: 0, "vanilla-fresh-cream": 1000 },
-                    ).map((f) => {
-                      const delta = wholeCake ? (needsSize ? null : wholeCakeToppingSurchargeCents(offerId, size, f)) : p.cream
-                        ? f === "basic"
-                          ? 0
-                          : 1000
-                        : p.finishes![f] - p.finishes!.basic;
-                      return (
-                        <OptionButton
-                          key={f}
-                          active={finish === f}
-                          onClick={() => setFinish(f)}
-                        >
-                          {!wholeCake && <ProductPhoto
-                            option
-                            src={finishImage(offerId, f)}
-                            label={labelFinish(f, ko)}
-                          />}
-                          <strong>{labelFinish(f, ko)}</strong>
-                          {delta !== null && <span className="au-pave-option-price">
-                            {delta
-                              ? `+ ${formatAudCents(delta)}${wholeCake ? t(" per cake", " / 케이크 1개") : ""}`
-                              : t("Included", "기본 구성")}
-                          </span>}
-                        </OptionButton>
-                      );
+                    {(p.finishes ? Object.keys(p.finishes) : ["basic", "vanilla-fresh-cream"]).map(f => {
+                      const cents = priceRenewalOrder([{ lineId: "style", offerId, quantity: 1, finish: f }]).totalPriceCents;
+                      const label = finishLabel(offerId, f, language);
+                      return <OptionButton key={f} active={finish === f} onClick={() => { setFinish(f); if (f !== 'extra-chocolate') setChocolate('dark'); }}>
+                        <ProductPhoto option src={cakeImage(offerId, f)} label={label} />
+                        <strong>{label}</strong>
+                        <span className="au-pave-option-price">{formatAudCents(cents)}</span>
+                      </OptionButton>
                     })}
                   </div>
                 </fieldset>
               )}
-              {offerId === "pave-cake" && <div className="renewal-dark-chocolate-note">
-                <p>{t("Made with dark chocolate.", "다크 초콜릿으로 만듭니다.")}</p>
-                {chocolateType === "milk" && <>
-                  <p role="alert">{t("Milk chocolate is no longer available. Choose Dark to confirm a new selection.", "밀크 초콜릿 판매가 종료되었습니다. 다크를 직접 선택해 새 구성을 확인해주세요.")}</p>
-                  <button type="button" onClick={() => setChocolate("dark")}>{t("Choose Dark", "다크 선택")}</button>
-                </>}
+              {needsDark && <div className="renewal-dark-chocolate-note">
+                <p role="alert">{t("Milk chocolate is no longer available. Choose Dark to confirm a new selection.", "밀크 초콜릿 판매가 종료되었습니다. 다크를 직접 선택해 새 구성을 확인해주세요.")}</p>
+                <button type="button" onClick={() => setChocolate("dark")}>{t("Choose Dark", "다크 선택")}</button>
               </div>}
-              {((p.chocolate && offerId !== "pave-cake") ||
-                (offerId === "pound-cake" && finish === "extra-chocolate")) && (
+              {offerId === "pound-cake" && finish === "extra-chocolate" && (
                 <fieldset className="au-pave-fieldset">
                   <legend>{t("Chocolate", "초콜릿")}</legend>
                   <div className="renewal-option-grid">
@@ -714,7 +668,7 @@ function Product({ card }: { card: RenewalCard }) {
                         lineId: "preview-0",
                         offerId,
                         quantity: 1,
-                        ...(p.sizes ? { size: Object.keys(p.sizes)[0] } : {}),
+                        ...(p.sizes ? { size: "6in" } : {}),
                       },
                       {
                         lineId: "extra-price",
@@ -750,7 +704,7 @@ function Product({ card }: { card: RenewalCard }) {
           )}
           {!isDotCake && !keepsake && <details className="au-fold">
             <summary>{t('Packaging', '포장')}
-              {quote?.individualPackagingFeeCents ? <small>{t('Individually wrapped', '개별 포장')} · {quote.individualPackagingPieces} +{amount(quote.individualPackagingFeeCents)}</small>
+              {quote?.individualPackagingPieces ? <small>{t('Individually wrapped', '개별 포장')} · {quote.individualPackagingPieces} +{amount(quote.individualPackagingFeeCents)}</small>
                 : <small>{t('Standard packaging included', '기본 포장 포함')}</small>}
             </summary>
             {isCup ? <>
@@ -825,7 +779,7 @@ function Product({ card }: { card: RenewalCard }) {
               )}
             </p>
           )}
-          {!keepsake && editorial && (
+          {!keepsake && !creamReference && editorial && (
             <p>
               {"ingredientsAndAllergens" in editorial
                 ? editorial.ingredientsAndAllergens.allergens
@@ -851,7 +805,7 @@ function Product({ card }: { card: RenewalCard }) {
         onAdd={add}
       />}
       {keepsake ? <KeepsakeStory card={card} /> : <>
-        <AuRenewalProductStory card={card} language={language} pickupDate={pickup.pickupDate} />
+        <AuRenewalProductStory card={card} finish={finish} language={language} pickupDate={pickup.pickupDate} />
         <RelatedJournal path={card.href.split("?")[0]} />
         {!seasonal && <KeepsakeStrip />}
       </>}
@@ -925,6 +879,14 @@ export default function AuRenewalCatalog({ path }: { path: string }) {
   if (path === '/business' || path === '/custom-cakes')
     return <AuServiceLandingPage kind={path === '/business' ? 'business' : 'custom-cakes'} />;
   const card = renewalCardForPath(path, window.location.search);
+  if (card?.id === "brownie-cupcakes") return <main className="renewal-page">
+    <h1>{t(card.en,card.ko)}</h1>
+    <p>{t("Brownie Basque cupcakes have been discontinued. Existing reservations are unchanged.", "브라우니 바스크 컵케이크는 판매가 종료되었습니다. 기존 예약은 그대로 유지됩니다.")}</p>
+    <nav className="renewal-inline">
+      <a href="/cakes/brownie-cheesecake?form=whole">{t("View round cake","원형 케이크 보기")}</a>
+      <a href="/cakes/brownie-cheesecake?form=loaf">{t("View loaf","파운드 보기")}</a>
+    </nav>
+  </main>;
   if (card?.id === "mochi") return <MochiProduct card={card} />;
   return card ? (
     <ScopedProduct key={card.id} card={card} />

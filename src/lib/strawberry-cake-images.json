@@ -1,69 +1,103 @@
 {
-  "basque-strawberry": {
-    "src": "/products/basque-strawberry-960.webp",
+  "pave-strawberry": {
+    "src": "/products/pave-strawberry-960.webp",
     "width": 960,
-    "height": 723,
+    "height": 720,
     "variants": [
       {
-        "src": "/products/basque-strawberry-480.webp",
+        "src": "/products/pave-strawberry-480.webp",
         "width": 480,
-        "bytes": 17992
+        "bytes": 14938
       },
       {
-        "src": "/products/basque-strawberry-960.webp",
+        "src": "/products/pave-strawberry-960.webp",
         "width": 960,
-        "bytes": 57206
+        "bytes": 43906
       }
     ]
   },
   "basque-cream-strawberry": {
     "src": "/products/basque-cream-strawberry-960.webp",
     "width": 960,
-    "height": 723,
+    "height": 720,
     "variants": [
       {
         "src": "/products/basque-cream-strawberry-480.webp",
         "width": 480,
-        "bytes": 17996
+        "bytes": 15794
       },
       {
         "src": "/products/basque-cream-strawberry-960.webp",
         "width": 960,
-        "bytes": 56636
+        "bytes": 47338
       }
     ]
   },
-  "basque-strawberry-pair": {
-    "src": "/products/basque-strawberry-pair-960.webp",
+  "gateau-buttercream": {
+    "src": "/products/gateau-buttercream-960.webp",
     "width": 960,
-    "height": 723,
+    "height": 720,
     "variants": [
       {
-        "src": "/products/basque-strawberry-pair-480.webp",
+        "src": "/products/gateau-buttercream-480.webp",
         "width": 480,
-        "bytes": 24924
+        "bytes": 11752
       },
       {
-        "src": "/products/basque-strawberry-pair-960.webp",
+        "src": "/products/gateau-buttercream-960.webp",
         "width": 960,
-        "bytes": 75036
+        "bytes": 34202
       }
     ]
   },
-  "pave-strawberry": {
-    "src": "/products/pave-strawberry-960.webp",
+  "gateau-buttercream-strawberry": {
+    "src": "/products/gateau-buttercream-strawberry-960.webp",
     "width": 960,
-    "height": 723,
+    "height": 720,
     "variants": [
       {
-        "src": "/products/pave-strawberry-480.webp",
+        "src": "/products/gateau-buttercream-strawberry-480.webp",
         "width": 480,
-        "bytes": 17290
+        "bytes": 13070
       },
       {
-        "src": "/products/pave-strawberry-960.webp",
+        "src": "/products/gateau-buttercream-strawberry-960.webp",
         "width": 960,
-        "bytes": 56336
+        "bytes": 38368
+      }
+    ]
+  },
+  "gateau-whipped-cream": {
+    "src": "/products/gateau-whipped-cream-960.webp",
+    "width": 960,
+    "height": 720,
+    "variants": [
+      {
+        "src": "/products/gateau-whipped-cream-480.webp",
+        "width": 480,
+        "bytes": 13460
+      },
+      {
+        "src": "/products/gateau-whipped-cream-960.webp",
+        "width": 960,
+        "bytes": 39722
+      }
+    ]
+  },
+  "gateau-whipped-cream-strawberry": {
+    "src": "/products/gateau-whipped-cream-strawberry-960.webp",
+    "width": 960,
+    "height": 720,
+    "variants": [
+      {
+        "src": "/products/gateau-whipped-cream-strawberry-480.webp",
+        "width": 480,
+        "bytes": 15134
+      },
+      {
+        "src": "/products/gateau-whipped-cream-strawberry-960.webp",
+        "width": 960,
+        "bytes": 44122
       }
     ]
   }

@@ -10,7 +10,7 @@ export function Menu({ language }: { language: Language }) {
     <section id={key} key={key} className="au-collection">
       {key !== 'cakes' && <h2>{RENEWAL_NAV.find(nav => nav.href === '/' + key)?.[language]}</h2>}
       <div className="au-cakes">
-        {cards.map(card => {
+        {cards.filter(card => !RENEWAL_OFFERS[card.offers[0]].retired).map(card => {
           const offer = RENEWAL_OFFERS[card.offers[0]]
           return <a key={card.id} href={'#' + productPath(card)}>
             <article>

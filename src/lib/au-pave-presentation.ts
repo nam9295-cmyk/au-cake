@@ -3,7 +3,11 @@ import miniImages from './mini-cake-images.json'
 const base = '/products/pave-detail'
 
 export const paveImages = {
-  strawberry: { file: 'strawberry', alt: 'Pavé chocolate cake with strawberries and a tree decoration', width: 960, height: 723 },
+  strawberry: { file: 'pave-strawberry', alt: 'Pavé ganache with fresh strawberries', width: 960, height: 720 },
+  buttercream: { file: 'gateau-buttercream', alt: 'Chocolate buttercream finish', width: 960, height: 720 },
+  buttercreamStrawberry: { file: 'gateau-buttercream-strawberry', alt: 'Chocolate buttercream with fresh strawberries', width: 960, height: 720 },
+  whipped: { file: 'gateau-whipped-cream', alt: 'Chocolate whipped cream finish', width: 960, height: 720 },
+  whippedStrawberry: { file: 'gateau-whipped-cream-strawberry', alt: 'Chocolate whipped cream with fresh strawberries', width: 960, height: 720 },
   mini: { file: 'mini', alt: 'Mini 4-inch Pavé chocolate cake', width: 960, height: 1200 },
   hero: { file: 'hero', alt: 'Pavé Chocolate Cake with its chocolate Eiffel Tower finish', width: 1080, height: 1012 },
   angle: { file: 'angle', alt: 'Pavé cake from a three-quarter angle, showing the chocolate layers', width: 1328, height: 1760 },
@@ -19,13 +23,23 @@ export const paveImages = {
 } as const
 
 export type PaveImageKey = keyof typeof paveImages
-export const paveGallery: readonly PaveImageKey[] = ['hero', 'angle', 'slice', 'sharing', 'party', 'sizes']
-export const paveTexture: readonly PaveImageKey[] = ['sharing', 'angle', 'sizes']
+export const paveGallery: readonly PaveImageKey[] = ['hero', 'angle', 'slice', 'sharing', 'party']
+export const paveTexture: readonly PaveImageKey[] = ['sharing', 'angle', 'occasion']
 export const paveOccasions: readonly PaveImageKey[] = ['party', 'occasion', 'birthday', 'gathering']
 
+export const gateauFinishes: Record<string, PaveImageKey> = {
+  basic: 'hero',
+  'fresh-strawberries': 'strawberry',
+  'chocolate-buttercream': 'buttercream',
+  'chocolate-buttercream-strawberries': 'buttercreamStrawberry',
+  'chocolate-whipped-cream': 'whipped',
+  'chocolate-whipped-cream-strawberries': 'whippedStrawberry',
+}
+
 export function paveImageSource(key: PaveImageKey) {
-  if (key === 'mini' || key === 'strawberry') {
-    const image = key === 'mini' ? miniImages['pave-4inch'] : strawberryImages['pave-strawberry']
+  const file = paveImages[key].file
+  if (key === 'mini' || Object.hasOwn(strawberryImages, file)) {
+    const image = key === 'mini' ? miniImages['pave-4inch'] : strawberryImages[file as keyof typeof strawberryImages]
     return { ...image, alt: paveImages[key].alt, srcSet: image.variants.map(v => `${v.src} ${v.width}w`).join(', ') }
   }
   const image = paveImages[key]
