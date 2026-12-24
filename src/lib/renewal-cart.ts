@@ -1,6 +1,7 @@
 import { RENEWAL_CARDS } from "../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 import {
   normalizeRenewalLines,
+  RENEWAL_OFFERS,
   MOCHI_FLAVOURS,
   type MochiCounts,
   priceRenewalOrder,
@@ -8,16 +9,27 @@ import {
 } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 export const RENEWAL_CART_KEY = "verygood-au-renewal-cart-v1";
 function identity(line: RenewalSelection) {
-  const { lineId, quantity, ...options } = line;
-  void lineId;
-  void quantity;
-  return JSON.stringify(options);
+  // Old local snapshots can omit defaults and use a different key order
+  // from the submitted lines. Never match by line ID or price alone.
+  return JSON.stringify([
+    line.offerId, line.size, line.finish ?? "basic",
+    line.chocolateType ?? (isRetiredCake(line) && line.offerId === "pave-cake" ? "dark" : undefined),
+    line.almondPackaging, line.individualPackaging ?? false, line.mode,
+    line.flavourCounts, line.chocolateIcingCount, line.parentLineId,
+  ]);
 }
 export function addRenewalLines(
   current: readonly RenewalSelection[],
   incoming: RenewalSelection[],
 ): RenewalSelection[] {
-  const normalized = normalizeRenewalLines([...current, ...incoming]);
+  const merged = mergeRenewalLines(normalizeRenewalLines([...current, ...incoming]));
+  priceRenewalOrder(merged, { localPreview: true });
+  return merged;
+}
+
+// Old add events merged matching packs. Reproduce their IDs and links without
+// trying to sell the archived items under the current pricing contract.
+export function mergeRenewalLines(normalized: RenewalSelection[]): RenewalSelection[] {
   const merged: RenewalSelection[] = [];
   const aliases = new Map<string, string>();
   for (const original of normalized) {
@@ -38,7 +50,6 @@ export function addRenewalLines(
       aliases.set(line.lineId, existing.lineId);
     } else merged.push(line);
   }
-  priceRenewalOrder(merged, { localPreview: true });
   return merged;
 }
 export function removeRenewalLine(
@@ -62,6 +73,14 @@ export function isPreviousMochi(line: RenewalSelection) {
 // Only replay a six-flavour cart when none of its chosen flavours was retired.
 // Never translate a purchased Mandarin into Mango, even though the prices match.
 export function restoreCartSelection(line: RenewalSelection): RenewalSelection | null {
+  // v3 serialized the implicit dark base on every Pavé cake. It is not
+  // a selectable finish in v4. Never rewrite a Milk or a retired size.
+  if (line.offerId === "pave-cake" && line.chocolateType === "dark" &&
+      (line.size === "6in" || line.size === "8in")) {
+    const active = { ...line };
+    delete active.chocolateType;
+    return active;
+  }
   if (!isPreviousMochi(line)) return line;
   const counts: Record<string, number> = line.flavourCounts || {};
   if (counts.mandarin !== 0 || Object.hasOwn(counts, "amande")) return null;
@@ -74,29 +93,61 @@ export function restoreCartSelection(line: RenewalSelection): RenewalSelection |
   } catch { return null; }
 }
 
-export function inspectRenewalCart(raw: string | null): {
-  lines: RenewalSelection[]; retiredMochi: RenewalSelection[]; retiredPave: RenewalSelection[]; retiredAlmond: RenewalSelection[];
-} {
-  const empty = { lines: [], retiredMochi: [], retiredPave: [], retiredAlmond: [] };
+export function isRetiredCake(line: RenewalSelection) {
+  return RENEWAL_OFFERS[line.offerId]?.retired === true ||
+    (["pave-cake", "brownie-whole"].includes(line.offerId) && (line.size === "4in" || line.size === "10in"));
+}
+
+function emptySelections() {
+  return {
+    lines: [] as RenewalSelection[], retiredCakes: [] as RenewalSelection[],
+    retiredMochi: [] as RenewalSelection[], retiredPave: [] as RenewalSelection[], retiredAlmond: [] as RenewalSelection[],
+  };
+}
+
+// Events can add an extra to a cake from an earlier event. Classify the
+// parents first, even if a child precedes its parent in the saved array.
+export function splitSavedRenewalLines(saved: RenewalSelection[], earlierCakes: RenewalSelection[] = []) {
+  const result = emptySelections();
+  if (new Set(saved.map(line => line.lineId)).size !== saved.length) throw Error("INVALID_LINE_ID");
+  const cakeIds = new Set([...earlierCakes, ...saved].filter(isRetiredCake).map(line => line.lineId));
+  const milkIds = new Set(saved.filter(line => line.offerId === "pave-cake" && line.chocolateType === "milk")
+    .map(line => line.lineId));
+  for (const line of saved) {
+    const parent = RENEWAL_OFFERS[line.offerId]?.addon && line.parentLineId;
+    if (isRetiredCake(line) || (parent && cakeIds.has(parent))) result.retiredCakes.push(line);
+    else if (milkIds.has(line.lineId)) result.retiredPave.push(line);
+    else if (parent && milkIds.has(parent)) continue;
+    else if (isRetiredAlmond(line)) result.retiredAlmond.push(line);
+    else {
+      const restored = restoreCartSelection(line);
+      if (restored) result.lines.push(restored);
+      else result.retiredMochi.push(line);
+    }
+  }
+  return result;
+}
+
+export function inspectRenewalCart(raw: string | null) {
   try {
     const value = JSON.parse(raw || "null");
-    if (value?.version !== 1 || !Array.isArray(value.lines)) return empty;
-    const retiredMochi: RenewalSelection[] = [];
-    const restored = value.lines.flatMap((line: RenewalSelection) => {
-      const selection = restoreCartSelection(line);
-      if (selection) return [selection];
-      retiredMochi.push(line);
-      return [];
-    });
-    const retiredPave = value.lines.filter((line: RenewalSelection) => line?.offerId === "pave-cake" && line.chocolateType === "milk");
-    const retiredAlmond: RenewalSelection[] = value.lines.filter(isRetiredAlmond);
-    const retiredIds = new Set(retiredPave.map((line: RenewalSelection) => line.lineId));
-    const available = restored.filter((line: RenewalSelection) => !isRetiredAlmond(line) && !retiredPave.includes(line) && !retiredIds.has(line?.parentLineId));
-    const lines = available.length ? normalizeRenewalLines(available) : [];
-    if (lines.length) priceRenewalOrder(lines, { localPreview: true });
-    return { lines, retiredMochi, retiredPave, retiredAlmond };
-  } catch { return empty; }
+    if (value?.version !== 1 || !Array.isArray(value.lines)) return emptySelections();
+    const result = splitSavedRenewalLines(value.lines);
+    if (result.lines.length) {
+      result.lines = normalizeRenewalLines(result.lines);
+      priceRenewalOrder(result.lines, { localPreview: true });
+    }
+    return result;
+  } catch { return emptySelections(); }
 }
+
+// A payment return can refer to the bag before the menu changed. Use the
+// same representation for removal and for recognizing a completed removal.
+export function renewalSubmissionLines(lines: readonly RenewalSelection[]) {
+  const { lines: active, retiredCakes } = splitSavedRenewalLines([...lines]);
+  return [...(active.length ? addRenewalLines([], active) : []), ...retiredCakes];
+}
+
 // Re-selection links restore options for review at current prices; they never submit an order.
 export function renewalSelectionHref(line: RenewalSelection, editId?: string): string | null {
   const card = Object.values(RENEWAL_CARDS).flat().find(card => card.offers.includes(line.offerId));
@@ -104,7 +155,10 @@ export function renewalSelectionHref(line: RenewalSelection, editId?: string): s
   const url = new URL(card.href, "https://local.invalid");
   url.searchParams.set("offer", isRetiredAlmond(line) ? "almond-triangle-60g" : line.offerId);
   if (card.id !== "dot-cake") {
-    for (const key of ["size", "finish", "chocolateType"] as const) if (line[key]) url.searchParams.set(key, line[key]);
+    for (const key of ["size", "finish", "chocolateType"] as const) {
+      if (key === "chocolateType" && line.offerId === "pave-cake" && line.chocolateType === "dark") continue;
+      if (line[key]) url.searchParams.set(key, line[key]);
+    }
   }
   url.searchParams.set("quantity", String(line.quantity));
   if (editId) url.searchParams.set("edit", editId);

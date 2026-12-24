@@ -35,7 +35,7 @@ export function BagView({ language, quote, totalCents, extraRow, estimated, feeP
         </div>
       </> : <p>{ko ? '주문 가능한 상품이 없습니다.' : 'No items ready to order.'}</p>}
       {needsReview && <div className="au-notice">
-        <h2>{ko ? '확인이 필요한 상품' : 'Needs your attention'}</h2>
+        <h2>{ko ? '다시 선택할 상품' : 'Needs your attention'}</h2>
         {review ?? <>
         <strong>{productLabel('pave-cake', language)}</strong>
         <p>{ko ? '밀크 초콜릿이 단종되어 합계에서 제외했습니다. 다시 선택하거나 삭제해 주세요.'

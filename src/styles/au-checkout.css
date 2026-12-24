@@ -94,6 +94,17 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     padding: 16px;
     button { margin-top: 12px; }
   }
+  .au-saved-cake {
+    margin-top: 12px;
+    padding: 16px;
+    background: white;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+    p { margin: 6px 0; }
+    > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+    a { display: inline-flex; align-items: center; text-decoration: underline; }
+    button { margin: 0 0 0 auto; }
+  }
   .au-fulfilment {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(300px, .8fr);

@@ -100,7 +100,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       forgetOrder(cart.checkoutOwner);
     }
   }, [paid, cart]);
-  const signature = JSON.stringify(cart.renewalLines);
+  const signature = JSON.stringify([cart.renewalLines, cart.cakeReselectionLines]);
   const [observed, setObserved] = useState(signature);
   if (cart.ready && observed !== signature) {
     setObserved(signature);
@@ -123,7 +123,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
   }, [guest, customer.state, restored]);
   const lines = [...cart.renewalLines];
   const hasSavedSelections = cart.lines.length > 0 || cart.mochiReselectionRequired ||
-    cart.almondReselectionLines.length > 0 || cart.paveReselectionLines.length > 0;
+    cart.almondReselectionLines.length > 0 || cart.paveReselectionLines.length > 0 || cart.cakeReselectionLines.length > 0;
   let quote: ReturnType<typeof priceRenewalOrder> | null = null;
   try {
     if (lines.length) quote = priceRenewalOrder(lines, { localPreview: true, now: orderNow });
@@ -396,7 +396,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
     }
   }
 
-  const canSubmit = !priceReview && !promoError && !localPickupPreview && !busy && !card.working && (!byCard || offer) &&
+  const canSubmit = !hasSavedSelections && !priceReview && !promoError && !localPickupPreview && !busy && !card.working && (!byCard || offer) &&
     !cartChanged && !(customer.enabled && !guest && customer.state.status === 'checking') &&
     openForRequests && editingMochi === null && !mustRemoveCode && !!quote && slots.includes(time) && !editingTime;
   const actions = {

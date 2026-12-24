@@ -11,8 +11,9 @@ import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
 import { KeepsakeCouponNote } from "../components/Keepsakes";
 import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
-import { RENEWAL_OFFERS, renewalSizeName } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { RENEWAL_OFFERS, renewalFinishName, renewalSizeName, type RenewalSelection } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
+import { productLabel } from "../features/au-checkout/products";
 import { renewalSelectionHref } from "../lib/renewal-cart";
 
 import { useAuOrderFlow, type OrderFlowProps } from "../features/au-checkout/useAuOrderFlow";
@@ -23,6 +24,42 @@ import { FulfilmentBar } from "../features/au-checkout/FulfilmentBar";
 import { amount } from "../features/au-checkout/model";
 
 type BagProps = OrderFlowProps & { settings: StoreSettings };
+
+function SavedCakes({ lines, onRemove }: {
+  lines: readonly RenewalSelection[];
+  onRemove: (id: string) => void;
+}) {
+  const { t, language } = useAuLanguage();
+  return lines.filter(line => !line.parentLineId).map(line => {
+    const discontinued = RENEWAL_OFFERS[line.offerId].retired;
+    const name = line.offerId === "pave-cake"
+      ? t("Pavé Whole Cake", "파베 홀케이크")
+      : productLabel(line.offerId, language);
+    const details = [
+      renewalSizeName(line.size, language),
+      renewalFinishName(line.finish ?? "basic", language),
+      line.chocolateType === "milk" && t("Milk", "밀크"),
+      line.chocolateType === "dark" && t("Dark", "다크"),
+      line.individualPackaging && t("Individual packaging", "개별 포장"),
+    ].filter(Boolean).join(" · ");
+    return <section key={line.lineId} className="au-saved-cake">
+      <strong>{name} ×{line.quantity}</strong>
+      <p>{details}</p>
+      {lines.filter(extra => extra.parentLineId === line.lineId).map(extra =>
+        <p key={extra.lineId}>+ {productLabel(extra.offerId, language)} ×{extra.quantity}</p>)}
+      <p>{discontinued
+        ? t("Brownie Basque cupcakes have been discontinued. Remove this box to continue.", "브라우니 바스크 컵케이크는 판매가 종료되었습니다. 이 박스를 삭제해 주세요.")
+        : t("This size is no longer available. Choose a new size to keep this cake and its extras.", "이 사이즈는 판매가 종료되었습니다. 케이크와 추가 상품을 유지하려면 사이즈를 다시 선택해 주세요.")}</p>
+      <div>
+        {discontinued ? <>
+          <a href="/cakes/brownie-cheesecake?form=whole">{t("View round cake", "원형 케이크 보기")}</a>
+          <a href="/cakes/brownie-cheesecake?form=loaf">{t("View loaf", "파운드 보기")}</a>
+        </> : <a href={renewalSelectionHref(line, line.lineId)!}>{t("Choose a size", "사이즈 다시 선택")}</a>}
+        <button type="button" onClick={() => onRemove(line.lineId)}>{t("Remove", "삭제")}</button>
+      </div>
+    </section>;
+  });
+}
 
 function Bag(props: BagProps) {
   const { settings, onNavigate } = props;
@@ -85,6 +122,7 @@ function Bag(props: BagProps) {
   const order = { language, quote, estimated: true, totalCents: quote?.totalPriceCents ?? 0 };
   const editing = lines.find(line => line.lineId === editingMochi);
   const review = <>
+      <SavedCakes lines={cart.cakeReselectionLines} onRemove={actions.onRemove} />
       <MochiReselectionNotice />
       {cart.almondReselectionLines.map(line => (
         <section key={line.lineId} className="renewal-seasonal-note">
@@ -150,7 +188,7 @@ function Bag(props: BagProps) {
           : t('I have reviewed the current bag','현재 장바구니 확인 완료')}</button>
       </div>}
       {!lines.length ? <>
-        {hasSavedSelections && <div className="au-notice"><h2>{t("Needs your attention", "확인이 필요한 상품")}</h2>{review}</div>}
+        {hasSavedSelections && <div className="au-notice"><h2>{t("Needs your attention", "다시 선택할 상품")}</h2>{review}</div>}
         {!hasSavedSelections && <p>{t("Your bag is empty. Choose something you would like to enjoy.", "장바구니가 비어 있습니다. 원하는 상품을 골라 담아주세요.")}</p>}
         <a href="/cakes">{t("Explore the menu", "메뉴 보기")}</a>
       </> : showForm ? (

@@ -5,7 +5,7 @@ import type { CardState } from './types'
 
 import type {CustomerCheckoutDraft,CustomerProfile} from './customer-account-types'
 import {MARKET} from './market'
-import { addRenewalLines } from './renewal-cart'
+import { renewalSubmissionLines } from './renewal-cart'
 import {CART_EVENT_PREFIX,scopedCartSignature,type CartOwner} from './customer-cart-storage'
 export type DraftStorage=Pick<Storage,'getItem'|'setItem'|'removeItem'>
 export const CUSTOMER_DRAFT_PREFIX='verygood-au-customer-checkout-v1:'
@@ -165,7 +165,7 @@ async function pending(owner: string, write?: Draft | Unanswered | null): Promis
 // cannot subtract the same quantities again on the next visit.
 function removalIds(owner: CartOwner, lines: RenewalSelection[]) {
   const prefix = CART_EVENT_PREFIX + owner + ':'
-  const submitted = JSON.stringify(addRenewalLines([], lines))
+  const submitted = JSON.stringify(renewalSubmissionLines(lines))
   const ids: string[] = []
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)
@@ -175,7 +175,7 @@ function removalIds(owner: CartOwner, lines: RenewalSelection[]) {
     try {
       const entry = JSON.parse(raw)
       if (entry.version === 1 && key === prefix + entry.id && entry.action?.type === 'renewal-submitted' &&
-          JSON.stringify(entry.action.lines) === submitted) ids.push(entry.id)
+          JSON.stringify(renewalSubmissionLines(entry.action.lines)) === submitted) ids.push(entry.id)
     } catch { /* The cart reader also ignores malformed journal entries. */ }
   }
   return ids

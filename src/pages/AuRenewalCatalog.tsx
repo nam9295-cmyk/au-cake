@@ -209,18 +209,22 @@ function Product({ card }: { card: RenewalCard }) {
   const params = new URLSearchParams(window.location.search);
   const editId = params.get("edit");
   const retiredAlmond = card.id === "almond" && cart.almondReselectionLines.find(line => line.lineId === editId);
-  const editLine = cart.renewalLines.find(line => line.lineId === editId && card.offers.includes(line.offerId));
+  // The saved parent and extras are authoritative while reselecting a retired
+  // size. A query parameter alone must never resolve the selection.
+  const savedCake = cart.cakeReselectionLines?.find(line =>
+    line.lineId === editId && !line.parentLineId && card.offers.includes(line.offerId));
+  const editLine = savedCake || cart.renewalLines.find(line => line.lineId === editId && card.offers.includes(line.offerId));
   const initialOffer = editLine?.offerId || packFromUrl(card, params, retiredAlmond ? "almond-triangle-60g" : card.offers[0]);
   const [offerId, setOffer] = useState(initialOffer),
-    [size, setSize] = useState(params.get("size") || editLine?.size || (RENEWAL_OFFERS[initialOffer].sizes ? Object.keys(RENEWAL_OFFERS[initialOffer].sizes!)[0] : "6in")),
-    [finish, setFinish] = useState(params.get("finish") || editLine?.finish || "basic"),
-    [chocolateType, setChocolate] = useState(params.get("chocolateType") || editLine?.chocolateType || "dark");
+    [size, setSize] = useState(savedCake?.size || params.get("size") || editLine?.size || (RENEWAL_OFFERS[initialOffer].sizes ? Object.keys(RENEWAL_OFFERS[initialOffer].sizes!)[0] : "6in")),
+    [finish, setFinish] = useState(savedCake?.finish || params.get("finish") || editLine?.finish || "basic"),
+    [chocolateType, setChocolate] = useState(savedCake?.chocolateType || params.get("chocolateType") || editLine?.chocolateType || "dark");
   const pickup = useCatalogPickup(offerId, editId);
-  const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, params.get("quantity") || editLine?.quantity || 1));
+  const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, savedCake?.quantity || params.get("quantity") || editLine?.quantity || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
   const [packs, setPacks] = useState(() => cupcakePacks(card, params, editLine));
-  const [addons, setAddons] = useState<Record<string, number>>(() => Object.fromEntries(cart.renewalLines.filter(line => line.parentLineId === editId).map(line => [line.offerId, line.quantity])));
+  const [addons, setAddons] = useState<Record<string, number>>(() => Object.fromEntries((savedCake ? cart.cakeReselectionLines : cart.renewalLines).filter(line => line.parentLineId === editId).map(line => [line.offerId, line.quantity])));
   const editorial = getCakeEditorialBySlug(
     card.href.split("?")[0].split("/").at(-1)!,
     language,
@@ -229,6 +233,8 @@ function Product({ card }: { card: RenewalCard }) {
   const p = RENEWAL_OFFERS[offerId],
     isCup = p.family === "cupcake";
   const wholeCake = ["pave-cake", "brownie-whole"].includes(offerId);
+  const needsSize = !!p.sizes && !Object.hasOwn(p.sizes, size);
+  const needsDark = offerId === "pave-cake" && chocolateType === "milk";
   useEffect(() => {
     const url = new URL(window.location.href);
     // A single-offer URL cannot describe a mix of two different cupcake boxes.
@@ -244,11 +250,11 @@ function Product({ card }: { card: RenewalCard }) {
     }
     if (p.sizes) url.searchParams.set("size", size);
     else url.searchParams.delete("size");
-    if (p.chocolate || (offerId === "pound-cake" && finish === "extra-chocolate")) url.searchParams.set("chocolateType", chocolateType);
+    if (needsDark || p.chocolate || (offerId === "pound-cake" && finish === "extra-chocolate")) url.searchParams.set("chocolateType", chocolateType);
     else url.searchParams.delete("chocolateType");
     url.searchParams.delete("almondPackaging");
     window.history.replaceState(window.history.state, "", url);
-  }, [offerId, size, finish, p.sizes, p.chocolate, chocolateType, quantity, isCup, packOnly, packs]);
+  }, [offerId, size, finish, p.sizes, p.chocolate, needsDark, chocolateType, quantity, isCup, packOnly, packs]);
   useEffect(() => {
     const restore = () => {
       const query = new URLSearchParams(window.location.search);
@@ -302,7 +308,7 @@ function Product({ card }: { card: RenewalCard }) {
   let quote: ReturnType<typeof priceRenewalOrder> | null = null,
     reason = "";
   try {
-    quote = priceRenewalOrder(selection, { localPreview });
+    if (!needsDark) quote = priceRenewalOrder(selection, { localPreview });
   } catch (e) {
     reason = e instanceof Error ? e.message : "INVALID_SELECTION";
   }
@@ -369,7 +375,7 @@ function Product({ card }: { card: RenewalCard }) {
     return `${o.pieces}${t(" pieces", "개")}`;
   };
   async function add() {
-    if (saving) return;
+    if (saving || !quote) return;
     setSaved(null);
     if (seasonal && !halloweenMeringueAvailable()) {
       setError(t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다."));
@@ -518,6 +524,8 @@ function Product({ card }: { card: RenewalCard }) {
           {p.sizes && (
             <fieldset className="au-pave-fieldset">
               <legend>{t("Choose your size", "사이즈 선택")}</legend>
+              {needsSize && <p role="alert">{t("Choose a new size. Your previous size is no longer available.", "이전 사이즈는 판매가 종료되었습니다. 사이즈를 다시 선택해 주세요.")}</p>}
+              {savedCake && <a href="/cart">{t("Cancel", "취소")}</a>}
               <div className="au-pave-size-options">
                 {Object.keys(p.sizes).map((s) => {
                   const serving =
@@ -620,7 +628,7 @@ function Product({ card }: { card: RenewalCard }) {
                     {Object.keys(
                       wholeCake ? (offerId === "pave-cake" ? { basic: 0, "fresh-strawberries": 0 } : { basic: 0, "vanilla-fresh-cream": 0, "vanilla-fresh-cream-strawberries": 0 }) : p.finishes || { basic: 0, "vanilla-fresh-cream": 1000 },
                     ).map((f) => {
-                      const delta = wholeCake ? wholeCakeToppingSurchargeCents(offerId, Object.hasOwn(p.sizes!, size) ? size : "4in", f) : p.cream
+                      const delta = wholeCake ? (needsSize ? null : wholeCakeToppingSurchargeCents(offerId, size, f)) : p.cream
                         ? f === "basic"
                           ? 0
                           : 1000
@@ -637,11 +645,11 @@ function Product({ card }: { card: RenewalCard }) {
                             label={labelFinish(f, ko)}
                           />}
                           <strong>{labelFinish(f, ko)}</strong>
-                          <span className="au-pave-option-price">
+                          {delta !== null && <span className="au-pave-option-price">
                             {delta
                               ? `+ ${formatAudCents(delta)}${wholeCake ? t(" per cake", " / 케이크 1개") : ""}`
                               : t("Included", "기본 구성")}
-                          </span>
+                          </span>}
                         </OptionButton>
                       );
                     })}
@@ -790,7 +798,7 @@ function Product({ card }: { card: RenewalCard }) {
                 )}
             </div>
           )}
-          {!quote && (
+          {!quote && !needsDark && !needsSize && (
             <p role="status">
               {reason === "PRICE_UNAVAILABLE" || reason === "PROVISIONAL_PRICE"
                 ? t(
@@ -835,7 +843,9 @@ function Product({ card }: { card: RenewalCard }) {
       {viewBag ? <div className="au-pave-sticky-order">{viewBag}</div> : <PurchaseBar
         label={saveLabel}
         total={
-          quote ? formatAudCents(quote.totalPriceCents) : t("Enquire", "문의해주세요")
+          quote ? formatAudCents(quote.totalPriceCents)
+            : needsSize ? t("Choose a size", "사이즈 다시 선택")
+            : needsDark ? t("Choose Dark", "다크 선택") : t("Enquire", "문의해주세요")
         }
         disabled={saving || !quote || seasonalClosed}
         onAdd={add}

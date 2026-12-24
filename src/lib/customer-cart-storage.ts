@@ -1,5 +1,5 @@
 import {CART_STORAGE_KEY,addCartLine,parseCartLines,serializeCartLines,removeCartLine,updateCartLineQuantity,subtractSubmittedCartLines,type CartLine,type StorageLike} from './cart'
-import {RENEWAL_CART_KEY,MOCHI_RESELECTION_KEY,inspectRenewalCart,isPreviousMochi,restoreCartSelection,isRetiredAlmond,addRenewalLines,removeRenewalLine,replaceRenewalLines,subtractRenewalSubmission} from './renewal-cart'
+import {RENEWAL_CART_KEY,MOCHI_RESELECTION_KEY,inspectRenewalCart,splitSavedRenewalLines,mergeRenewalLines,renewalSubmissionLines,isRetiredAlmond,isPreviousMochi,restoreCartSelection,addRenewalLines,removeRenewalLine,subtractRenewalSubmission} from './renewal-cart'
 import {ALMOND_GIFT_BOX_ID,isAlmondGiftSaleActive,normalizeRenewalLines,priceRenewalOrder,type RenewalSelection} from '../../appwrite-functions/reservation-api/src/au-renewal.js'
 import {CUSTOMER_AUTH_NOTICE_KEY} from './customer-account-config'
 import type {CustomerAuthState} from './customer-account-types'
@@ -19,10 +19,10 @@ export type CartAction=
  |{type:'acknowledge-pave'}|{type:'acknowledge-mochi'}|{type:'import-guest'}
 type SavedAction=Exclude<CartAction,{type:'import-guest'}>|{type:'import-guest';signature:string;legacy:string;renewal:RenewalSelection[];retiredAlmond?:RenewalSelection[];giftBoxAddedOnSale?:boolean}
 type CartRecord={version:1;clock:number;id:string;action:SavedAction}
-type Contents={lines:CartLine[];renewalLines:RenewalSelection[];mochiReselectionRequired:boolean;paveReselectionLines:RenewalSelection[];almondReselectionLines:RenewalSelection[];giftBoxAddedOnSale:boolean;imports:string[]}
+type Contents={lines:CartLine[];renewalLines:RenewalSelection[];mochiReselectionRequired:boolean;paveReselectionLines:RenewalSelection[];cakeReselectionLines:RenewalSelection[];almondReselectionLines:RenewalSelection[];giftBoxAddedOnSale:boolean;imports:string[]}
 export type CustomerCartSnapshot=Contents&{owner:CartOwner|null;ready:boolean;epoch:number;canImportGuest:boolean;guestAlreadyImported:boolean;guestItemCount:number;guestSignature:string;storageError:boolean;changedInAnotherTab:boolean}
 export type CartTicket={owner:CartOwner|null;epoch:number;notice:string|null}
-const empty=():Contents=>({lines:[],renewalLines:[],mochiReselectionRequired:false,paveReselectionLines:[],almondReselectionLines:[],giftBoxAddedOnSale:false,imports:[]})
+const empty=():Contents=>({lines:[],renewalLines:[],mochiReselectionRequired:false,paveReselectionLines:[],cakeReselectionLines:[],almondReselectionLines:[],giftBoxAddedOnSale:false,imports:[]})
 const text=(storage:CartStorage,key:string)=>{try{return storage.getItem(key)}catch{return null}}
 const guestChoiceKey=(owner:CartOwner)=>'verygood-au-cart-import-choice-v1:'+owner
 export function hasDeclinedGuestImport(storage:Pick<Storage,'getItem'>|undefined,owner:CartOwner,signature:string):boolean {
@@ -41,15 +41,46 @@ function baseContents(storage:CartStorage,owner:CartOwner):Contents {
  const inspected=inspectRenewalCart(text(storage,scopedCartKey(RENEWAL_CART_KEY,owner)))
  let archived:{lines?:unknown[];acknowledged?:boolean}={}
  try{archived=JSON.parse(text(storage,scopedCartKey(MOCHI_RESELECTION_KEY,owner))||'{}')}catch{/* keep active selections */}
- return {lines:parseCartLines(text(storage,scopedCartKey(CART_STORAGE_KEY,owner))),renewalLines:inspected.lines,paveReselectionLines:inspected.retiredPave,almondReselectionLines:inspected.retiredAlmond,giftBoxAddedOnSale:false,mochiReselectionRequired:inspected.retiredMochi.length>0||(Array.isArray(archived?.lines)&&archived.lines.length>0&&archived.acknowledged!==true),imports:[]}
+ return {lines:parseCartLines(text(storage,scopedCartKey(CART_STORAGE_KEY,owner))),renewalLines:inspected.lines,paveReselectionLines:inspected.retiredPave,cakeReselectionLines:inspected.retiredCakes,almondReselectionLines:inspected.retiredAlmond,giftBoxAddedOnSale:false,mochiReselectionRequired:inspected.retiredMochi.length>0||(Array.isArray(archived?.lines)&&archived.lines.length>0&&archived.acknowledged!==true),imports:[]}
 }
 function uniqueIncoming(current:readonly RenewalSelection[],incoming:RenewalSelection[],id:string){
- const aliases=new Map(incoming.filter(l=>current.some(c=>c.lineId===l.lineId)).map((l,i)=>[l.lineId,`${id.slice(0,24)}-${i}`]))
+ const occupied=new Set(current.map(l=>l.lineId)),reserved=new Set(incoming.map(l=>l.lineId))
+ const aliases=new Map<string,string>()
+ let index=0
+ for(const line of incoming){
+  if(!occupied.has(line.lineId))continue
+  let next:string
+  do {next=`${id.slice(0,24)}-${index++}`} while(occupied.has(next)||reserved.has(next))
+  aliases.set(line.lineId,next)
+ }
  return incoming.map(l=>({...l,lineId:aliases.get(l.lineId)||l.lineId,...(l.parentLineId?{parentLineId:aliases.get(l.parentLineId)||l.parentLineId}:{})}))
 }
 function cleanIncoming(current:readonly RenewalSelection[],incoming:RenewalSelection[],id:string,retired:readonly RenewalSelection[]){
  const prepared=uniqueIncoming([...current,...retired],incoming,id),ids=new Set(prepared.map(l=>l.lineId))
  return normalizeRenewalLines([...current,...prepared]).filter(l=>ids.has(l.lineId))
+}
+function savedSelections(s:Contents) {
+ return [...s.almondReselectionLines,...s.paveReselectionLines,...s.cakeReselectionLines]
+}
+function removeSelection(s:Contents,id:string) {
+ s.almondReselectionLines=s.almondReselectionLines.filter(l=>l.lineId!==id)
+ s.paveReselectionLines=s.paveReselectionLines.filter(l=>l.lineId!==id)
+ s.cakeReselectionLines=removeRenewalLine(s.cakeReselectionLines,id)
+ s.renewalLines=removeRenewalLine(s.renewalLines,id)
+}
+function appendSavedLines(s:Contents,saved:RenewalSelection[],id:string,archivedAlmond:RenewalSelection[]=[]) {
+ const incoming=uniqueIncoming([...s.renewalLines,...savedSelections(s)],[...saved,...archivedAlmond],id)
+ const parts=splitSavedRenewalLines(incoming.slice(0,saved.length),s.cakeReselectionLines)
+ if(parts.lines.length)s.renewalLines=addRenewalLines(s.renewalLines,parts.lines)
+ if(parts.retiredCakes.length)s.cakeReselectionLines=mergeRenewalLines([...s.cakeReselectionLines,...parts.retiredCakes])
+ s.paveReselectionLines=[...s.paveReselectionLines,...parts.retiredPave]
+ for(const retired of parts.retiredAlmond){
+  const [existing,...rest]=s.almondReselectionLines
+  s.almondReselectionLines=existing?[{...existing,quantity:existing.quantity+retired.quantity},...rest]:[retired]
+ }
+ // Already archived guest boxes have independent removal events, unlike
+ // identical packs added together before the almond menu changed.
+ if(archivedAlmond.length)s.almondReselectionLines=[...s.almondReselectionLines,...incoming.slice(saved.length).filter(isRetiredAlmond)]
 }
 function apply(current:Contents,action:SavedAction,id:string):Contents {
  const s={...current}
@@ -60,15 +91,15 @@ function apply(current:Contents,action:SavedAction,id:string):Contents {
   case 'legacy-submitted':s.lines=subtractSubmittedCartLines(s.lines,parseCartLines(serializeCartLines(action.lines)));break
   case 'legacy-clear':s.lines=[];break
   case 'renewal-add':
-   s.renewalLines=addRenewalLines(s.renewalLines,uniqueIncoming([...s.renewalLines,...s.almondReselectionLines,...s.paveReselectionLines],action.lines,id))
+   appendSavedLines(s,action.lines,id)
    break
   case 'renewal-replace':
-   s.almondReselectionLines=s.almondReselectionLines.filter(l=>l.lineId!==action.id)
-   s.paveReselectionLines=s.paveReselectionLines.filter(l=>l.lineId!==action.id)
-   s.renewalLines=replaceRenewalLines(s.renewalLines,action.id,uniqueIncoming(removeRenewalLine(s.renewalLines,action.id),action.lines,id))
+   removeSelection(s,action.id)
+   appendSavedLines(s,action.lines,id)
    break
   case 'renewal-update': {
    const update=(l:RenewalSelection)=>l.lineId===action.id?{...l,quantity:action.quantity}:l
+   s.cakeReselectionLines=s.cakeReselectionLines.map(update)
    s.almondReselectionLines=s.almondReselectionLines.map(update)
    s.paveReselectionLines=s.paveReselectionLines.map(update)
    s.renewalLines=s.renewalLines.map(update)
@@ -76,80 +107,55 @@ function apply(current:Contents,action:SavedAction,id:string):Contents {
    break
   }
   case 'renewal-remove':
-   s.almondReselectionLines=s.almondReselectionLines.filter(l=>l.lineId!==action.id)
-   s.paveReselectionLines=s.paveReselectionLines.filter(l=>l.lineId!==action.id)
-   s.renewalLines=removeRenewalLine(s.renewalLines,action.id)
+   removeSelection(s,action.id)
    break
   case 'renewal-submitted':
+   s.cakeReselectionLines=subtractRenewalSubmission(s.cakeReselectionLines,action.lines)
    s.almondReselectionLines=subtractRenewalSubmission(s.almondReselectionLines,action.lines)
    s.paveReselectionLines=s.paveReselectionLines.flatMap(l=>{const sent=action.lines.find(a=>a.lineId===l.lineId&&a.chocolateType==='milk');const quantity=l.quantity-(sent?.quantity||0);return quantity>0?[{...l,quantity}]:[]})
-   s.renewalLines=subtractRenewalSubmission(s.renewalLines,action.lines)
+   s.renewalLines=subtractRenewalSubmission(s.renewalLines,action.lines.flatMap(line=>restoreCartSelection(line)??[]))
    break
-  case 'renewal-clear':s.almondReselectionLines=[];s.paveReselectionLines=[];s.renewalLines=[];break
+  case 'renewal-clear':s.cakeReselectionLines=[];s.almondReselectionLines=[];s.paveReselectionLines=[];s.renewalLines=[];break
   case 'acknowledge-pave':s.paveReselectionLines=[];break
   case 'acknowledge-mochi':s.mochiReselectionRequired=false;break
   case 'import-guest': {
    if(s.imports.includes(action.signature))break
    s.lines=parseCartLines(serializeCartLines([...s.lines,...parseCartLines(action.legacy)]))
-   const occupied=[...s.renewalLines,...s.almondReselectionLines,...s.paveReselectionLines]
-   const incoming=uniqueIncoming(occupied,[...action.renewal,...(action.retiredAlmond||[])],id)
-   const active=incoming.filter(line=>!isRetiredAlmond(line))
-   if(active.length)s.renewalLines=addRenewalLines(s.renewalLines,active)
-   s.almondReselectionLines=[...s.almondReselectionLines,...incoming.filter(isRetiredAlmond)]
-   s.imports=[...s.imports,action.signature]
+   const saved=[...action.renewal,...(action.retiredAlmond||[])]
+   const { lines,retiredAlmond,retiredCakes }=splitSavedRenewalLines(saved)
+   // Compare the original guest IDs before aliasing any that collide with
+   // this account. A historical import must still count after migration.
+   const migrated=importSignature(action.legacy,lines.length?normalizeRenewalLines(lines):[],retiredAlmond,retiredCakes)
+   appendSavedLines(s,action.renewal,id,action.retiredAlmond)
+   s.imports=[...s.imports,action.signature,...(migrated===action.signature?[]:[migrated])]
    break
   }
   default:throw Error('INVALID_CART_ACTION')
  }
  return s
 }
-function importSignature(legacy:string,renewal:RenewalSelection[],retired:RenewalSelection[]) {
+function importSignature(legacy:string,renewal:RenewalSelection[],retired:RenewalSelection[],retiredCakes:RenewalSelection[]) {
  const retiredAlmond=retired.map(({lineId,quantity})=>({lineId,quantity}))
- return JSON.stringify({legacy,renewal,...(retiredAlmond.length && {retiredAlmond})})
+ return JSON.stringify({legacy,renewal,...(retiredAlmond.length && {retiredAlmond}),...(retiredCakes.length && {retiredCakes})})
 }
 export function readCustomerCart(storage:CartStorage,owner:CartOwner,known:Iterable<string>=[]):Contents {
  let current=baseContents(storage,owner)
  const pendingMochi=new Set<string>()
  for(const r of records(storage,owner,known))try{
-  let action=r.action
-  let migratedSignature:string|undefined
+  const action=r.action
+  if(action.type==='import-guest'&&current.imports.includes(action.signature))continue
+  const next=apply(current,action,r.id)
   // Replay old removals too, so completed orders never prompt for reselection.
   if(action.type==='renewal-remove'||action.type==='renewal-replace')pendingMochi.delete(action.id)
   if(action.type==='acknowledge-mochi'||action.type==='renewal-clear')pendingMochi.clear()
   if(action.type==='renewal-submitted'&&action.lines.some(isPreviousMochi)){
    for(const line of action.lines)pendingMochi.delete(line.lineId)
-   action={...action,lines:action.lines.flatMap(line=>restoreCartSelection(line)??[])}
   }
-  // Keep retired selections visible for review while replaying immutable cart events.
   if(action.type==='renewal-add'||action.type==='renewal-replace'||action.type==='import-guest'){
    const saved=action.type==='import-guest'?action.renewal:action.lines
-   if(action.type==='import-guest'&&current.imports.includes(action.signature))continue
-   const previousMochi=saved.some(isPreviousMochi)
-   if(previousMochi||saved.some(line=>isRetiredAlmond(line)||line?.offerId==='pave-cake'&&line.chocolateType==='milk')){
-    let inspected=inspectRenewalCart(JSON.stringify({version:1,lines:saved}))
-    if(action.type==='import-guest'&&(previousMochi||inspected.retiredAlmond.length)){
-     // The original import used the pre-migration guest layout and merged equal packs.
-     migratedSignature=importSignature(action.legacy,inspected.lines,inspected.retiredAlmond)
-     const occupied=[...current.renewalLines,...current.almondReselectionLines,...current.paveReselectionLines]
-     inspected=inspectRenewalCart(JSON.stringify({version:1,lines:uniqueIncoming(occupied,saved,r.id)}))
-    }
-    if(action.type==='renewal-replace'){
-     current=apply(current,{type:'renewal-remove',id:action.id},r.id)
-     action={type:'renewal-add',lines:action.lines}
-    }
-    for(const line of inspected.retiredMochi)pendingMochi.add(line.lineId)
-    let almonds=current.almondReselectionLines
-    for(const retired of inspected.retiredAlmond){
-     const existing=almonds[0]
-     almonds=existing?[{...existing,quantity:existing.quantity+retired.quantity},...almonds.slice(1)]:[retired]
-    }
-    current={...current,almondReselectionLines:almonds,paveReselectionLines:[...current.paveReselectionLines,...inspected.retiredPave]}
-    action=action.type==='import-guest'?{...action,renewal:inspected.lines}:{...action,lines:inspected.lines}
-    if(!inspected.lines.length&&action.type!=='import-guest')continue
-   }
+   for(const line of saved)if(isPreviousMochi(line)&&!restoreCartSelection(line))pendingMochi.add(line.lineId)
   }
-  current=apply(current,action,r.id)
-  if(migratedSignature)current.imports=[...current.imports,migratedSignature]
+  current=next
   if(!current.renewalLines.some(line=>line.offerId===ALMOND_GIFT_BOX_ID)){
    current.giftBoxAddedOnSale=false
   }else if(action.type==='renewal-add'||action.type==='renewal-replace'||action.type==='import-guest'){
@@ -166,18 +172,21 @@ export function scopedCartSignature(storage:CartStorage,kind:'legacy'|'renewal',
  const base=storage.getItem(scopedCartKey(kind==='legacy'?CART_STORAGE_KEY:RENEWAL_CART_KEY,owner))||''
  const ops=records(storage,owner)
  // Keep existing Guest drafts compatible when the Guest cart has not changed.
- const current=ops.length?readCustomerCart(storage,owner):null
- return (owner==='guest'?'':owner+'\n')+(current?(kind==='legacy'?serializeCartLines(current.lines):JSON.stringify({version:1,lines:current.renewalLines})):base)
+ const current=ops.length||kind==='renewal'?readCustomerCart(storage,owner):null
+ const prefix=owner==='guest'?'':owner+'\n'
+ if(kind==='renewal'&&current?.cakeReselectionLines.length)
+  return prefix+JSON.stringify({version:1,lines:current.renewalLines,retiredCakes:current.cakeReselectionLines})
+ return prefix+(current&&ops.length?(kind==='legacy'?serializeCartLines(current.lines):JSON.stringify({version:1,lines:current.renewalLines})):base)
 }
 export function createCustomerCartStore({storage,owner:initialOwner,authFence=true}:{storage:CartStorage;owner:CartOwner|null;authFence?:boolean}){
  let owner=initialOwner,lastOwner=initialOwner,epoch=0,notice=text(storage,CUSTOMER_AUTH_NOTICE_KEY),storageError=false,changedInAnotherTab=false
  const known=new Set<string>(),listeners=new Set<()=>void>()
- const guestSignature=(guest:Contents)=>importSignature(serializeCartLines(guest.lines),guest.renewalLines,guest.almondReselectionLines)
+ const guestSignature=(guest:Contents)=>importSignature(serializeCartLines(guest.lines),guest.renewalLines,guest.almondReselectionLines,guest.cakeReselectionLines)
  const snapshot=():CustomerCartSnapshot=>{
   const contents=owner?readCustomerCart(storage,owner,known):empty(),guest=owner?.startsWith('user:')?readCustomerCart(storage,'guest',known):empty()
   const signature=owner?.startsWith('user:')?guestSignature(guest):''
   const guestItemCount=guest.lines.reduce((n,l)=>n+l.selection.quantity,0)
-   + [...guest.renewalLines,...guest.almondReselectionLines].reduce((n,l)=>n+l.quantity,0)
+   + [...guest.renewalLines,...guest.almondReselectionLines,...guest.cakeReselectionLines].reduce((n,l)=>n+l.quantity,0)
   return {...contents,owner,ready:owner!==null,epoch,storageError,changedInAnotherTab,guestSignature:signature,guestItemCount,guestAlreadyImported:!!owner?.startsWith('user:')&&guestItemCount>0&&contents.imports.includes(signature),canImportGuest:!!owner?.startsWith('user:')&&guestItemCount>0&&!contents.imports.includes(signature)}
  }
  let value=snapshot()
@@ -224,12 +233,12 @@ export function createCustomerCartStore({storage,owner:initialOwner,authFence=tr
    if(!valid(ticket)){if(authFence&&notice!==text(storage,CUSTOMER_AUTH_NOTICE_KEY))suspend();return false}
    const current=readCustomerCart(storage,owner!,known),id=crypto.randomUUID(),entries=records(storage,owner!,known)
    if((input.type==='legacy-update'||input.type==='renewal-update')&&(typeof input.quantity!=='number'||!Number.isFinite(input.quantity)))throw Error('INVALID_CART_QUANTITY')
-   const retired=[...current.almondReselectionLines,...current.paveReselectionLines]
+   const retired=savedSelections(current)
    let action:SavedAction
    if(input.type==='import-guest'){
     if(owner==='guest')return false
     const guest=readCustomerCart(storage,'guest',known)
-    action={type:'import-guest',signature:guestSignature(guest),legacy:serializeCartLines(guest.lines),renewal:guest.renewalLines,retiredAlmond:guest.almondReselectionLines,giftBoxAddedOnSale:guest.giftBoxAddedOnSale}
+    action={type:'import-guest',signature:guestSignature(guest),legacy:serializeCartLines(guest.lines),renewal:[...guest.renewalLines,...guest.cakeReselectionLines],retiredAlmond:guest.almondReselectionLines,giftBoxAddedOnSale:guest.giftBoxAddedOnSale}
    }else if(input.type==='legacy-add'){
     const normalized=addCartLine([],input.selection),clean=JSON.parse(serializeCartLines(normalized)).lines[0]
     if(!clean)return false
@@ -237,10 +246,10 @@ export function createCustomerCartStore({storage,owner:initialOwner,authFence=tr
    }else if(input.type==='renewal-add')action={type:input.type,lines:cleanIncoming(current.renewalLines,input.lines,id,retired)}
    else if(input.type==='renewal-replace'){
     if(![...current.renewalLines,...retired].some(line=>line.lineId===input.id))throw Error('CART_ITEM_CHANGED')
-    action={type:input.type,id:input.id,lines:cleanIncoming(removeRenewalLine(current.renewalLines,input.id),input.lines,id,retired.filter(line=>line.lineId!==input.id))}
+    action={type:input.type,id:input.id,lines:cleanIncoming(removeRenewalLine(current.renewalLines,input.id),input.lines,id,removeRenewalLine(retired,input.id))}
    }
    else if(input.type==='legacy-submitted')action={type:input.type,lines:parseCartLines(serializeCartLines(input.lines))}
-   else if(input.type==='renewal-submitted')action={type:input.type,lines:input.lines.length?addRenewalLines([],[...input.lines]):[]}
+   else if(input.type==='renewal-submitted')action={type:input.type,lines:renewalSubmissionLines(input.lines)}
    else if(input.type==='legacy-update')action={type:input.type,key:input.key,quantity:input.quantity}
    else if(input.type==='legacy-remove')action={type:input.type,key:input.key}
    else if(input.type==='renewal-update')action={type:input.type,id:input.id,quantity:input.quantity}

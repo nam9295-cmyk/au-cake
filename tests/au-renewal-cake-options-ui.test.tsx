@@ -172,3 +172,39 @@ test('strawberry options lead with the matching photos at every cake size',()=>{
   assert.match(html,/basque-strawberry-960.webp/);
  }
 });
+
+const savedMini={lineId:'previous',offerId:'pave-cake',size:'4in',finish:'fresh-strawberries',chocolateType:'dark',quantity:2}
+const attached={lineId:'attached',offerId:'addon-pave',parentLineId:'previous',quantity:1}
+const current=[{lineId:'round',offerId:'pave-cake',size:'6in',quantity:1},{lineId:'sticks',offerId:'smore-6',quantity:1}]
+for (const language of ['en','ko'] as const) {
+ test(`saved cakes are separate from totals and gate both bag and checkout (${language})`,()=>{
+  for(const path of ['/cart','/reserve']){
+   const html=render(path,language,[savedMini,attached,...current])
+   assert.match(html,/A\$100\.00/)
+   assert.match(html,language==='en'?/Needs your attention/:/다시 선택할 상품/)
+   assert.match(html,language==='en'?/Choose a size/:/사이즈 다시 선택/)
+   assert.match(html,language==='en'?/Mini 4 inch/:/미니 4인치/)
+   assert.match(html,language==='en'?/Fresh Strawberries/:/딸기/)
+   assert.match(html,language==='en'?/Pavé Chocolate · 100g/:/파베 초콜릿 · 100g/)
+   assert.match(html,/edit=previous/)
+   assert.doesNotMatch(html,/chocolateType=dark|<form|href="\/reserve"/)
+  }
+  const solo=render('/cart',language,[{lineId:'oldbox',offerId:'brownie-cupcakes-12',quantity:1,individualPackaging:true,finish:'vanilla-fresh-cream'}])
+  assert.match(solo,language==='en'?/discontinued/:/판매가 종료/)
+  assert.match(solo,language==='en'?/Individual packaging/:/개별 포장/)
+  assert.match(solo,/form=whole/)
+  assert.match(solo,/form=loaf/)
+  assert.doesNotMatch(solo,/Your bag is empty|장바구니가 비어|<form/)
+ })
+}
+test('a saved retired size needs an explicit choice and restores the original finish, quantity and extra',()=>{
+ const href=renewalSelectionHref(savedMini,savedMini.lineId)!
+ assert.match(href,/size=4in/)
+ assert.doesNotMatch(href,/chocolateType=dark/)
+ const html=render(href.replace('size=4in','size=8in').replace('quantity=2','quantity=1'),'en',[savedMini,attached,...current])
+ assert.match(html,/Choose a new size/)
+ assert.match(html,/<button[^>]*disabled[^>]*>Update bag/)
+ assert.match(html,/fresh-strawberries|Fresh Strawberries/)
+ assert.match(html,/data-extra="addon-pave"/)
+ assert.match(html,/Cancel/)
+})

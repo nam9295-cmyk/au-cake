@@ -12,7 +12,7 @@ const pointer = (owner: CartOwner) => 'verygood-au-order-return-v1:' + owner
 export function currentBagSignature(owner: CartOwner, lines: readonly RenewalSelection[]) {
   const signature = checkoutCartSignature('renewal', owner)
   const current = readCustomerCart(localStorage, owner)
-  if (JSON.stringify(current.renewalLines) !== JSON.stringify(lines)) throw Error('AUTH_DRAFT_UNAVAILABLE')
+  if (current.cakeReselectionLines.length || JSON.stringify(current.renewalLines) !== JSON.stringify(lines)) throw Error('AUTH_DRAFT_UNAVAILABLE')
   return signature
 }
 
