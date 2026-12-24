@@ -1,7 +1,7 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
 import { activeAuClosureWindow, ARTARMON_ADDRESS, ARTARMON_FROM, auBookingLocation, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
-import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, renewalFinishName, renewalSizeName } from "./au-renewal.js";
-import { RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
+import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, roundFinishes, renewalFinishName, renewalSizeName } from "./au-renewal.js";
+import { CAKE_FAMILIES, cakeFamilyFor, RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = cents => (cents / 100).toFixed(2);
 
@@ -62,17 +62,17 @@ const summaries = {
   'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Artarmon, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Artarmon, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
-  pave: 'Dark chocolate Pavé whole cake in mini 4-inch, 6-inch, 8-inch and 10-inch sizes, with optional fresh strawberries. Made to order in Sydney.',
-  'gateau-loaf': 'Signature Gâteau chocolate loaf with Basic, Extra Chocolate or Vanilla Fresh Cream finishes. Pickup in Artarmon, Sydney.',
-  'brownie-whole': 'Brownie Basque whole cake from mini 4-inch to 10-inch, with Vanilla Fresh Cream or Vanilla Fresh Cream + Strawberries; also available as a loaf. Made to order in Sydney.',
-  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Fresh Cream. Pickup in Artarmon, Sydney.',
+  pave: 'Choose a 6-inch or 8-inch Signature Chocolate Gâteau with Pavé Ganache, Chocolate Buttercream or Chocolate Whipped Cream. Add fresh strawberries to any finish.',
+  'gateau-loaf': 'Signature Chocolate Gâteau loaf in Classic, Extra Chocolate (dark or milk) or Vanilla Whipped Cream. Pickup in Artarmon, Sydney.',
+  'brownie-whole': 'Brownie Basque Cheesecake in 6-inch and 8-inch rounds or a loaf. Choose Classic or Vanilla Whipped Cream. Add strawberries to a cream-covered round.',
+  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Whipped Cream. Pickup in Artarmon, Sydney.',
   cookies: 'A six-cookie set: three Chocolate Chip and three Double Chocolate. Photos and product introduction; reservations await price approval.',
   mochi: 'Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Artarmon, Sydney.',
   almond: 'Almond chocolate in 80g pouches or 60g triangle boxes. Choose singles, 5+1 bundles, a two-pouch black tub or a four-piece gift box for pickup in Sydney.',
   'pave-chocolate': 'Pavé Chocolate in a 100g heart tin, individually or as a six-tin 5+1 bundle. A chocolate gift for pickup in Artarmon, Sydney.',
   eiffel: 'Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Artarmon, Sydney.',
-  'gateau-cupcakes': 'Gâteau Cupcakes in six or twelve, with Basic, Vanilla Fresh Cream or Chocolate Buttercream finishes. Made for Sydney celebrations.',
-  'brownie-cupcakes': 'Brownie Basque Cupcakes in six or twelve, with Basic or Vanilla Fresh Cream. Product introduction; reservations await price approval.',
+  'gateau-cupcakes': 'Gâteau Cupcakes in boxes of six or twelve. Choose Classic, Vanilla Whipped Cream or Chocolate Buttercream for each box.',
+  'brownie-cupcakes': 'Brownie Basque Cupcakes have been discontinued. Explore our round and loaf cheesecakes. Existing reservations are unchanged.',
 };
 export const INDIVIDUAL_PACKAGING_COPY = {
   en: 'Individual packaging is AUD 0.50 per piece. Free when individually packaged cupcakes and lemon cakes total AUD 100 or more before discounts.',
@@ -199,18 +199,23 @@ function selections(card) {
   if (card.id==='mochi') return MOCHI_DISPLAY_FLAVOURS.map(f=>({name:`${mochiFlavourName(f.id)} · 1 piece (single)`,price:f.priceCents,url:card.href}));
   return card.offers.flatMap(id=>{
     const p=RENEWAL_OFFERS[id];
-    if(p.price===null || p.provisional) return [];
-    const finishes = id === 'pave-cake' ? ['basic','fresh-strawberries'] : id === 'brownie-whole' ? ['basic','vanilla-fresh-cream','vanilla-fresh-cream-strawberries'] : Object.keys(p.finishes || (p.cream ? {basic:0,'vanilla-fresh-cream':0} : {basic:0}));
-    return Object.keys(p.sizes || {'':0}).flatMap(size => finishes.map(finish => {
-      const selection = {lineId:'seo',offerId:id,quantity:1,finish,...(size?{size}:{})};
-      const price = priceRenewalOrder([selection]).totalPriceCents;
-      const url = new URL(card.href, 'https://local.invalid');
-      if (p.sizes || p.finishes || p.cream) {
-        url.searchParams.set('offer',id);
-        if(size) url.searchParams.set('size',size);
-        url.searchParams.set('finish',finish);
-      }
-      return {name:[p.name,renewalSizeName(size),renewalFinishName(finish)].filter(Boolean).join(' · '),price,url:url.pathname+url.search};
+    if(p.price===null || p.provisional || p.retired) return [];
+    const finishes = p.sizes ? roundFinishes(id) : p.cream ? ['basic','vanilla-fresh-cream'] : Object.keys(p.finishes ?? { basic: 0 });
+    return Object.keys(p.sizes ?? {'':0}).flatMap(size => finishes.flatMap(finish => {
+      const chocolates = finish === 'extra-chocolate' ? ['dark', 'milk'] : [undefined];
+      return chocolates.map(chocolateType => {
+        const selection = {lineId:'seo',offerId:id,quantity:1,finish,...(size?{size}:{}),...(chocolateType?{chocolateType}:{})};
+        const price = priceRenewalOrder([selection]).totalPriceCents;
+        const url = new URL(card.href, 'https://local.invalid');
+        if (p.sizes || p.finishes || p.cream) {
+          url.searchParams.set('offer',id);
+          if(size) url.searchParams.set('size',size);
+          url.searchParams.set('finish',finish);
+          if(chocolateType) url.searchParams.set('chocolateType',chocolateType);
+        }
+        const name = [p.name,renewalSizeName(size),renewalFinishName(finish,'en',id),chocolateType].filter(Boolean).join(' · ');
+        return { name,price,url:url.pathname+url.search };
+      });
     }));
   });
 }
@@ -225,12 +230,23 @@ function imageHtml(card, lazy) {
   const [width,height]=imageDimensions[card.id];
   return `<img src="${card.image}" alt="${escape(card.en)}" width="${width}" height="${height}"${lazy ? ' loading="lazy"' : ''} style="max-width:100%;height:auto" />`;
 }
+function cakeFamiliesHtml() {
+  return CAKE_FAMILIES.map(family => {
+    const round = family.styles[0].card;
+    const links = family.styles.map(style => {
+      const unit = style.pieces > 1 ? style.pieces + ' from' : 'From';
+      return `<a href="${style.card.href}">${style.en} · ${unit} A$${style.cents / 100}</a>`;
+    });
+    return `<article>${imageHtml(round, false)}<h2><a href="${round.href}">${family.en}</a></h2>${links.join(' · ')}</article>`;
+  }).join('');
+}
 function cardFacts(card, lazy, now, pickup) {
+  if (card.id === 'brownie-cupcakes') return '<p><a href="/cakes/brownie-cheesecake?form=whole">Round cheesecake</a> · <a href="/cakes/brownie-cheesecake?form=loaf">Cheesecake loaf</a></p>';
   const choices=selections(card);
   const keepsake = KEEPSAKE_INFORMATION[card.id]?.en;
   const care = keepsake ? `<p>${escape(keepsake.story)}</p><p>${escape(keepsake.care)}</p><p>Coupons and Family discounts do not apply to keepsakes.</p>`
     : card.id === 'dot-cake'  ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
-  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.en)}</a></h2><p>${escape(description(card, pickup))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Fresh Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
+  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round' : card.en)}</a></h2><p>${escape(description(card, pickup))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${cakeFamilyFor(card.id) ? `<a href="${escape(c.url)}">${escape(c.name)}</a>` : escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Whipped Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
   const destinations = Object.values(links).map(({ label, href, description }) =>
@@ -250,27 +266,33 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const localCopy = text => text.replace(ARTARMON_ADDRESS, pickup.address).replaceAll('Artarmon, Sydney', pickup.suburb + ', Sydney');
   const categoryDescriptions={
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
-    '/cakes':'Explore Pavé chocolate cakes, signature Gâteau loaves and Brownie Basque cheesecakes, including 4-inch mini whole cakes for pickup in Artarmon, Sydney.',
+    '/cakes':'Explore Signature Chocolate Gâteau and Brownie Basque Cheesecake. Choose a 6-inch or 8-inch round, a loaf or Gâteau cupcakes for pickup in Artarmon, Sydney.',
     '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Artarmon, Sydney.',
     '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Artarmon, Sydney, on its own or with your cake or chocolates.',
-    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, Brownie Basque Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
+    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };
   for(const item of [{href:'/',en:'VERYGOOD Sydney'},...RENEWAL_NAV,...cards,HALLOWEEN_MERINGUE_CARD]) {
     const path=item.href.split('?')[0];if(pages[path])continue;
     const siblings=[...cards,HALLOWEEN_MERINGUE_CARD].filter(c=>c.href.split('?')[0]===path);
-    const list=RENEWAL_CARDS[path.slice(1)] || (path==='/'?cards:[]);
+    const retired = item.id === 'brownie-cupcakes';
+    const list = path === '/cakes'
+      ? CAKE_FAMILIES.map(family => ({...family.styles[0].card, en:family.en}))
+      : (RENEWAL_CARDS[path.slice(1)] || (path==='/'?cards:[])).filter(c=>c.id!=='brownie-cupcakes');
     const product=siblings.length>0;
-    const name=siblings.length>1?'Brownie Basque Cheesecake · Whole & Loaf':item.en;
+    const name = item.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round'
+      : siblings.length > 1 ? 'Brownie Basque Cheesecake · Whole & Loaf' : item.en;
     const season = seasons[item.id];
     const closed = season && !season.available(now);
     const desc = closed
       ? `Orders for ${name} have closed. Final Sydney pickup date: ${pickupDate.format(new Date(season.lastPickup))}.`
       : localCopy(product ? description(item, pickup) : categoryDescriptions[path]);
     const canonical=siteUrl+(path==='/'?'':path);
-    const title = item.id === 'pave' ? 'Pavé Chocolate Whole Cake' : name;
+    const title = retired ? name + ' · Discontinued' : name;
     const page={title:`${title}${item.id==='halloween-meringue'?' in Sydney':''} | verygood chocolate`,description:desc,canonical,robots:'index, follow',noindex:false,output:'directory',extensionlessAlias:path!=='/',...imageConfig(siteUrl,product?item:null),structuredData:[],fallbackHtml:''};
+    if (retired) Object.assign(page, { noindex:true, robots:'noindex, nofollow' });
+    if (item.id === 'pave') page.imageAlt = name;
     if(product){
       const choices=closed ? [] : siblings.flatMap(selections);
       page.ogType=choices.length?'product':'website';
@@ -282,7 +304,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     }
     const services=path==='/custom-cakes'?['single','double'].map(tier=>`<section><h2>Custom Cake · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><a href="/cakes/custom-cake?tier=${tier}">Request a cake</a><h2>Private Cake Class · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><p>Enquire for pricing. Details and availability confirmed by enquiry.</p><a href="/custom-cakes?service=private-class&amp;tier=${tier}#private-class-enquiry">Enquire about this class</a></section>`).join('')+'<p><a href="/classes">Past kids class archive</a></p>':path==='/business'?'<p><a href="/business/events">Corporate &amp; Events</a> · <a href="/business/cafe-supply">Café Supply / Wholesale · Coming Soon</a> · <a href="/business/consulting">Consulting</a></p>':'';
     const homeContent = path === '/' ? home : undefined;
-    const facts = closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>' : (product ? siblings : list).map(card => cardFacts(card, path === '/', now, pickup)).join('');
+    const facts = path === '/cakes' ? cakeFamiliesHtml() : closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>' : (product ? siblings : list).map(card => cardFacts(card, path === '/', now, pickup)).join('');
     const menu = homeContent ? `<section id="au-collection" aria-label="The AU collection">${facts}</section>` : facts;
     page.fallbackHtml = `<main><nav>${nav}</nav>
       <h1>${escape(homeContent?.headline ?? name)}</h1><p>${escape(desc)}</p>
@@ -319,5 +341,5 @@ export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()
   };
   return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. ${pickup.collection} ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,
     '', '## Pickup location', '```json', JSON.stringify(directions, null, 2), '```',
-    '', '## Menu', ...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.flatMap(c=>[`- ${c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Fresh Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+    '', '## Menu', ...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.filter(c=>c.id!=='brownie-cupcakes').flatMap(c=>[`- ${c.id==='pave'?cakeFamilyFor("pave").en+' · Round':c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.${cakeFamilyFor(c.id) ? " " + siteUrl + o.url : ""}`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Whipped Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }

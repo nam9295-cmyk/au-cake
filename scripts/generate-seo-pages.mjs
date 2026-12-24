@@ -497,7 +497,7 @@ const indexablePaths = isAuMarket ? [
   ...new Set([
     '/',
     '/cakes',
-    ...Object.keys(renewedPages),
+    ...Object.keys(renewedPages).filter(path => !renewedPages[path].noindex),
     ...Object.keys(auPublicPages.standalonePages),
     '/classes',
     '/reviews',
@@ -521,6 +521,9 @@ await writeFile(join(distDir, 'llms.txt'), llms)
 
 // Vite copies these public AU files into dist before this step. Keep the source files intact.
 if (!isAuMarket) {
+  for (const name of ['pave-strawberry','basque-cream-strawberry','gateau-buttercream','gateau-buttercream-strawberry','gateau-whipped-cream','gateau-whipped-cream-strawberry']) {
+    for (const width of [480,960]) await rm(join(distDir, 'products', `${name}-${width}.webp`), {force:true})
+  }
   // Vite also copies AU-only product photography into a KR build by default.
   for (const id of ['christmas-gift-set', 'dot-cake', 'keepsakes', 'mochi-detail']) {
     await rm(join(distDir, 'products', id), { recursive: true, force: true })

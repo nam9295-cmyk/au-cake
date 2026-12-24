@@ -13,10 +13,35 @@ test('structured offers and fallback HTML reflect current whole cake prices and 
  }
  const llms=renderRenewalLlms('https://example.test')
  assert.match(llms,/Fresh Strawberries.*AUD 93\.00/)
- assert.match(llms,/Vanilla Fresh Cream \+ Strawberries.*AUD 157\.00/)
+ assert.match(llms,/Vanilla Whipped Cream \+ Fresh Strawberries.*AUD 157\.00/)
  assert.doesNotMatch(pages['/cakes/brownie-cheesecake'].fallbackHtml,/Optional Vanilla Fresh Cream \+AUD 10\.00/)
  for(const tier of ['single','double']) {
   assert.ok(pages['/custom-cakes'].fallbackHtml.includes(`/cakes/custom-cake?tier=${tier}`))
   assert.ok(pages['/custom-cakes'].fallbackHtml.includes(`service=private-class&amp;tier=${tier}`))
  }
+})
+
+test('each active style has a precise price and stable link, with discontinued boxes off the menu', () => {
+ const urls = new Set()
+ for (const [path,count] of [['pave-chocolate-cake',12],['brownie-cheesecake',8],['signature-gateau-au-chocolat',4],['chocolate-cupcakes',6]]) {
+  const page=pages['/cakes/'+path]
+  const product=page.structuredData.find(entry=>entry['@type']==='Product')
+  assert.equal(product.offers.length,count)
+  for (const offer of product.offers) {
+   const url=new URL(offer.url)
+   if(url.searchParams.get('size'))assert.match(url.searchParams.get('size'),/^(6in|8in)$/)
+   assert.ok(page.fallbackHtml.includes(url.search.slice(1).replaceAll('&','&amp;')),offer.url)
+   urls.add(offer.url)
+  }
+  assert.doesNotMatch(JSON.stringify(page),/mini 4|4-inch|10-inch|4in\b|10in\b/i)
+ }
+ assert.equal(urls.size,30)
+ assert.equal(pages['/cakes'].structuredData[0].mainEntity.itemListElement.length,2)
+ const old=pages['/cakes/brownie-cupcakes']
+ assert.equal(old.noindex,true)
+ assert.match(old.fallbackHtml,/discontinued/)
+ assert.match(old.fallbackHtml,/form=whole/)
+ assert.match(old.fallbackHtml,/form=loaf/)
+ assert.doesNotMatch(JSON.stringify(old),/"offers"|awaiting price/i)
+ assert.doesNotMatch(renderRenewalLlms('https://example.test'),/mini 4|4-inch|10-inch|brownie-cupcakes/i)
 })

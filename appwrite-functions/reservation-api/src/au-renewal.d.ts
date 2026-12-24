@@ -122,3 +122,4 @@ export const ALMOND_GIFT_BOX_REGULAR_CENTS: number;
 export const ALMOND_GIFT_BOX_SALE_CENTS: number;
 export function isAlmondGiftSaleActive(now?: Date): boolean;
 export function almondGiftBoxPriceCents(now?: Date): number;
+export function roundFinishes(offerId: string): string[];

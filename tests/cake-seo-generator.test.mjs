@@ -71,10 +71,12 @@ async function generate(at) {
 test('SEO generator writes renewal categories, details and current sitemap',async()=>{
  const {dist}=await generate()
  const sitemap=await readFile(join(dist,'sitemap.xml'),'utf8')
- for(const path of ['cakes','chocolates','celebrate','custom-cakes','business','cakes/lemon-cake','cakes/brownie-cupcakes','cakes/smore-bouquet','chocolates/chocolate-mochi']) {
+ for(const path of ['cakes','chocolates','celebrate','custom-cakes','business','cakes/lemon-cake','cakes/smore-bouquet','chocolates/chocolate-mochi']) {
   const html=await readFile(join(dist,path+'.html'),'utf8');assert.equal((html.match(/<h1/g)||[]).length,1);assert.ok(sitemap.includes(site+'/'+path))
  }
- assert.doesNotMatch(sitemap, /cakes\/levain-cookies|cakes\/fresh-strawberry-vanilla-cream-cake/)
+ const old=await readFile(join(dist,'cakes/brownie-cupcakes.html'),'utf8')
+ assert.match(old,/discontinued/)
+ assert.doesNotMatch(sitemap, /cakes\/brownie-cupcakes|cakes\/levain-cookies|cakes\/fresh-strawberry-vanilla-cream-cake/)
 })
 
 test('service landing HTML contains the visible enquiry content and paused class status before JavaScript', async () => {
@@ -259,9 +261,10 @@ test('renewal static metadata avoids old prices and preserves compatibility rout
 
   const paveHtml = await readFile(join(dist, 'cakes', 'pave-chocolate-cake.html'), 'utf8')
   const vanillaHtml = await readFile(join(dist, 'cakes', 'vanilla-fresh-cream-cake.html'), 'utf8')
-  assert.match(paveHtml, /Pavé Whole Cake/)
+  assert.match(paveHtml, /Signature Chocolate Gâteau/)
   assert.doesNotMatch(paveHtml, /milk chocolate/i)
-  assert.match(paveHtml, /Mini 4 inch/)
+  assert.doesNotMatch(paveHtml, /Mini 4 inch|10-inch/)
+  assert.equal(jsonLd(paveHtml).find(item=>item["@type"]==="Product").offers.length,12)
   assert.deepEqual(jsonLd(vanillaHtml).map((entry) => entry['@type']), ['WebPage', 'BreadcrumbList'])
   assert.match(vanillaHtml, /<meta name="robots" content="noindex, nofollow"/)
   assert.doesNotMatch(vanillaHtml, /"@type":"Offer"/)

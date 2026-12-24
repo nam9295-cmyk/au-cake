@@ -257,6 +257,9 @@ const WHOLE_TOPPINGS = {
     "vanilla-fresh-cream-strawberries": { "6in": 2500, "8in": 4000 },
   },
 };
+export function roundFinishes(offerId) {
+  return Object.hasOwn(WHOLE_TOPPINGS, offerId) ? Object.keys(WHOLE_TOPPINGS[offerId]) : [];
+}
 function toppingPrices(table, offerId, finish) {
   if (typeof offerId !== "string" || typeof finish !== "string" ||
       !Object.hasOwn(table, offerId) || !Object.hasOwn(table[offerId], finish)) fail("INVALID_FINISH");

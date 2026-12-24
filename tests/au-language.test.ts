@@ -52,9 +52,12 @@ test('Korean customer stories display preserved original reviews and localized a
 test('AU category follows the existing language while keeping actual catalogue prices and routes', () => {
   const en = render('en', createElement(RenewalCollection, { category: 'cakes' }))
   const ko = render('ko', createElement(RenewalCollection, { category: 'cakes' }))
-  assert.match(en, /Pavé Whole Cake/)
-  assert.match(ko, /파베 홀케이크/)
-  assert.deepEqual(ko.match(/AUD [\d.]+/g), en.match(/AUD [\d.]+/g))
+  assert.match(en, /Signature Chocolate Gâteau/)
+  assert.match(ko, /시그니처 초콜릿 갸또/)
+  assert.equal(en.match(/data-au-product=/g)?.length, 2)
+  assert.match(en, /6 from A\$31/)
+  const prices = ['A$75', 'A$45', 'A$31', 'A$82', 'A$58']
+  for (const html of [en, ko]) assert.deepEqual(html.match(/A\$\d+/g), prices)
   assert.deepEqual([...en.matchAll(/href="([^"]+)"/g)].map(m => m[1]),
     [...ko.matchAll(/href="([^"]+)"/g)].map(m => m[1]))
 })

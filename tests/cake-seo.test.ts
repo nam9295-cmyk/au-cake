@@ -52,7 +52,7 @@ function structuredTypes(path: string) {
 
 test('renewal menu and current detail routes use AU self canonicals', () => {
  for(const path of ['/', '/cakes','/chocolates','/celebrate',...Object.values(RENEWAL_CARDS).flat().map(c=>c.href.split('?')[0])]) {
-  const config=getSeoConfig(path);assert.notEqual(config.noindex,true);assert.equal(config.canonical,`${SITE_URL}${path==='/'?'':path}`)
+  const config=getSeoConfig(path);assert.equal(config.noindex===true,path==='/cakes/brownie-cupcakes');assert.equal(config.canonical,`${SITE_URL}${path==='/'?'':path}`)
  }
  for(const path of ['/cakes/buttercream-cake','/cakes/fresh-strawberry-vanilla-cream-cake'])assert.equal(getSeoConfig(path).noindex,true)
 })
@@ -61,7 +61,7 @@ test('homepage owns the approved Sydney chocolate cake metadata', () => {
   const config = getSeoConfig('/')
   assert.equal(config.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(config.description, homeCopy.description)
-  assert.match(config.description, /4-inch Pavé.*Brownie Basque.*pickup in Artarmon, Sydney/)
+  assert.match(config.description, /Signature Chocolate Gâteau.*Brownie Basque.*pickup in Artarmon, Sydney/)
   assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
   const organization = config.structuredData?.find((entry) => entry['@type'] === 'Organization')
   const faq = config.structuredData?.find((entry) => entry['@type'] === 'FAQPage')
@@ -130,7 +130,7 @@ test('renewal metadata preserves supplied product images and does not invent mis
  }
 })
 
-test('provisional Brownie Cupcakes metadata does not publish a purchasable offer before price approval',()=>{
+test('discontinued Brownie Cupcakes metadata keeps its route without an offer',()=>{
  const card=RENEWAL_CARDS.celebrate.find(card=>card.id==='brownie-cupcakes')
  if (!card) throw new Error('the price-pending product remains in Small Bites')
  assert.doesNotMatch(JSON.stringify(getSeoConfig(card.href.split('?')[0])), /"offers"|InStock|115.00|155.00/)
@@ -151,10 +151,10 @@ test('legacy grouped and Basque pages are noindex WebPage compatibility views', 
   }
 })
 
-test('renewal catalogue exposes current cards including separate whole and loaf links',()=>{
+test('renewal catalogue lists two cake families with round landing links',()=>{
  const page=getSeoConfig('/cakes').structuredData?.[0]
  const items=(page?.mainEntity as {itemListElement:Array<{url:string}>}).itemListElement
- assert.deepEqual(items.map(i=>i.url),RENEWAL_CARDS.cakes.map(c=>SITE_URL+c.href))
+ assert.deepEqual(items.map(i=>i.url),[SITE_URL+'/cakes/pave-chocolate-cake', SITE_URL+'/cakes/brownie-cheesecake?form=whole'])
 })
 
 test('legacy Vanilla page remains a noindex compatibility view without Product Offer JSON-LD', () => {
@@ -244,4 +244,13 @@ test('AU navigation refreshes every Organization on the Sydney move date', t => 
     }
     t.mock.timers.tick(1)
   }
+})
+
+test('Basque loaf shares the correct style image while keeping one canonical product', () => {
+  const round = getSeoConfig('/cakes/brownie-cheesecake?form=whole')
+  const loaf = getSeoConfig('/cakes/brownie-cheesecake?form=loaf')
+  assert.equal(loaf.canonical, round.canonical)
+  assert.match(loaf.title, /Loaf/)
+  assert.ok(loaf.image?.endsWith('/cheese-pound-hero.webp'))
+  assert.ok(round.image?.endsWith('/brownie-cheesecake/hero-1080.webp'))
 })

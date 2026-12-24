@@ -165,11 +165,19 @@ function removeMeta(selector: string) {
 
 export function getSeoConfig(pathname: string): SeoConfig {
   if (marketConfig.market === 'KR') return getKrSeoConfig(pathname)
+  const query = new URLSearchParams(pathname.split('?')[1])
   pathname = pathname.split('?')[0].replace(/\.html$/, '').replace(/\/+$/, '') || '/'
   if (pathname === '/classes') return classArchiveSeo(SITE_URL)
   const service = serviceSeoPages.find(route => route.path === pathname)
   if (service) return { title: service.title, description: service.description, canonical: `${SITE_URL}${service.path}`, structuredData: [{ '@type': 'WebPage', name: service.title, url: `${SITE_URL}${service.path}`, inLanguage: 'en-AU' }] }
   const renewed = renewalSeoPages(SITE_URL, publicContent, homeV02)[pathname]
+  // A single canonical product covers both styles, with a style-specific
+  // share image when a customer opens the loaf link.
+  if (renewed && pathname === '/cakes/brownie-cheesecake' && query.get('form') === 'loaf') {
+    return { ...renewed, title:'Brownie Basque Cheesecake · Loaf | verygood chocolate',
+      image:SITE_URL + '/products/renewal-photos/cheese-pound-hero.webp',
+      imageAlt:'Brownie Basque Cheesecake · Loaf', imageWidth:1024, imageHeight:1024 }
+  }
   if (renewed) return renewed
   if (pathname === '/cakes/fresh-strawberry-vanilla-cream-cake') return {title: 'Current menu | verygood chocolate', description: 'Explore our current menu.', canonical: `${SITE_URL}${pathname}`, noindex: true}
   if (pathname === '/portfolio') {
@@ -264,5 +272,6 @@ export function applySeoConfig(config: SeoConfig, pathname: string) {
 }
 
 export function applySeo(pathname: string) {
-  applySeoConfig(getSeoConfig(pathname), pathname)
+  const route = typeof window !== 'undefined' && pathname === window.location.pathname ? pathname + window.location.search : pathname
+  applySeoConfig(getSeoConfig(route), pathname)
 }

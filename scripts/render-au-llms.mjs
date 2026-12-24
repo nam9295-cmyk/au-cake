@@ -7,6 +7,8 @@ export function renderAuLlms({ site }, hogirlEntries = [], { stories = [], servi
     `- ${page.title.split('|')[0].trim()}: ${page.description} ${site.url}${path}`,
   )
   return renderRenewalLlms(site.url, [
+    '', '## Cake formats',
+    'Signature Chocolate Gâteau comes in rounds, loaves and cupcakes. Brownie Basque Cheesecake comes in rounds and loaves. Round cakes are available in 6 and 8 inches.',
     '', '## Explore the atelier',
     ...Object.values(home.links).map(link => `- ${link.label}: ${link.description} ${new URL(link.href, site.url).href}`),
     `- Journal RSS: ${site.url}${home.links.journal.href}/feed.xml`,

@@ -5,7 +5,7 @@ const seo=await import('../appwrite-functions/reservation-api/src/au-renewal-seo
 test('renewal machine-readable content uses current menu and never historical or provisional prices',()=>{
  assert.equal(typeof seo.renderRenewalLlms,'function')
  const content=seo.renderRenewalLlms('https://example.test',['- HOGIRL preserved'])
- for(const card of Object.values(RENEWAL_CARDS).flat())assert.ok(content.includes(card.href))
+ for(const card of Object.values(RENEWAL_CARDS).flat())assert.equal(content.includes(card.href),card.id!=='brownie-cupcakes',card.id)
  assert.match(content,/75.00/);assert.match(content,/82.00/);assert.match(content,/Wednesday.*Friday.*09:00–20:00.*Saturday.*Sunday.*09:00–13:00/)
  assert.doesNotMatch(content,/79.00|115.00|155.00|4.50 \/ stick|18:00/)
  assert.match(content,/HOGIRL preserved/)
@@ -16,7 +16,7 @@ import home from '../src/content/au-home-v02.json' with {type:'json'}
 import sharp from 'sharp'
 const pages=seo.renewalSeoPages('https://example.test',content,home)
 test('SEO-01: all renewal pages explicitly declare indexability',()=>{
- for(const p of Object.values(pages)) assert.equal(p.robots,'index, follow')
+ for(const [path,p] of Object.entries(pages)) assert.equal(p.robots,path==='/cakes/brownie-cupcakes'?'noindex, nofollow':'index, follow')
 })
 test('SEO-02: Mochi initial content contains seven current flavours, prices, real image and gift terms',()=>{
  const p=pages['/chocolates/chocolate-mochi'];assert.match(p.fallbackHtml,/<img[^>]+alt=/)
