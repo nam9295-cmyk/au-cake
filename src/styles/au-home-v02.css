@@ -343,7 +343,7 @@
 }
 @media (min-width: 1200px) {
   .au-home-shell [aria-labelledby="home-tab-keepsakes"] .au-v02-product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .au-home-shell [aria-labelledby="home-tab-keepsakes"] .au-v02-product-heading { min-height: 32px; }
   .au-home-shell [aria-labelledby="home-tab-keepsakes"] .au-v02-product img { height: 260px; }
@@ -659,10 +659,17 @@
   .au-home-shell #au-collection .au-v02-tabs,
   .au-home-shell #au-collection .au-v02-collection-links {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
-  .au-home-shell #au-collection .au-v02-tabs button { justify-content: center; }
+  .au-home-shell #au-collection .au-v02-tabs button {
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+    padding: 8px 3px;
+    gap: 4px;
+    line-height: 1.3;
+  }
   .au-home-shell .au-home-v02 .au-v02-tabs button[aria-selected='true'] {
     border-width: 0 0 1px;
     border-radius: 0;

@@ -1,7 +1,7 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
 import { activeAuClosureWindow, ARTARMON_ADDRESS, ARTARMON_FROM, auBookingLocation, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
 import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, roundFinishes, renewalFinishName, renewalSizeName } from "./au-renewal.js";
-import { CAKE_FAMILIES, cakeFamilyFor, RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
+import { CAKE_FAMILIES, DISPLAY_GROUPS, GIFT_LINKS, MENU_NAV, SMORE_STYLES, cakeFamilyFor, collectionHref, RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = cents => (cents / 100).toFixed(2);
 
@@ -230,15 +230,25 @@ function imageHtml(card, lazy) {
   const [width,height]=imageDimensions[card.id];
   return `<img src="${card.image}" alt="${escape(card.en)}" width="${width}" height="${height}"${lazy ? ' loading="lazy"' : ''} style="max-width:100%;height:auto" />`;
 }
-function cakeFamiliesHtml() {
+function cakeFamiliesHtml(lazy) {
   return CAKE_FAMILIES.map(family => {
     const round = family.styles[0].card;
     const links = family.styles.map(style => {
       const unit = style.pieces > 1 ? style.pieces + ' from' : 'From';
       return `<a href="${style.card.href}">${style.en} · ${unit} A$${style.cents / 100}</a>`;
     });
-    return `<article>${imageHtml(round, false)}<h2><a href="${round.href}">${family.en}</a></h2>${links.join(' · ')}</article>`;
+    return `<article>${imageHtml(round, lazy)}<h2><a href="${round.href}">${family.en}</a></h2>${links.join(' · ')}</article>`;
   }).join('');
+}
+function groupCards(key) {
+  if (key === 'cakes') return CAKE_FAMILIES.flatMap(f => f.styles.map(s => s.card));
+  return DISPLAY_GROUPS[key].flatMap(card => card.id === 'smore' ? SMORE_STYLES : [card]);
+}
+function groupFacts(key, lazy, now, pickup) {
+  if (key === 'cakes') return cakeFamiliesHtml(lazy);
+  const gifts = key === 'keepsakes'
+    ? GIFT_LINKS.map(link => `<a href="${escape(link.href)}">${escape(link.en)}</a>`).join(' · ') : '';
+  return groupCards(key).map(card => cardFacts(card, lazy, now, pickup)).join('') + gifts;
 }
 function cardFacts(card, lazy, now, pickup) {
   if (card.id === 'brownie-cupcakes') return '<p><a href="/cakes/brownie-cheesecake?form=whole">Round cheesecake</a> · <a href="/cakes/brownie-cheesecake?form=loaf">Cheesecake loaf</a></p>';
@@ -267,19 +277,17 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const categoryDescriptions={
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Signature Chocolate Gâteau and Brownie Basque Cheesecake. Choose a 6-inch or 8-inch round, a loaf or Gâteau cupcakes for pickup in Artarmon, Sydney.',
-    '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins and Eiffel Tower Chocolate. Gift selections in Artarmon, Sydney.',
-    '/keepsakes':'Choose a Hogirl Lucky Keyring or Very Good Cotton Pouch for pickup in Artarmon, Sydney, on its own or with your cake or chocolates.',
-    '/celebrate':'Explore the Christmas Gift Set, Dot Cake, Lemon Cakes, Gâteau Cupcakes, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
+    '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins, Eiffel Tower Chocolate, Dot Cake, Lemon Cake and S’mores in Artarmon, Sydney.',
+    '/keepsakes':'Explore the Christmas Gift Set, Hogirl Lucky Keyring, Very Good Cotton Pouch and chocolate gift packs for pickup in Artarmon, Sydney.',
+    '/celebrate':'Explore Dot Cake, Lemon Cake, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
   };
-  for(const item of [{href:'/',en:'VERYGOOD Sydney'},...RENEWAL_NAV,...cards,HALLOWEEN_MERINGUE_CARD]) {
+  for(const item of [{href:'/',en:'VERYGOOD Sydney'},...RENEWAL_NAV,{href:'/celebrate',en:'Small Bites'},...cards,HALLOWEEN_MERINGUE_CARD]) {
     const path=item.href.split('?')[0];if(pages[path])continue;
     const siblings=[...cards,HALLOWEEN_MERINGUE_CARD].filter(c=>c.href.split('?')[0]===path);
     const retired = item.id === 'brownie-cupcakes';
-    const list = path === '/cakes'
-      ? CAKE_FAMILIES.map(family => ({...family.styles[0].card, en:family.en}))
-      : (RENEWAL_CARDS[path.slice(1)] || (path==='/'?cards:[])).filter(c=>c.id!=='brownie-cupcakes');
+    const list = path === '/' ? MENU_NAV.flatMap(link => DISPLAY_GROUPS[link.href.slice(1)]) : DISPLAY_GROUPS[path.slice(1)] || [];
     const product=siblings.length>0;
     const name = item.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round'
       : siblings.length > 1 ? 'Brownie Basque Cheesecake · Whole & Loaf' : item.en;
@@ -297,14 +305,17 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
       const choices=closed ? [] : siblings.flatMap(selections);
       page.ogType=choices.length?'product':'website';
       page.structuredData.push({'@type':choices.length?'Product':'WebPage',name,description:desc,url:canonical,image:siblings.map(c=>siteUrl+c.image),...(choices.length?{brand:{'@type':'Brand',name:'verygood chocolate'},offers:choices.flatMap(c=>structuredOffers(c,siteUrl,season,now))}:{})});
-      const parent=RENEWAL_NAV.find(n=>item.id==='halloween-meringue'?n.href==='/cakes':(RENEWAL_CARDS[n.href.slice(1)]||[]).includes(item));
+      const parent = MENU_NAV.find(n => n.href === collectionHref(item.id));
       page.structuredData.push({'@type':'BreadcrumbList',itemListElement:[{name:'Home',item:siteUrl},{name:parent.en,item:siteUrl+parent.href},{name,item:canonical}].map((v,i)=>({'@type':'ListItem',position:i+1,...v}))});
     }else{
       page.structuredData.push({'@type':list.length?'CollectionPage':'WebPage',name,url:canonical,...(list.length?{mainEntity:{'@type':'ItemList',itemListElement:list.map((c,i)=>({'@type':'ListItem',position:i+1,name:c.en,url:siteUrl+c.href}))}}:{})});
     }
     const services=path==='/custom-cakes'?['single','double'].map(tier=>`<section><h2>Custom Cake · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><a href="/cakes/custom-cake?tier=${tier}">Request a cake</a><h2>Private Cake Class · ${tier==='single'?'Single Tier':'Two Tiers'}</h2><p>Enquire for pricing. Details and availability confirmed by enquiry.</p><a href="/custom-cakes?service=private-class&amp;tier=${tier}#private-class-enquiry">Enquire about this class</a></section>`).join('')+'<p><a href="/classes">Past kids class archive</a></p>':path==='/business'?'<p><a href="/business/events">Corporate &amp; Events</a> · <a href="/business/cafe-supply">Café Supply / Wholesale · Coming Soon</a> · <a href="/business/consulting">Consulting</a></p>':'';
     const homeContent = path === '/' ? home : undefined;
-    const facts = path === '/cakes' ? cakeFamiliesHtml() : closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>' : (product ? siblings : list).map(card => cardFacts(card, path === '/', now, pickup)).join('');
+    const facts = closed ? imageHtml(item, false) + '<p><a href="/cakes">Browse current cakes</a></p>'
+      : product ? siblings.map(card => cardFacts(card, false, now, pickup)).join('')
+      : path === '/' ? MENU_NAV.map(link => groupFacts(link.href.slice(1), true, now, pickup)).join('')
+      : list.length ? groupFacts(path.slice(1), false, now, pickup) : '';
     const menu = homeContent ? `<section id="au-collection" aria-label="The AU collection">${facts}</section>` : facts;
     page.fallbackHtml = `<main><nav>${nav}</nav>
       <h1>${escape(homeContent?.headline ?? name)}</h1><p>${escape(desc)}</p>
@@ -341,5 +352,23 @@ export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()
   };
   return ['# verygood chocolate Sydney','','Official Instagram: https://www.instagram.com/verygood_syd/',`Made-to-order cakes and treats with chocolatier-grade couverture chocolate. ${pickup.collection} ${pickup.hours} Requests are confirmed by our team after availability and payment checks.`,pickup.driver,
     '', '## Pickup location', '```json', JSON.stringify(directions, null, 2), '```',
-    '', '## Menu', ...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),...Object.entries(RENEWAL_CARDS).flatMap(([category,list])=>['',`## ${RENEWAL_NAV.find(n=>n.href===`/${category}`).en}`,...(category==='keepsakes'?['Coupons and Family discounts do not apply to keepsakes.']:[]),...(category==='celebrate'?[INDIVIDUAL_PACKAGING_COPY.en]:[]),...list.filter(c=>c.id!=='brownie-cupcakes').flatMap(c=>[`- ${c.id==='pave'?cakeFamilyFor("pave").en+' · Round':c.en}: ${description(c, pickup)} ${siteUrl}${c.href}`,...selections(c).map(o=>`  - ${o.name}: ${publicPrice(o, now)}.${cakeFamilyFor(c.id) ? " " + siteUrl + o.url : ""}`),...(!selections(c).length?['  Reservations await price approval.']:[]),...(c.id==='mochi'?[mochiTerms,'Minimum 24 hours preparation.',...MOCHI_PUBLIC_INFORMATION.en]:[]),...(c.id==='brownie-loaf'?['  Loaf: Vanilla Whipped Cream +AUD 10.00.']:[])])]),'',`Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
+    '', '## Menu', ...RENEWAL_NAV.map(n=>`- ${n.en}: ${siteUrl}${n.href}`),
+    ...MENU_NAV.flatMap(({ href, en }) => [
+      '', `## ${en}`,
+      ...(href === '/keepsakes' ? ['Coupons and Family discounts do not apply to keepsakes.'] : []),
+      ...(href === '/chocolates' ? [INDIVIDUAL_PACKAGING_COPY.en] : []),
+      ...groupCards(href.slice(1)).flatMap(c => {
+        const choices = selections(c);
+        const name = c.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round' : c.en;
+        return [
+          `- ${name}: ${description(c, pickup)} ${siteUrl}${c.href}`,
+          ...choices.map(o => `  - ${o.name}: ${publicPrice(o, now)}.${cakeFamilyFor(c.id) ? " " + siteUrl + o.url : ""}`),
+          ...(!choices.length ? ['  Reservations await price approval.'] : []),
+          ...(c.id === 'mochi' ? [mochiTerms, 'Minimum 24 hours preparation.', ...MOCHI_PUBLIC_INFORMATION.en] : []),
+          ...(c.id === 'brownie-loaf' ? ['  Loaf: Vanilla Whipped Cream +AUD 10.00.'] : []),
+        ];
+      }),
+      ...(href === '/keepsakes' ? GIFT_LINKS.map(link => `- ${link.en}: ${siteUrl}${link.href}`) : []),
+    ]),
+    '', `Class archive and enquiries: ${siteUrl}/classes`,CLASS_ARCHIVE_COPY.en.intro,CLASS_ARCHIVE_COPY.en.courses,...additionalEntries,''].join('\n');
 }

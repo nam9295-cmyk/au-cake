@@ -359,9 +359,9 @@ test('llms text exposes current public menu, confirmed prices and archived class
  for (const entry of entries) {
    assert.ok(articles.includes(`- ${entry.title} — ${entry.excerpt} ${site}/journal/${entry.slug}`))
  }
- assert.match(llms,/Cake & Bake/);assert.match(llms,/Chocolate Mochi/);assert.match(llms,/Brownie Basque/)
+ assert.match(llms,/## Cakes/);assert.match(llms,/Chocolate Mochi/);assert.match(llms,/Brownie Basque/)
  assert.match(llms,/75.00/);assert.match(llms,/82.00/);assert.match(llms,/Class archive/)
- assert.match(llms,/Small Bites/);assert.match(llms,/Lemon Cake/);assert.match(llms,/cakes\/lemon-cake/)
+ assert.match(llms,/Chocolate & Bites/);assert.match(llms,/Gifts & Extras/);assert.match(llms,/Lemon Cake/);assert.match(llms,/cakes\/lemon-cake/)
  assert.match(llms,/Lemon Cake · 16 · Basic: AUD 85\.00/)
  assert.doesNotMatch(llms,/Brownie Basque Whole Cake · 6in · Basic: AUD 85\.00/)
  assert.doesNotMatch(llms,/79\.00|115\.00|155\.00|levain-cookies|18:00/)

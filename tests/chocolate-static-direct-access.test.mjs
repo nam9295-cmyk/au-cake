@@ -11,7 +11,7 @@ import { rolldown } from 'rolldown'
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const dist = join(repoRoot, 'dist')
 const chocolateRoutes = [
-  ['/chocolates', 'Chocolate'],
+  ['/chocolates', 'Chocolate &amp; Bites'],
   ['/chocolates/chocolate-mochi','Chocolate Mochi'],
   ['/chocolates/almond-chocoball', 'Almond Chocolate'],
   ['/chocolates/pave-chocolate', 'Pavé Chocolate · Heart Tin 100g'],
@@ -104,8 +104,8 @@ test('AU production dist serves each Chocolate route by its extensionless URL', 
 
 test('AU Home CHOCOLATES link points to a generated direct-load route', { skip: process.env.VITE_MARKET === 'KR' }, async () => {
   const home = await renderAuHome()
-  const hrefs = [...home.matchAll(/<a href="([^"]+)"[^>]*>ALL CHOCOLATES/g)].map((match) => match[1])
-  assert.ok(hrefs.length > 0, 'Home must expose a CHOCOLATES link')
+  const hrefs = [...home.matchAll(/<a href="([^"]+)"[^>]*>CHOCOLATE &amp; BITES/g)].map((match) => match[1])
+  assert.ok(hrefs.length > 0, 'Home must expose a Chocolate & Bites link')
   // Whole Cakes is the default SSR panel. Validate Chocolate tab destinations
   // from the same Home catalogue mapping (interaction is covered in browser QA).
   const homeDetails = JSON.parse(home.trim().split('\n').at(-1)).filter(path => path.startsWith('/chocolates/')).sort()

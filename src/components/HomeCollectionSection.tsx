@@ -1,4 +1,6 @@
 import { storefrontPickupLocation } from '../lib/au-pickup-location'
+import { CakeFamilies } from '../features/au-checkout/CakeStylePicker'
+import { GiftLinks, SmoreStyles } from './AuMenuLinks'
 import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import type { HomeProduct } from '../lib/au-home'
@@ -8,6 +10,13 @@ type Collection = { id: string; label: string; products: readonly HomeProduct[] 
 type CollectionLink = { href: string; label: string; arrow?: boolean }
 
 function CollectionCard({ product }: { product: HomeProduct }) {
+  if (product.id === 'smore') return <article className="au-v02-product" data-home-product={product.id}>
+    <div>
+      <h3>{product.name}</h3>
+      <img src={product.image} alt="" width="480" height="360" loading="lazy" />
+      <SmoreStyles />
+    </div>
+  </article>
   const body = <>
     <div className="au-v02-product-heading">
       <h3>{product.name}</h3>
@@ -66,7 +75,8 @@ export function HomeCollectionSection({ id, categories, language, label, note, l
         <h2>{active.label}</h2>
         <span>{active.products.length} {language === 'ko' ? '개의 메뉴' : 'ATELIER CREATIONS'}</span>
       </div>
-      <div className="au-v02-product-grid">{active.products.map(product => <CollectionCard key={product.id} product={product} />)}</div>
+      {active.id === 'whole' ? <CakeFamilies home /> : <div className="au-v02-product-grid">{active.products.map(product => <CollectionCard key={product.id} product={product} />)}</div>}
+      {active.id === 'keepsakes' && <GiftLinks />}
       <div className="au-v02-collection-links">{links.map(link => <a key={link.href} href={link.href}>
         {link.label}{link.arrow !== false && <ArrowUpRight size={14} aria-hidden="true" />}
       </a>)}</div>

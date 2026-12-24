@@ -15,11 +15,11 @@ function StyleTile({ style, active, href }: { style: CakeStyle; active?: boolean
   </a>
 }
 
-export function CakeFamilies() {
+export function CakeFamilies({ home = false }: { home?: boolean }) {
   const { language } = useAuLanguage()
   return <div className="cake-families">{CAKE_FAMILIES.map(family => {
     const round = family.styles[0].card
-    return <article key={family.id} data-au-product={family.id}>
+    return <article key={family.id} data-au-product={family.id} data-home-product={home ? family.id : undefined}>
       <a href={round.href}><img src={round.image} width="660" height="460" alt="" />
         <h2>{family[language]}</h2></a>
       <div className="cake-styles">{family.styles.map(style =>

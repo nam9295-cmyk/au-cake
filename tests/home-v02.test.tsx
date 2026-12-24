@@ -64,15 +64,16 @@ test('home places custom cake and private class menus directly after the product
   assert.match(html, /href="\/#business"[^>]*>BUSINESS ENQUIRIES/)
 })
 
-test('Whole Cakes defaults to four catalogue products; Custom and Coming Soon are not falsely orderable', () => {
+test('Two cake families show all five style links and keep enquiries separate', () => {
   const html = home()
   assert.ok(html.includes('id="home-tab-keepsakes"'))
-  assert.match(html, /href="\/keepsakes"[^>]*>ALL KEEPSAKES/)
-  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Cake &amp; Bake/)
-  assert.equal((html.match(/<section[^>]*id="au-collection"[\s\S]*?<\/section>/)?.[0].match(/data-home-product=/g) || []).length, 4)
+  assert.match(html, /href="\/keepsakes"[^>]*>GIFTS &amp; EXTRAS/)
+  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Cakes/)
+  assert.equal((html.match(/<section[^>]*id="au-collection"[\s\S]*?<\/section>/)?.[0].match(/data-home-product=/g) || []).length, 2)
   for (const slug of [
     'pave-chocolate-cake',
     'signature-gateau-au-chocolat',
+    'chocolate-cupcakes',
     'brownie-cheesecake\\?form=loaf',
     'brownie-cheesecake\\?form=whole',
   ]) {
@@ -90,7 +91,7 @@ test('shared AU header includes Journal alongside existing destinations and high
   )![1]
   assert.deepEqual(
     [...nav.matchAll(/href="([^"]+)"/g)].map((x) => x[1]),
-    ['/cakes','/chocolates','/celebrate','/keepsakes','/custom-cakes','/business','/journal'],
+    ['/cakes','/chocolates','/keepsakes','/custom-cakes','/business','/journal'],
   )
   assert.doesNotMatch(nav, /\/classes/)
   assert.doesNotMatch(html, /Temporarily Paused|href="\/(?:classes|reviews|lookup|#story)"/)
@@ -113,26 +114,29 @@ test('AU home SEO description agrees with the visible hero without altering exis
   )
 })
 
-test('Home membership agrees with the renewal catalogue',()=>{
- const groups=getAuHomeCollections('en');assert.deepEqual(groups.map(g=>g.products.length),[4,4,7,2])
- assert.deepEqual(groups[3].products.map(p=>p.price),['AUD 5.00','AUD 3.00'])
- assert.equal(groups[1].products[0].id,'mochi');assert.equal(groups[1].products[0].price,'From AUD 8.00 each');assert.equal(getAuHomeCollections('ko')[1].products[0].price,'개당 AUD 8.00부터')
- assert.deepEqual(getAuHomeBest('en').map(p=>p.id),['christmas-gift-set','mochi','pave','gateau-loaf'])
- for (const language of ['en', 'ko'] as const) {
-  const best = getAuHomeBest(language)
-  const mochi = getAuHomeCollections(language)[1].products.find(product => product.id === 'mochi')
-  const gift = getAuHomeBest(language, new Date('2026-12-20T23:59:59+11:00'))[0]
-  assert.equal(gift.href, '/cakes/christmas-gift-set')
-  assert.equal(gift.price, 'AUD 22.00')
-  assert.equal(gift.regularPrice, 'AUD 27.00')
-  const ended = getAuHomeBest(language, new Date('2026-12-21T00:00:00+11:00'))[0]
-  assert.equal(ended.price, 'AUD 27.00')
-  assert.equal(ended.regularPrice, undefined)
-  assert.deepEqual(best[1], mochi)
-  assert.equal(best[1]?.href, '/chocolates/chocolate-mochi')
+test('AU home groups and bests use the current display cards and stable offer links',()=>{
+ for (const language of ['en','ko'] as const) {
+  const groups=getAuHomeCollections(language)
+  assert.deepEqual(groups.map(g=>g.products.length),[2,7,3])
+  assert.deepEqual(groups[1].products.map(p=>p.id),['mochi','almond','pave-chocolate','eiffel','dot-cake','lemon','smore'])
+  assert.deepEqual(groups[2].products.map(p=>p.id),['christmas-gift-set','hogirl-keyring','cotton-pouch'])
+  assert.deepEqual(groups[2].products.slice(1).map(p=>p.price),['AUD 5.00','AUD 3.00'])
+  assert.equal(groups[1].products[0].price,language==='en'?'From AUD 8.00 each':'개당 AUD 8.00부터')
+  const best = getAuHomeBest(language,new Date('2027-01-01'))
+  assert.deepEqual(best.map(p=>p.id),['pave','brownie-whole','mochi','almond-triangle-gift-4x60g'])
+  assert.equal(new Set(best.map(p=>p.href)).size,4)
+  assert.equal(best[2].href,'/chocolates/chocolate-mochi')
+  assert.equal(best[3].href,'/chocolates/almond-chocoball?offer=almond-triangle-gift-4x60g')
+  assert.equal(best[3].price,'AUD 50.00')
+  assert.equal(getAuHomeBest(language,new Date('2026-12-02'))[3].price,'AUD 40.00')
+  const gift = getAuHomeCollections(language,new Date('2026-12-20T23:59:59+11:00'))[2].products[0]
+  assert.equal(gift.price,'AUD 22.00')
+  assert.equal(gift.regularPrice,'AUD 27.00')
+  const ended=getAuHomeCollections(language,new Date('2026-12-21T00:00:00+11:00'))[2].products[0]
+  assert.equal(ended.price,'AUD 27.00')
+  assert.equal(ended.regularPrice,undefined)
+  assert.doesNotMatch(home(language), /href="\/celebrate"|brownie-cupcakes/)
  }
- const products=groups.flatMap(g=>g.products)
- for(const [id,amount]of [['pave','75'],['brownie-whole','82'],['brownie-loaf','58'],['smore','25'],['smore-bouquet','5.50'],['dot-cake','6.50']])assert.ok(products.find(p=>p.id===id)?.price.includes(amount))
 })
 
 // SSR-rendered card exercises bilingual markup; session lifecycle/Escape tested in Chrome.

@@ -22,14 +22,13 @@ You may arrange an Uber, DiDi or another driver to collect your order. Please co
 ```
 
 ## Menu
-- Cake & Bake: https://au.verygood-chocolate.com/cakes
-- Chocolate: https://au.verygood-chocolate.com/chocolates
-- Small Bites: https://au.verygood-chocolate.com/celebrate
-- Keepsakes: https://au.verygood-chocolate.com/keepsakes
+- Cakes: https://au.verygood-chocolate.com/cakes
+- Chocolate & Bites: https://au.verygood-chocolate.com/chocolates
+- Gifts & Extras: https://au.verygood-chocolate.com/keepsakes
 - Custom Cake: https://au.verygood-chocolate.com/custom-cakes
 - Business: https://au.verygood-chocolate.com/business
 
-## Cake & Bake
+## Cakes
 - Signature Chocolate Gâteau · Round: Choose a 6-inch or 8-inch Signature Chocolate Gâteau with Pavé Ganache, Chocolate Buttercream or Chocolate Whipped Cream. Add fresh strawberries to any finish. https://au.verygood-chocolate.com/cakes/pave-chocolate-cake
   - Signature Chocolate Gâteau · Round · 6 inch · Pavé Ganache: AUD 75.00. https://au.verygood-chocolate.com/cakes/pave-chocolate-cake?offer=pave-cake&size=6in&finish=basic
   - Signature Chocolate Gâteau · Round · 6 inch · Pavé Ganache + Fresh Strawberries: AUD 93.00. https://au.verygood-chocolate.com/cakes/pave-chocolate-cake?offer=pave-cake&size=6in&finish=fresh-strawberries
@@ -48,6 +47,13 @@ You may arrange an Uber, DiDi or another driver to collect your order. Please co
   - Signature Gâteau Loaf · Extra Chocolate · dark: AUD 52.00. https://au.verygood-chocolate.com/cakes/signature-gateau-au-chocolat?offer=pound-cake&finish=extra-chocolate&chocolateType=dark
   - Signature Gâteau Loaf · Extra Chocolate · milk: AUD 52.00. https://au.verygood-chocolate.com/cakes/signature-gateau-au-chocolat?offer=pound-cake&finish=extra-chocolate&chocolateType=milk
   - Signature Gâteau Loaf · Vanilla Whipped Cream: AUD 55.00. https://au.verygood-chocolate.com/cakes/signature-gateau-au-chocolat?offer=pound-cake&finish=vanilla-fresh-cream
+- Gâteau Cupcakes: Gâteau Cupcakes in boxes of six or twelve. Choose Classic, Vanilla Whipped Cream or Chocolate Buttercream for each box. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes
+  - Gâteau Cupcakes · 6 · Classic: AUD 31.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=basic
+  - Gâteau Cupcakes · 6 · Vanilla Whipped Cream: AUD 36.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=vanilla-fresh-cream
+  - Gâteau Cupcakes · 6 · Chocolate Buttercream: AUD 41.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=chocolate-buttercream
+  - Gâteau Cupcakes · 12 · Classic: AUD 55.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=basic
+  - Gâteau Cupcakes · 12 · Vanilla Whipped Cream: AUD 64.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=vanilla-fresh-cream
+  - Gâteau Cupcakes · 12 · Chocolate Buttercream: AUD 73.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=chocolate-buttercream
 - Brownie Basque Whole Cake: Brownie Basque Cheesecake in 6-inch and 8-inch rounds or a loaf. Choose Classic or Vanilla Whipped Cream. Add strawberries to a cream-covered round. https://au.verygood-chocolate.com/cakes/brownie-cheesecake?form=whole
   - Brownie Basque Cheesecake · Round · 6 inch · Classic: AUD 82.00. https://au.verygood-chocolate.com/cakes/brownie-cheesecake?form=whole&offer=brownie-whole&size=6in&finish=basic
   - Brownie Basque Cheesecake · Round · 6 inch · Vanilla Whipped Cream: AUD 92.00. https://au.verygood-chocolate.com/cakes/brownie-cheesecake?form=whole&offer=brownie-whole&size=6in&finish=vanilla-fresh-cream
@@ -60,7 +66,8 @@ You may arrange an Uber, DiDi or another driver to collect your order. Please co
   - Brownie Basque Loaf · Vanilla Whipped Cream: AUD 68.00. https://au.verygood-chocolate.com/cakes/brownie-cheesecake?form=loaf&offer=brownie-loaf&finish=vanilla-fresh-cream
   Loaf: Vanilla Whipped Cream +AUD 10.00.
 
-## Chocolate
+## Chocolate & Bites
+Individual packaging is AUD 0.50 per piece. Free when individually packaged cupcakes and lemon cakes total AUD 100 or more before discounts.
 - Chocolate Mochi: Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Artarmon, Sydney. https://au.verygood-chocolate.com/chocolates/chocolate-mochi
   - Original Pavé Chocolate · 1 piece (single): AUD 8.00.
   - Yakgwa Pavé Chocolate · 1 piece (single): AUD 8.50.
@@ -87,14 +94,6 @@ Contains milk, soy and wheat (Yakgwa). Made in a facility that also handles almo
 - Eiffel Tower Chocolate: Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Artarmon, Sydney. https://au.verygood-chocolate.com/chocolates/eiffel-tower-chocolate
   - Eiffel Tower Chocolate · 6 pieces · Basic: AUD 10.00.
   - Eiffel Tower Chocolate · 6 packs / 36 pieces (5+1) · Basic: AUD 50.00.
-
-## Small Bites
-Individual packaging is AUD 0.50 per piece. Free when individually packaged cupcakes and lemon cakes total AUD 100 or more before discounts.
-- Christmas Gift Set: A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts. https://au.verygood-chocolate.com/cakes/christmas-gift-set
-  - Christmas Gift Set · 1 Set: AUD 27.00.
-  - Christmas Gift Set · 10 Sets: AUD 200.00.
-  - Christmas Gift Set · 20 Sets: AUD 400.00.
-  - Christmas Gift Set · 30 Sets: AUD 600.00.
 - Dot Cake: Layered dark chocolate cake in an individual kraft cup with smooth chocolate buttercream, sweet strawberry jam and a rainbow-sprinkle topping. https://au.verygood-chocolate.com/cakes/dot-cake
   - Dot Cake · Single: AUD 6.50.
   - Dot Cake · Box of 6: AUD 36.00.
@@ -104,13 +103,6 @@ Individual packaging is AUD 0.50 per piece. Free when individually packaged cupc
   - Lemon Cake · 8 · Basic: AUD 45.00.
   - Lemon Cake · 12 · Basic: AUD 65.00.
   - Lemon Cake · 16 · Basic: AUD 85.00.
-- Gâteau Cupcakes: Gâteau Cupcakes in boxes of six or twelve. Choose Classic, Vanilla Whipped Cream or Chocolate Buttercream for each box. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes
-  - Gâteau Cupcakes · 6 · Classic: AUD 31.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=basic
-  - Gâteau Cupcakes · 6 · Vanilla Whipped Cream: AUD 36.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=vanilla-fresh-cream
-  - Gâteau Cupcakes · 6 · Chocolate Buttercream: AUD 41.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-half-dozen&finish=chocolate-buttercream
-  - Gâteau Cupcakes · 12 · Classic: AUD 55.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=basic
-  - Gâteau Cupcakes · 12 · Vanilla Whipped Cream: AUD 64.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=vanilla-fresh-cream
-  - Gâteau Cupcakes · 12 · Chocolate Buttercream: AUD 73.00. https://au.verygood-chocolate.com/cakes/chocolate-cupcakes?offer=cupcake-dozen&finish=chocolate-buttercream
 - S’more Sticks: S’more Sticks: 6 for AUD 25.00 or 12 for AUD 45.00. Chocolate-coated marshmallow treats for Sydney celebrations. https://au.verygood-chocolate.com/cakes/smore-stick
   - S’more Sticks · 6 · Basic: AUD 25.00.
   - S’more Sticks · 12 · Basic: AUD 45.00.
@@ -120,12 +112,20 @@ Individual packaging is AUD 0.50 per piece. Free when individually packaged cupc
   - S’more Bouquet · 5 sticks: AUD 22.00.
   - S’more Bouquet · 10 sticks: AUD 40.00.
 
-## Keepsakes
+## Gifts & Extras
 Coupons and Family discounts do not apply to keepsakes.
+- Christmas Gift Set: A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts. https://au.verygood-chocolate.com/cakes/christmas-gift-set
+  - Christmas Gift Set · 1 Set: AUD 27.00.
+  - Christmas Gift Set · 10 Sets: AUD 200.00.
+  - Christmas Gift Set · 20 Sets: AUD 400.00.
+  - Christmas Gift Set · 30 Sets: AUD 600.00.
 - Hogirl Lucky Keyring: A clear acrylic lucky tiger charm (4cm × 6cm) with a black ball chain, presented with a snowy Hanok greeting card. https://au.verygood-chocolate.com/keepsakes/hogirl-keyring
   - Hogirl Lucky Keyring: AUD 5.00.
 - Very Good Cotton Pouch: A reusable, unbleached natural cotton drawstring pouch (13cm × 18cm) printed with the LE CHOCOLAT very goût emblem. https://au.verygood-chocolate.com/keepsakes/cotton-pouch
   - Very Good Cotton Pouch: AUD 3.00.
+- Almond Gift Box · 4 × 60g: https://au.verygood-chocolate.com/chocolates/almond-chocoball?offer=almond-triangle-gift-4x60g
+- Pavé Chocolate · 5+1: https://au.verygood-chocolate.com/chocolates/pave-chocolate?offer=pave-six-plus-one
+- Eiffel Tower Chocolate · 5+1: https://au.verygood-chocolate.com/chocolates/eiffel-tower-chocolate?offer=eiffel-six-plus-one
 
 Class archive and enquiries: https://au.verygood-chocolate.com/classes
 Our 26 September–12 October 2026 school holiday program has ended. Next school holiday dates and prices are not yet confirmed.

@@ -97,7 +97,7 @@ async function renderPages(market, original) {
 
 test('AU route entry renders the current home, collections and offer details together', async () => {
   const { markup, homeCollections } = await render('AU')
-  const categories = { whole: '/cakes', chocolates: '/chocolates', sharing: '/celebrate', keepsakes: '/keepsakes' }
+  const categories = { whole: '/cakes', chocolates: '/chocolates', keepsakes: '/keepsakes' }
   for (const group of homeCollections) {
     const listing = markup[categories[group.id]]
     assert.match(listing, /renewal-collection/)
@@ -118,7 +118,7 @@ test('AU route entry renders the current home, collections and offer details tog
   }
   assert.match(markup['/celebrate'], /href="\/cakes\/smore-stick"/)
   assert.match(markup['/celebrate'], /href="\/cakes\/smore-bouquet"/)
-  assert.doesNotMatch(markup['/chocolates'], /smore-stick/)
+  assert.match(markup['/chocolates'], /smore-stick/)
   assert.match(markup['/cakes/smore-bouquet.html'], /au-pave-sticky-order/)
   assert.match(markup['/chocolates/chocolate-mochi/'], /au-pave-sticky-order/)
 })
@@ -151,7 +151,7 @@ test('Pavé presentation uses approved facts, current prices, matching imagery a
   const cupcake = markup['/cakes/chocolate-cupcakes']
   const smore = markup['/cakes/smore-stick']
   assert.match(cake, /57\.9% dark couverture chocolate/)
-  for (const price of ['75.00', '107.00', '159.00', '11.40', '6.65', '9.50']) assert.ok(cake.includes(price), price)
+  for (const price of ['75.00', '107.00', '11.40', '6.65', '9.50']) assert.ok(cake.includes(price), price)
   assert.doesNotMatch(cake, /70%|single-origin|Valrhona|VIDEO PLACEHOLDER|COMING SOON|insulated|complimentary|15cm|18cm|21cm/)
   const story = cake.slice(cake.indexOf('class="au-pave-story"'))
   const sections = [...story.matchAll(/<section class="(au-pave-[^"]+)"/g)].map((match) => match[1])
@@ -171,7 +171,9 @@ test('Pavé presentation uses approved facts, current prices, matching imagery a
   assert.deepEqual([...related.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), ['/cakes/signature-gateau-au-chocolat', '/cakes/brownie-cheesecake?form=whole', '/chocolates/almond-chocoball'])
   assert.match(related, /\/products\/chocolates\/almond-chocoball.webp/)
   assert.doesNotMatch(cupcake + smore, /pave-detail\/hero/)
-  for (const product of [cupcake, smore]) assert.match(product, /href="\/celebrate">Back to collection/)
+  assert.doesNotMatch(cake, /159\.00|>10″</)
+  assert.match(cupcake, /href="\/cakes">Back to collection/)
+  assert.match(smore, /href="\/chocolates">Back to collection/)
   assert.match(cake, /href="\/cakes">Back to collection/)
   const css = postcss.parse(readFileSync('src/styles/au-pave-detail.css', 'utf8'))
   css.walkRules((rule) => { for (const selector of rule.selectors) assert.ok(selector.includes('.au-pave-detail'), selector) })
@@ -201,8 +203,9 @@ test('AU Home has a public heading, a reachable collection anchor and keyboard-o
   assert.doesNotMatch(home, /COPY TBD/)
   assert.match(home, /id="au-collection"/)
   for (const className of ['au-v02-best-image', 'au-v02-best-action']) {
-    const links = [...home.matchAll(new RegExp(`<a[^>]*class="${className}"[^>]*href="(/cakes/[^\"]+)"`, 'g'))]
-    assert.equal(links.length, 3)
+    const links = [...home.matchAll(new RegExp(`<a[^>]*class="${className}"[^>]*href="(/(?:cakes|chocolates)/[^\"]+)"`, 'g'))]
+    assert.equal(links.length, 4)
+    assert.equal(new Set(links.map(link => link[1])).size, 4)
   }
 })
 

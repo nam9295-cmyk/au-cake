@@ -101,7 +101,7 @@ test('static product offers cover both sides of the cutoff and bulk deep links r
     const pages = renewalSeoPages(origin, content, home, now)
     const page = pages[path]
     assert.equal(page.canonical, origin + path)
-    assert.ok(pages['/celebrate'].fallbackHtml.includes(path))
+    assert.ok(pages['/keepsakes'].fallbackHtml.includes(path))
     assert.equal(page.image, origin + '/products/christmas-gift-set/studio-1-960.webp')
     const {offers} = page.structuredData.find(item => item['@type'] === 'Product')
     const llms = renderRenewalLlms(origin,[],now)

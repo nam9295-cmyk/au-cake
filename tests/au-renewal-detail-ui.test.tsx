@@ -176,11 +176,16 @@ test('Chocolate Mochi selector uses the approved bilingual display order and nev
   }
 })
 
-test("Small Bites lists the bouquet beside the sticks and each bouquet option restores its cover, price and bulk quantity", () => {
+test("One S’mores card links to both styles and each bouquet option restores its cover, price and bulk quantity", () => {
   const path = "/cakes/smore-bouquet";
-  const grid = render("/celebrate");
-  assert.match(grid, /data-au-product="smore"[^]*?<\/article><article data-au-product="smore-bouquet"/);
-  assert.ok(grid.includes('href="/cakes/smore-bouquet"><img src="/products/smore-bouquet/studio-3-960.webp"'));
+  for (const [route,count] of [['/celebrate',3],['/chocolates',7]] as const) {
+    const grid = render(route);
+    assert.equal(grid.match(/data-au-product=/g)?.length,count)
+    const section=grid.split('data-au-product="smore"')[1].split('</article>')[0]
+    assert.match(section,/href="\/cakes\/smore-stick"/)
+    assert.match(section,/href="\/cakes\/smore-bouquet"/)
+    assert.doesNotMatch(grid,/brownie-cupcakes|christmas-gift-set/)
+  }
   for (const [sticks, unit] of [[1, "5.50"], [3, "15.00"], [5, "22.00"], [10, "40.00"]] as const) {
     for (const language of ["en", "ko"] as const) {
       const page = render(path + "?offer=smore-bouquet-" + sticks + "&quantity=7", language);
@@ -191,7 +196,7 @@ test("Small Bites lists the bouquet beside the sticks and each bouquet option re
       const media = page.split('class="renewal-product-media"')[1].split("<section")[0];
       assert.ok(media.includes(`studio-${sticks}-960.webp 960w`));
       assert.ok(selected.includes(`studio-${sticks}-480.webp`));
-      assert.match(page, /<a href="\/celebrate">/);
+      assert.match(page, /<a href="\/chocolates">/);
       assert.match(page, /<output[^>]*>7<\/output>/);
       assert.ok(page.includes("AUD " + (Number(unit) * 7).toFixed(2)));
       const story = page.split('data-detail-section="product-introduction"')[1].split("</section>")[0];

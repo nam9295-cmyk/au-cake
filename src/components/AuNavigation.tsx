@@ -149,7 +149,7 @@ export function AuNavigation({
             {primary.map((link) => (
               <a
                 className={
-                  link.href === '/cakes/custom-cake'
+                  link.href === '/custom-cakes'
                     ? 'au-v02-custom-link'
                     : undefined
                 }

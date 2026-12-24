@@ -5,7 +5,7 @@ import { HomeCollectionSection } from '../components/HomeCollectionSection'
 import { HalloweenMeringueSection } from '../components/HalloweenMeringueSection'
 import { HomeCampaignNotice } from "../components/HomeCampaignNotice"
 import { renewalPickupCopy } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
-import { AU_PUBLIC_NAV } from '../lib/au-public-navigation'
+import { AU_MENU_NAV, AU_PUBLIC_NAV } from '../lib/au-public-navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { HomeCustomerStories } from '../components/CustomerStories'
@@ -271,12 +271,7 @@ function AuHomePage({
       <HomeCollectionSection id="au-collection" categories={collections} language={language}
         label={t('The AU collection', 'AU 컬렉션')}
         note={t('Made to order with thoughtful ingredients and chocolatier-grade couverture.', '쇼콜라티에급 커버춰와 정성껏 고른 재료로 주문 제작합니다.')}
-        links={[
-          { href: '/cakes', label: t('ALL CAKES', '케이크 전체 보기') },
-          { href: '/celebrate', label: t('SMALL BITES', 'Small Bites 전체 보기'), arrow: false },
-          { href: '/keepsakes', label: t('ALL KEEPSAKES', '굿즈 · 소품 전체 보기') },
-          { href: '/chocolates', label: t('ALL CHOCOLATES', '초콜릿 전체 보기') },
-        ]} />
+        links={AU_MENU_NAV.map(({ href, en, ko }) => ({ href, label: t(en.toUpperCase(), ko + ' 전체 보기') }))} />
       <HomeCollectionSection id="custom-cakes" categories={customCollections} language={language}
         className="au-v02-custom-collection"
         label={t('Custom cakes and private classes', '커스텀 케이크와 프라이빗 클래스')}

@@ -686,3 +686,16 @@
   .renewal-detail .renewal-cup-pack .cake-detail-option { padding: 7px; }
   .cake-styles, .renewal-detail .cake-finishes .renewal-option-grid, .renewal-detail .renewal-cup-pack .renewal-option-grid { gap: 7px; }
 }
+
+.au-menu-gifts { margin: 40px 0 16px; }
+.au-menu-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.au-menu-links a, .renewal-grid .au-menu-links a {
+  display: flex; flex: 1 1 160px; min-height: 44px; flex-direction: column; justify-content: center;
+  gap: 4px; padding: 10px; font-size: 14px; line-height: 1.35; text-decoration: none;
+  color: inherit; border: 1px solid #dce5df; background: white; overflow-wrap: anywhere;
+}
+.au-menu-links a:hover { border-color: #205b49; }
+.au-menu-links a[aria-current] { box-shadow: var(--selected-pink-shadow); border-color: transparent; }
+.au-menu-links span { font-size: 12px; }
+.renewal-grid .smore-styles { grid-row: span 2; margin: 0; }
+.smore-styles a, .renewal-grid .smore-styles a { flex-basis: 122px; }

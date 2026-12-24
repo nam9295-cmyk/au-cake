@@ -7,11 +7,13 @@ const card = (id, en, ko, href, offers, image = "") => ({
   offers,
   image,
 });
+export const MENU_NAV = Object.freeze([
+  { en: "Cakes", ko: "케이크", href: "/cakes" },
+  { en: "Chocolate & Bites", ko: "초콜릿과 디저트", href: "/chocolates" },
+  { en: "Gifts & Extras", ko: "선물과 소품", href: "/keepsakes" },
+]);
 export const RENEWAL_NAV = Object.freeze([
-  { en: "Cake & Bake", ko: "Cake & Bake", href: "/cakes" },
-  { en: "Chocolate", ko: "Chocolate", href: "/chocolates" },
-  { en: "Small Bites", ko: "Small Bites", href: "/celebrate" },
-  { en: "Keepsakes", ko: "Keepsakes", href: "/keepsakes" },
+  ...MENU_NAV,
   { en: "Custom Cake", ko: "Custom Cake", href: "/custom-cakes" },
   { en: "Business", ko: "Business", href: "/business" },
 ]);
@@ -170,6 +172,29 @@ export const CAKE_FAMILIES = [
     styles: [style('brownie-whole', 'Round', '원형'), style('brownie-loaf', 'Loaf', '파운드')] },
 ];
 export const cakeFamilyFor = id => CAKE_FAMILIES.find(f => f.styles.some(s => s.card.id === id));
+
+// Merchandising only. Resolve saved lines and direct links against the original cards.
+export const SMORE_STYLES = [cardById.get('smore'), cardById.get('smore-bouquet')];
+const bites = [cardById.get('dot-cake'), cardById.get('lemon'), { ...SMORE_STYLES[0], en: 'S’mores', ko: '스모어' }];
+export const DISPLAY_GROUPS = Object.freeze({
+  cakes: CAKE_FAMILIES.map(({ id, en, ko, styles }) => ({ ...styles[0].card, id, en, ko })),
+  chocolates: [...RENEWAL_CARDS.chocolates, ...bites],
+  celebrate: bites,
+  keepsakes: [cardById.get('christmas-gift-set'), ...RENEWAL_CARDS.keepsakes],
+});
+export function collectionHref(id) {
+  if (cakeFamilyFor(id) || id === 'halloween-meringue' || id === 'brownie-cupcakes') return '/cakes';
+  return DISPLAY_GROUPS.keepsakes.some(card => card.id === id) ? '/keepsakes' : '/chocolates';
+}
+function giftLink(id, en, ko) {
+  const card = RENEWAL_CARDS.chocolates.find(c => c.offers.includes(id));
+  return { id, en, ko, href: card.href + '?offer=' + id };
+}
+export const GIFT_LINKS = [
+  giftLink(ALMOND_GIFT_BOX_ID, 'Almond Gift Box · 4 × 60g', '아몬드 선물박스 · 60g 4개'),
+  giftLink('pave-six-plus-one', 'Pavé Chocolate · 5+1', '파베초콜릿 · 5+1'),
+  giftLink('eiffel-six-plus-one', 'Eiffel Tower Chocolate · 5+1', '에펠탑초콜릿 · 5+1'),
+];
 
 // Retained after expiry so stored carts and order descriptions remain readable.
 export const HALLOWEEN_MERINGUE_CARD = Object.freeze(card(

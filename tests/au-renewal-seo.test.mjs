@@ -28,7 +28,7 @@ test('SEO-03: confirmed offers use correct units and Celebrate breadcrumbs; bloc
  for(const path of ['/cakes/brownie-cupcakes'])assert.doesNotMatch(JSON.stringify(pages[path].structuredData),/"offers"|InStock/)
  const p=pages['/cakes/smore-stick'];const product=p.structuredData.find(x=>x['@type']==='Product');assert.ok(product)
  assert.deepEqual(product.offers.map(o=>o.price),['25.00','45.00'])
- assert.equal(p.structuredData.find(x=>x['@type']==='BreadcrumbList').itemListElement[1].name,'Small Bites')
+ assert.equal(p.structuredData.find(x=>x['@type']==='BreadcrumbList').itemListElement[1].name,'Chocolate & Bites')
  const mochi=pages['/chocolates/chocolate-mochi'].structuredData.find(x=>x['@type']==='Product');assert.ok(mochi)
  assert.equal(mochi.offers.length,7);assert.ok(mochi.offers.every(o=>/single|1 piece/i.test(o.name)))
 })
@@ -131,7 +131,7 @@ test('cupcake and lemon packaging describes the combined pre-discount threshold'
   }
 });
 
-test('S’more Bouquet has four year-round offers and belongs to Small Bites', () => {
+test('S’more Bouquet has four year-round offers and belongs to Chocolate & Bites', () => {
   const origin = 'https://example.test'
   const path = '/cakes/smore-bouquet'
   const page = pages[path]
@@ -153,17 +153,20 @@ test('S’more Bouquet has four year-round offers and belongs to Small Bites', (
     assert.ok(llms.includes(`${name}: AUD ${price}.`))
   }
   const crumbs = page.structuredData.find(s => s['@type'] === 'BreadcrumbList').itemListElement
-  assert.equal(crumbs[1].name, 'Small Bites')
-  assert.equal(crumbs[1].item, origin + '/celebrate')
-  const collection = pages['/celebrate']
-  assert.ok(collection.description.includes('S’more Bouquet'))
-  const items = collection.structuredData.find(s => s['@type'] === 'CollectionPage').mainEntity.itemListElement
-  const sticks = items.findIndex(item => item.name === 'S’more Sticks')
-  assert.ok(sticks >= 0)
-  assert.equal(items[sticks + 1].url, origin + path)
+  assert.equal(crumbs[1].name, 'Chocolate & Bites')
+  assert.equal(crumbs[1].item, origin + '/chocolates')
+  for (const [path,count] of [['/chocolates',7],['/celebrate',3],['/keepsakes',3]]) {
+    const page = pages[path]
+    const items = page.structuredData.find(s=>s['@type']==='CollectionPage').mainEntity.itemListElement
+    assert.equal(items.length,count)
+    if(path !== '/keepsakes'){
+      assert.ok(items.some(item=>item.name==='S’mores'))
+      assert.ok(page.fallbackHtml.includes('/cakes/smore-bouquet'))
+    }
+  }
 })
 
-test('Dot Cake has year-round AUD deep links and Small Bites breadcrumbs', () => {
+test('Dot Cake has year-round AUD deep links and Chocolate & Bites breadcrumbs', () => {
   const origin = 'https://example.test'
   const path = '/cakes/dot-cake'
   for (const date of ['2026-12-14', '2027-07-01']) {
@@ -177,7 +180,7 @@ test('Dot Cake has year-round AUD deep links and Small Bites breadcrumbs', () =>
     assert.ok(pages['/celebrate'].fallbackHtml.includes(path))
     assert.ok(!pages['/cakes'].fallbackHtml.includes(path))
     const [product, crumbs] = page.structuredData
-    assert.equal(crumbs.itemListElement[1].item, origin + '/celebrate')
+    assert.equal(crumbs.itemListElement[1].item, origin + '/chocolates')
     const llms = seo.renderRenewalLlms(origin, [], date)
     assert.equal(product.offers.length, 3)
     for (const [i, [n, price]] of [[1, '6.50'], [6, '36.00'], [12, '69.00']].entries()) {

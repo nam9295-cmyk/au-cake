@@ -25,3 +25,9 @@ export interface CakeStyle { card: RenewalCard; en: string; ko: string; cents: n
 export interface CakeFamily { id: string; en: string; ko: string; styles: CakeStyle[] }
 export const CAKE_FAMILIES: readonly CakeFamily[];
 export function cakeFamilyFor(id: string): CakeFamily | undefined;
+
+export const MENU_NAV: readonly { en: string; ko: string; href: "/cakes" | "/chocolates" | "/keepsakes" }[];
+export const DISPLAY_GROUPS: typeof RENEWAL_CARDS;
+export const SMORE_STYLES: readonly RenewalCard[];
+export const GIFT_LINKS: readonly { id: string; en: string; ko: string; href: string }[];
+export function collectionHref(id: string): string;

@@ -2,6 +2,7 @@ import { FulfilmentBar } from '../features/au-checkout/FulfilmentBar'
 import { useAuPickup } from '../features/au-checkout/useAuPickup'
 import { amount, dateLabel, timeLabel } from '../features/au-checkout/model'
 import { productLabel } from '../features/au-checkout/products'
+import { GiftLinks, SmoreStyles } from "../components/AuMenuLinks";
 import { formatAudCents } from "../lib/utils";
 import { useHalloweenAvailability } from '../lib/use-halloween-availability';
 import { KeepsakeCouponNote, KeepsakeStory, KeepsakeStrip } from "../components/Keepsakes";
@@ -34,7 +35,7 @@ import { useEffect, useState } from "react";
 import { useCart, useOptionalCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import {
-  RENEWAL_CARDS,
+  RENEWAL_CARDS, DISPLAY_GROUPS, SMORE_STYLES, collectionHref,
   cakeFamilyFor,
   HALLOWEEN_MERINGUE_CARD,
   halloweenMeringueAvailable,
@@ -99,21 +100,25 @@ export function RenewalCollection({
   useChristmasGiftSetPromo();
   const pickup = useCatalogPickup();
   const cards = category === "cakes" && seasonalAvailable
-    ? [HALLOWEEN_MERINGUE_CARD] : category === "cakes" ? [] : RENEWAL_CARDS[category];
+    ? [HALLOWEEN_MERINGUE_CARD] : category === "cakes" ? [] : DISPLAY_GROUPS[category];
   return (
     <main className="renewal-page renewal-collection">
-      <h1>{category === "cakes" ? t("Cakes", "케이크") : category === "keepsakes" ? t("Keepsakes", "굿즈 · 소품") : RENEWAL_NAV.find((n) => n.href === `/${category}`)?.en}</h1>
+      <h1>{category === "celebrate" ? t("Small Bites", "한입 디저트") : RENEWAL_NAV.find(n => n.href === `/${category}`)?.[language]}</h1>
       {pickup.summary}
       {category === "cakes" && <CakeFamilies />}
       {!!cards.length && <div className="renewal-grid">
         {cards.map((card) => (
           <article key={card.id} data-au-product={card.id}>
-            <a href={card.href}>
+            {card.id === "smore" ? <>
+              <img src={card.image} alt="" width="600" height="600" />
+              <h2>{card[language]}</h2>
+              <SmoreStyles />
+            </> : <a href={card.href}>
               {card.image ? (
                 <img
                   src={card.image}
-                  srcSet={category === "keepsakes" ? keepsakeSrcSet(card.image) : undefined}
-                  sizes={category === "keepsakes" ? "(max-width: 340px) 100vw, (max-width: 1120px) 50vw, 532px" : undefined}
+                  srcSet={category === "keepsakes" && card.id !== "christmas-gift-set" ? keepsakeSrcSet(card.image) : undefined}
+                  sizes={category === "keepsakes" && card.id !== "christmas-gift-set" ? "(max-width: 340px) 100vw, (max-width: 1120px) 50vw, 532px" : undefined}
                   alt={language === "ko" ? card.ko : card.en}
                   width="600"
                   height="600"
@@ -124,7 +129,6 @@ export function RenewalCollection({
               <h2>{language === "ko" ? card.ko : card.en}</h2>
               <p className="au-mobile-price">{cardPrice(card, language === "ko")}</p>
               {card.id === "halloween-meringue" && <p className="renewal-card-note">{t("Halloween special · Final pickup 1 November · 24 hours notice", "할로윈 한정 · 11월 1일까지 픽업 · 최소 24시간 전 주문")}</p>}
-              {card.id === "brownie-cupcakes" && <p className="renewal-card-note">{t("Reservations awaiting price approval", "가격 승인 후 예약 안내")}</p>}
               {["mochi", "cookies"].includes(card.id) && (
                 <p className="renewal-card-note">
                   {t(
@@ -133,10 +137,11 @@ export function RenewalCollection({
                   )}
                 </p>
               )}
-            </a>
+            </a>}
           </article>
         ))}
       </div>}
+      {category === "keepsakes" && <GiftLinks />}
       <RelatedJournal path={`/${category}`} />
     </main>
   );
@@ -432,15 +437,7 @@ function Product({ card }: { card: RenewalCard }) {
           )}
         </div>
         <section className="renewal-options au-pave-purchase">
-          <a
-            href={
-              family ? "/cakes" : keepsake ? "/keepsakes" : RENEWAL_CARDS.celebrate.some(item => item.id === card.id)
-                ? "/celebrate"
-                : !p.family
-                  ? "/chocolates"
-                  : "/cakes"
-            }
-          >
+          <a href={collectionHref(card.id)}>
             {t("Back to collection", "상품 목록")}
           </a>
           <header>
@@ -461,6 +458,7 @@ function Product({ card }: { card: RenewalCard }) {
             </p>}
           </header>
           {pickup.summary}
+          {SMORE_STYLES.some(style => style.id === card.id) && <SmoreStyles current={card.id} />}
           {isGiftSet && christmasSale && <GiftSetPromo ko={ko} />}
           {seasonal && <div className="renewal-seasonal-note" role="status">
             <p>{seasonalClosed ? t("Seasonal orders have closed. Existing reservations are unchanged.", "시즌 주문이 마감되었습니다. 기존 예약은 유지됩니다.") : t("Halloween special · Final pickup Sunday 1 November 2026", "할로윈 한정 · 마지막 픽업 2026년 11월 1일 일요일")}</p>
@@ -899,7 +897,7 @@ export default function AuRenewalCatalog({ path }: { path: string }) {
           "이 상품은 신규 주문이 종료되었습니다. 기존 예약은 유지됩니다.",
         )}
       </p>
-      <a href="/cakes">Cake & Bake</a>
+      <a href="/cakes">Cakes</a>
     </main>
   );
 }
