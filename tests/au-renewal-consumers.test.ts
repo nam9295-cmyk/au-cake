@@ -53,3 +53,18 @@ test('admin, lookup, calendar, CSV and SMS retain bulk bouquet pack details', ()
     assert.match(text, /70 pieces/)
   }
 })
+
+test('two same-priced round finishes reach admin, lookup, calendar, CSV and SMS from saved lines', () => {
+ const doc={...buildRenewalOrderData({contractVersion:RENEWAL_CONTRACT,customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2027-01-08',pickupTime:'09:00',privacyConsent:true,
+  orderLines:['chocolate-buttercream','chocolate-whipped-cream'].map((finish,i)=>({lineId:'test-'+i,offerId:'pave-cake',size:'6in',quantity:1,finish}))},
+  {now:new Date('2027-01-01T00:00:00Z'),reservationNumber:'VG-TEST'}),$id:'finish-test'}
+ const admin=toReservation(doc as never)
+ const lookup=toPublicReservation(renewalReservationProjection(doc) as never)
+ assert.deepEqual(admin.orderLines,lookup.orderLines)
+ assert.equal(admin.totalPriceCents,15000)
+ for(const value of [admin.orderLines!.map(line=>formatOrderLineSummary(line)).join(' '),
+   buildAdminCalendarEvents([admin],[])[0].subtitle,reservationsToCsv([admin]),buildSmsMessage(admin)]){
+  assert.match(value,/Chocolate Buttercream/)
+  assert.match(value,/Chocolate Whipped Cream/)
+ }
+})

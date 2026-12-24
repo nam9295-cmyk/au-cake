@@ -100,7 +100,7 @@ export function renewalProductName(line: { productId: string; productName: strin
 export function wholeCakeToppingSurchargeCents(offerId: string, size: string, finish: string): number;
 export function encodeRoundFinish(offerId: string, finishBase: string, strawberries: boolean): string;
 export function decodeRoundFinish(offerId: string, finish: string): { finishBase: string; strawberries: boolean };
-export function renewalFinishName(finish: string, language?: string, roundOfferId?: string): string;
+export function renewalFinishName(finish: string, language?: string, offerId?: string): string;
 export function renewalSizeName(size: string | undefined, language?: string): string | undefined;
 
 export function almondPackagingName(value: string, language?: string): string;

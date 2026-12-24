@@ -151,7 +151,7 @@ export function renewalSubmissionLines(lines: readonly RenewalSelection[]) {
 // Re-selection links restore options for review at current prices; they never submit an order.
 export function renewalSelectionHref(line: RenewalSelection, editId?: string): string | null {
   const card = Object.values(RENEWAL_CARDS).flat().find(card => card.offers.includes(line.offerId));
-  if (!card || (!["almond", "smore-bouquet", "christmas-gift-set", "dot-cake"].includes(card.id) && !["pave-cake", "brownie-whole", "brownie-loaf", "pound-cake"].includes(line.offerId))) return null;
+  if (!card || (!["gateau-cupcakes", "almond", "smore-bouquet", "christmas-gift-set", "dot-cake"].includes(card.id) && !["pave-cake", "brownie-whole", "brownie-loaf", "pound-cake"].includes(line.offerId))) return null;
   const url = new URL(card.href, "https://local.invalid");
   url.searchParams.set("offer", isRetiredAlmond(line) ? "almond-triangle-60g" : line.offerId);
   if (card.id !== "dot-cake") {
@@ -161,6 +161,7 @@ export function renewalSelectionHref(line: RenewalSelection, editId?: string): s
     }
   }
   url.searchParams.set("quantity", String(line.quantity));
+  if (card.id === "gateau-cupcakes" && line.individualPackaging) url.searchParams.set("wrap", "1");
   if (editId) url.searchParams.set("edit", editId);
   return url.pathname + url.search;
 }

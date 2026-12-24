@@ -54,7 +54,10 @@ test('seven-flavour mixed boxes round-trip through v2 and all operational output
 })
 test('Current strawberry cakes keep exact options and totals in lookup, calendar, confirmation and reminder',async()=>{
  const {renewalReservationProjection}=await import('../appwrite-functions/reservation-api/src/au-renewal-reader.js')
- for(const [offerId,size,finish,total,label] of [['pave-cake','6in','fresh-strawberries',18600,'Fresh Strawberries'],['brownie-whole','8in','vanilla-fresh-cream-strawberries',31400,'Vanilla Whipped Cream + Fresh Strawberries']]) {
+ for(const [offerId,size,finish,total,label] of [['pave-cake','6in','fresh-strawberries',18600,'Pavé Ganache + Fresh Strawberries'],
+  ['pave-cake','6in','chocolate-buttercream',15000,'Chocolate Buttercream'],
+  ['pave-cake','8in','chocolate-whipped-cream-strawberries',27400,'Chocolate Whipped Cream + Fresh Strawberries'],
+  ['brownie-loaf',undefined,'vanilla-fresh-cream',13600,'Vanilla Whipped Cream'],['brownie-whole','8in','vanilla-fresh-cream-strawberries',31400,'Vanilla Whipped Cream + Fresh Strawberries']]) {
   const row=buildRenewalOrderData({contractVersion:RENEWAL_CONTRACT,customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-11-13',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'cake',offerId,size,finish,quantity:2}]},{now:new Date('2026-11-07T00:00:00Z'),reservationNumber:'V4-TEST'})
   row.$id='v4-test'
   assert.equal(renewalReservationProjection(row).totalPriceCents,total)

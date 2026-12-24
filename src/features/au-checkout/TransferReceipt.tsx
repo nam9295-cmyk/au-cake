@@ -1,4 +1,3 @@
-import type { RenewalLine } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import type { createRenewalOrder } from '../../lib/renewal-client'
 import type { StoreSettings } from '../../lib/types'
 import type { Language } from '../../lib/i18n'
@@ -11,14 +10,13 @@ export type TransferResult = {
   receipt: Awaited<ReturnType<typeof createRenewalOrder>>
   today: string
   customerName: string
-  lines: RenewalLine[]
   cartSaved: boolean
 }
 
 export function TransferReceipt({ settings, language, result }: {
   settings: StoreSettings, language: Language, result: TransferResult
 }) {
-  const { receipt, customerName, lines, cartSaved } = result
+  const { receipt, customerName, cartSaved } = result
   const ko = language === 'ko'
   return <main className="au-checkout au-receipt">
     <h1>{ko ? '예약 요청 접수' : 'Request received'}</h1>
@@ -32,7 +30,7 @@ export function TransferReceipt({ settings, language, result }: {
     <AuPickupNotice language={language} today={result.today} pickupDate={receipt.pickupDate} />
     <details>
       <summary>{ko ? '주문 내역' : 'Order summary'}</summary>
-      {lines.map(line => <p key={line.selection.lineId}>{productLabel(line.productId, language)} × {line.quantity}
+      {receipt.orderLines.map(line => <p key={line.selection.lineId}>{productLabel(line, language)} × {line.quantity}
         <small>{options(line, language)}</small></p>)}
       <div className="au-between"><span>{ko ? '상품 소계' : 'Subtotal'}</span>{formatAudCents(receipt.subtotalCents)}</div>
       {receipt.discountCents > 0 && <div className="au-between"><span>{ko ? '할인' : 'Discount'}</span>−{formatAudCents(receipt.discountCents)}</div>}

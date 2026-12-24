@@ -37,10 +37,7 @@ export function stylePrice(style: CakeStyle, language: Language) {
 }
 
 export function finishLabel(id: string, finish: string, language: Language) {
-  if (RENEWAL_OFFERS[id]?.sizes) return renewalFinishName(finish, language, id)
-  if (finish === 'basic') return language === 'ko' ? '클래식' : 'Classic'
-  if (finish === 'vanilla-fresh-cream') return language === 'ko' ? '바닐라 생크림' : 'Vanilla Whipped Cream'
-  return renewalFinishName(finish, language)
+  return renewalFinishName(finish, language, id)
 }
 
 export function roundChoice(id: string, finish: string) {

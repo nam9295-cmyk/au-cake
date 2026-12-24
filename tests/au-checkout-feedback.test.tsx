@@ -139,18 +139,18 @@ test('checkout estimates discounts without exposing payment coordinates until a 
   const { TransferReceipt } = await import('../src/features/au-checkout/TransferReceipt')
   const { priceRenewalOrder } = await import('../appwrite-functions/reservation-api/src/au-renewal.js')
   const quote = priceRenewalOrder([{lineId:'a', offerId:'almond-triangle-6pack',quantity:1}], {localPreview:true})
-  const receipt = {reservationNumber:'VG-TEST-42',pickupDate:'2027-01-09',pickupTime:'10:00',subtotalCents:6000,
+  const receipt = {orderLines:quote.lines,reservationNumber:'VG-TEST-42',pickupDate:'2027-01-09',pickupTime:'10:00',subtotalCents:6000,
     discountCents:300,individualPackagingFeeCents:0,totalPriceCents:5700}
   for (const language of ['en','ko'] as const) {
     const html = renderToStaticMarkup(<TransferReceipt language={language}
       settings={{...DEFAULT_SETTINGS,bankName:'BSB 000111',bankAccount:'Account 222333',accountHolder:'TEST STORE'}}
-      result={{receipt,today:'2027-01-07',customerName:'Fixture Guest',lines:quote.lines,cartSaved:false}} />)
+      result={{receipt,today:'2027-01-07',customerName:'Fixture Guest',cartSaved:false}} />)
     for (const word of ['14/108 Reserve Road, Artarmon NSW 2064','VG-TEST-42','Fixture Guest','AUD 57.00','BSB 000111','Account 222333','TEST STORE','copy-button','PayID','0421 567 776']) assert.ok(html.includes(word), word)
     assert.match(html,language==='en' ? /Payment awaiting check/ : /입금 확인 대기/)
     assert.match(html,language==='en' ? /bag could not be updated/ : /장바구니를 업데이트하지 못/)
     assert.doesNotMatch(html,/Send request|Estimated total|Temporary closure|임시 휴무|<form/)
     const history = renderToStaticMarkup(<TransferReceipt language={language} settings={DEFAULT_SETTINGS}
-      result={{receipt:{...receipt,pickupDate:'2026-12-20'},today:'2027-01-07',customerName:'Fixture Guest',lines:quote.lines,cartSaved:true}} />)
+      result={{receipt:{...receipt,pickupDate:'2026-12-20'},today:'2027-01-07',customerName:'Fixture Guest',cartSaved:true}} />)
     assert.ok(history.includes('1 Bundil Blvd, Melrose Park NSW 2114'))
     assert.match(history, /Pulse\+-\+Melrose\+Park/)
     assert.doesNotMatch(history, /Artarmon|Reserve Road/)

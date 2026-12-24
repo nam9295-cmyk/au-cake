@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { priceRenewalOrder } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import assert from 'node:assert/strict'
-import {inspectRenewalCart,splitMochiSingles,subtractRenewalSubmission,addRenewalLines,removeRenewalLine,parseRenewalCart} from '../src/lib/renewal-cart.js'
+import {inspectRenewalCart,replaceRenewalLines,splitMochiSingles,subtractRenewalSubmission,addRenewalLines,removeRenewalLine,parseRenewalCart} from '../src/lib/renewal-cart.js'
 test('cart normalizes selection identity, preserves different modes and removes attached addons',()=>{
  const a={lineId:'a',offerId:'pave-cake',size:'6in',quantity:1}
  let lines=addRenewalLines([], [a])
@@ -100,4 +100,21 @@ test('retired sizes take precedence over Milk and do not absorb mochi, almonds o
     { ...available[0], finish: 'unknown' }, { ...available[1], parentLineId: 'mini' }]) {
     assert.deepEqual(inspect([mini, invalid]).lines, [])
   }
+})
+
+test('same-price cream finishes stay separate through edits and retain their own discounted extras',()=>{
+ const left={lineId:'left',offerId:'pave-cake',size:'6in',quantity:1,finish:'chocolate-buttercream'}
+ const right={...left,lineId:'right',finish:'chocolate-whipped-cream'}
+ const lines=addRenewalLines([],[left,right])
+ assert.equal(lines.length,2)
+ assert.equal(priceRenewalOrder(lines).totalPriceCents,15000)
+ const extra={lineId:'linked-pave',offerId:'addon-pave',quantity:1,parentLineId:'right'}
+ const linked=addRenewalLines(lines,[extra])
+ const changed=replaceRenewalLines(linked,'left',[{...left,size:'8in',lineId:'replaced'}])
+ const quote=priceRenewalOrder(changed)
+ assert.equal(quote.lines.find(l=>l.selection.lineId==='right')?.selection.finish,right.finish)
+ const child=quote.lines.find(l=>l.productId==='addon-pave')!
+ assert.equal(child.selection.parentLineId,'right')
+ assert.equal(child.totalPriceCents,1140)
+ assert.equal(child.discountPercent,5)
 })

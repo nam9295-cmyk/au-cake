@@ -1,10 +1,11 @@
 import { RENEWAL_CARDS, type RenewalCard } from '../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
 import {
-  MOCHI_DISPLAY_FLAVOURS, RENEWAL_OFFERS, renewalFinishName, renewalSizeName, renewalProductName,
+  MOCHI_DISPLAY_FLAVOURS, RENEWAL_CONTRACT, RENEWAL_OFFERS, renewalFinishName, renewalSizeName, renewalProductName,
   type MochiCounts, type RenewalQuote, type RenewalLine, type RenewalSelection,
 } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { almondPacks } from '../../lib/almond-packs'
 import type { Language } from '../../lib/i18n'
+import { cakeImage } from './cake-options'
 import { amount, type Fulfilment } from './model'
 
 export const cards = Object.values(RENEWAL_CARDS).flat()
@@ -18,7 +19,8 @@ export const extraImages: Record<string, string> = {
 }
 
 export function photo(item: RenewalSelection) {
-  if (item.offerId === 'pave-cake' && item.finish === 'fresh-strawberries') return '/products/pave-strawberry-960.webp'
+  const image = cakeImage(item.offerId, item.finish)
+  if (image) return image
   return extraImages[item.offerId] ?? cardFor(item.offerId)?.image
 }
 
@@ -27,7 +29,9 @@ export function options(line: RenewalLine, language: Language) {
   const ko = language === 'ko'
   const details = [renewalSizeName(s.size, language)]
   if (s.chocolateType) details.push(s.chocolateType === 'dark' ? (ko ? '다크' : 'Dark') : (ko ? '밀크' : 'Milk'))
-  if (s.finish && (s.finish !== 'basic' || s.size)) details.push(renewalFinishName(s.finish, language))
+  const currentCake = line.policyVersion === RENEWAL_CONTRACT && ['cake','cupcake'].includes(RENEWAL_OFFERS[s.offerId]?.family ?? '')
+  if (s.finish && (currentCake || s.finish !== 'basic' || s.size))
+    details.push(renewalFinishName(s.finish, language, currentCake ? s.offerId : undefined))
   if (s.chocolateIcingCount) details.push((ko ? '초콜릿 아이싱 ' : 'Chocolate icing × ') + s.chocolateIcingCount)
   if (s.mode === 'gift-four') details.push(ko ? '무료 4구 선물 상자 · 박스당 구성' : 'Free gift box of four · Per box')
   if (s.flavourCounts) for (const f of MOCHI_DISPLAY_FLAVOURS) {
@@ -48,9 +52,12 @@ const koreanExtras: Record<string, string> = {
   'addon-eiffel': '에펠탑 초콜릿 · 6개입',
 }
 
-export function productLabel(productId: string, language: Language) {
+export function productLabel(item: string | RenewalLine, language: Language) {
+  const productId = typeof item === 'string' ? item : item.productId
   const offer = RENEWAL_OFFERS[productId]
-  const name = renewalProductName({ productId, productName: offer.name }, language)
+  const line = typeof item === 'string' ? { productId, productName: offer.name, policyVersion: RENEWAL_CONTRACT } : item
+  const name = renewalProductName(line, language)
+  if (offer.sizes) return name
   if (language === 'en') return name
   const card = cardFor(productId)
   if (!card) return koreanExtras[productId] ?? name

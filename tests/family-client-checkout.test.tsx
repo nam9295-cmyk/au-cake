@@ -221,7 +221,7 @@ test('checkout blocks resubmission after a lost response and API replay preserve
   assert.deepEqual(retry.body.result,first.body.result)
   assert.deepEqual(recovered,first.body.result)
   const confirmation=html(<TransferReceipt language="en" settings={DEFAULT_SETTINGS}
-    result={{receipt:recovered,lines:recovered.orderLines,today:'2027-01-01',customerName:'Fixture Buyer',cartSaved:false}}/>)
+    result={{receipt:recovered,today:'2027-01-01',customerName:'Fixture Buyer',cartSaved:false}}/>)
   assert.match(confirmation,/Request received/)
   assert.ok(confirmation.includes(saved.reservationNumber))
   assert.match(confirmation,/AUD 50\.80/)

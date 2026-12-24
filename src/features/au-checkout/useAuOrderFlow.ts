@@ -333,7 +333,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       markPending(false);
       writingTransfer = false;
       if (!cart.isCurrent()) return;
-      const submitted = {receipt, today: sydneyDateValue(submitNow), customerName: String(input.customerName).trim(), lines: quote.lines};
+      const submitted = {receipt, today: sydneyDateValue(submitNow), customerName: String(input.customerName).trim()};
       setResult({...submitted, cartSaved: false});
       forgetOrder(owner);
       clearCompletedPickup(owner, {date: receipt.pickupDate, time: receipt.pickupTime});

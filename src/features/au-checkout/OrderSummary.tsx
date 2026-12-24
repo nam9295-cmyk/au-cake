@@ -26,7 +26,7 @@ export function OrderSummary({ language, quote, totalCents, extraRow, estimated,
         <h2>{title}</h2>
         {quote.lines.map(line => <div className="au-between" key={line.selection.lineId}>
           <img alt="" width="52" height="52" src={photo(line.selection)} />
-          <div>{productLabel(line.productId, language)} × {line.quantity}<small>{options(line, language)}</small></div>
+          <div>{productLabel(line, language)} × {line.quantity}<small>{options(line, language)}</small></div>
           <span>{amount(line.subtotalCents)}</span>
         </div>)}
         {row(ko ? '상품 소계' : 'Subtotal', quote.subtotalCents)}

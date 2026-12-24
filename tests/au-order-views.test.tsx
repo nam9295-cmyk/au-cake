@@ -246,3 +246,29 @@ test('changing months and picking a new day clears the previous time until a new
   const html = renderToStaticMarkup(<SlotPicker language="en" availability={restored} onCancel={() => {}} onApply={() => {}} />)
   assert.match(html, /February 2027.*aria-label="2027-02-12" aria-pressed="true".*aria-pressed="true">11:00 am/)
 })
+
+import { priceRenewalOrder } from '../appwrite-functions/reservation-api/src/au-renewal.js'
+import { ProductDetailRows } from '../src/components/ProductDetailRows'
+import { OrderSummary } from '../src/features/au-checkout/OrderSummary'
+import { TransferReceipt } from '../src/features/au-checkout/TransferReceipt'
+import { DEFAULT_SETTINGS } from '../src/lib/constants'
+
+for (const language of ['en','ko'] as const) test(`exact round cake finishes and images reach the bag, checkout, receipt and drawer (${language})`,()=>{
+  const priced = priceRenewalOrder(['basic','chocolate-buttercream','chocolate-whipped-cream-strawberries'].map((finish,i)=>
+    ({lineId:'cake-'+i,offerId:'pave-cake',size:'8in',finish,quantity:1})))
+  const orderView = {...order,language,quote:priced,totalCents:priced.totalPriceCents}
+  const bag=renderToStaticMarkup(<BagView {...orderView}/>)
+  const summary=renderToStaticMarkup(<OrderSummary {...orderView} bagHref="/cart"/>)
+  const receipt={...priced,orderLines:priced.lines,pickupDate:'2027-01-08',pickupTime:'09:00',reservationNumber:'TEST'}
+  const result=renderToStaticMarkup(<TransferReceipt language={language} settings={DEFAULT_SETTINGS}
+    result={{receipt,cartSaved:true,today:'2027-01-01',customerName:'Test'}} />)
+  const drawer=renderToStaticMarkup(<dl>{priced.lines.map(line=><ProductDetailRows key={line.selection.lineId} reservation={line as never} language={language}/>)}</dl>)
+  for(const html of [bag,summary,result,drawer]){
+    for (const name of language==='en'?['Signature Chocolate Gâteau · Round','Pavé Ganache','Chocolate Buttercream','Chocolate Whipped Cream + Fresh Strawberries']
+      :['시그니처 초콜릿 갸또 · 원형','파베 가나슈','초코 버터크림','초코 생크림 + 생딸기']) assert.ok(html.includes(name),name)
+  }
+  for(const html of [bag,summary]){
+    assert.match(html,/gateau-buttercream-960.webp/)
+    assert.match(html,/gateau-whipped-cream-strawberry-960.webp/)
+  }
+})

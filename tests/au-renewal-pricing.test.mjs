@@ -87,6 +87,8 @@ test('packaging exemption is before coupons and excludes unpacked cupcakes and a
  assert.equal(quote.subtotalCents,10000);assert.equal(quote.individualPackagingFeeCents,0);assert.equal(quote.totalPriceCents,9000)
  const unselected=price([a,{...b,individualPackaging:false}])
  assert.equal(unselected.individualPackagingFeeCents,300)
+ const whole=price([a,{...line('pave-cake',1,{size:'8in'}),lineId:'round'}])
+ assert.equal(whole.individualPackagingFeeCents,300)
  const mixed=price([a,mochi('m','singles',{strawberry:10},1,true)])
  assert.equal(mixed.individualPackagingFeeCents,800)
 })

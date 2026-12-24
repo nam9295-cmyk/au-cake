@@ -127,7 +127,9 @@ test('historical removal, replacement, completion and clear do not resurrect Mil
  }
 })
 test('reselection links are provided only for cakes whose complete configuration is restored',()=>{
- assert.equal(renewalSelectionHref({lineId:'cup',offerId:'cupcake-half-dozen',quantity:2,finish:'vanilla-fresh-cream'}),null)
+ const link=renewalSelectionHref({lineId:'cup',offerId:'cupcake-half-dozen',quantity:2,finish:'vanilla-fresh-cream',individualPackaging:true})!
+ assert.match(link,/wrap=1/)
+ assert.match(render(link),/AUD 78\.00/)
  assert.equal(renewalSelectionHref({lineId:'lemon',offerId:'fresh-lemon-cupcakes-6',quantity:1,chocolateIcingCount:3}),null)
 })
 import {replaceRenewalLines} from '../src/lib/renewal-cart'

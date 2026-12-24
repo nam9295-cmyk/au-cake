@@ -17,7 +17,7 @@ export function BagLine({ language, line, linked, actions }: {
 }) {
   const [confirm, setConfirm] = useState(false)
   const { selection: item } = line
-  const name = productLabel(line.productId, language)
+  const name = productLabel(line, language)
   const ko = language === 'ko'
   const counts = item.mode === 'singles' ? item.flavourCounts : undefined
   const flavours = counts ? MOCHI_DISPLAY_FLAVOURS.filter(f => counts[f.id]) : []

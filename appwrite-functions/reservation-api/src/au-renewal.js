@@ -285,14 +285,18 @@ const roundFinishLabels = {
   "chocolate-whipped-cream": ["Chocolate Whipped Cream", "초코 생크림"],
   "vanilla-fresh-cream": ["Vanilla Whipped Cream", "바닐라 생크림"],
 };
-export function renewalFinishName(finish, language = "en", roundOfferId) {
+export function renewalFinishName(finish, language = "en", offerId) {
   const ko = language === "ko";
-  if (roundOfferId) {
-    const { finishBase, strawberries } = decodeRoundFinish(roundOfferId, finish);
+  if (offerId && Object.hasOwn(WHOLE_TOPPINGS, offerId)) {
+    const { finishBase, strawberries } = decodeRoundFinish(offerId, finish);
     const base = finishBase === "basic"
-      ? roundOfferId === "pave-cake" ? ["Pavé Ganache", "파베 가나슈"] : ["Classic", "클래식"]
+      ? offerId === "pave-cake" ? ["Pavé Ganache", "파베 가나슈"] : ["Classic", "클래식"]
       : roundFinishLabels[finishBase];
     return base[ko ? 1 : 0] + (strawberries ? (ko ? " + 생딸기" : " + Fresh Strawberries") : "");
+  }
+  if (offerId && ["cake", "cupcake"].includes(RENEWAL_OFFERS[offerId]?.family)) {
+    if (finish === "basic") return ko ? "클래식" : "Classic";
+    if (finish === "vanilla-fresh-cream") return ko ? "바닐라 생크림" : "Vanilla Whipped Cream";
   }
   if (finish === "chocolate-whipped-cream" || finish === "chocolate-whipped-cream-strawberries" ||
       finish === "chocolate-buttercream-strawberries") return renewalFinishName(finish, language, "pave-cake");
@@ -722,8 +726,8 @@ export function renewalLineSummary(line, { lines = [], language = "en" } = {}) {
     if (p.family === "lemon") details.push(ko
       ? `레몬 아이싱 ${p.pieces - s.chocolateIcingCount}개 / 다크 초콜릿 ${s.chocolateIcingCount}개 (박스당)`
       : `Lemon icing ${p.pieces - s.chocolateIcingCount} / Dark chocolate ${s.chocolateIcingCount} per box`);
-    const round = line.policyVersion === RENEWAL_CONTRACT && p.sizes;
-    const finish = round ? renewalFinishName(s.finish, language, s.offerId)
+    const currentCake = line.policyVersion === RENEWAL_CONTRACT && ["cake", "cupcake"].includes(p.family);
+    const finish = currentCake ? renewalFinishName(s.finish, language, s.offerId)
       : s.finish === "basic" ? null : renewalFinishName(s.finish, language);
     details.push(renewalSizeName(s.size, language), finish,
       s.chocolateType ? (s.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,

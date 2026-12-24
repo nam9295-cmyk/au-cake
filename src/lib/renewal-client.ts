@@ -1,7 +1,7 @@
 import { RENEWAL_PICKUP_POLICY_VERSION } from "../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import { executeReservationApi, type CustomerOrderTransport } from "./repository";
 import { parseRenewalProjection } from "../../appwrite-functions/reservation-api/src/au-renewal-reader.js";
-import { ALMOND_GIFT_BOX_ID, RENEWAL_CONTRACT } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { ALMOND_GIFT_BOX_ID, RENEWAL_CONTRACT, type RenewalLine } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { bookingPromoFields } from './booking-promo';
 import type { CardState } from './types';
 import { MARKET } from './market';
@@ -61,7 +61,7 @@ export async function renewalCapabilities() {
     clearTimeout(timer);
   }
 }
-type Receipt = { reservationNumber: string; pickupDate: string; pickupTime: string;
+type Receipt = { orderLines: RenewalLine[]; reservationNumber: string; pickupDate: string; pickupTime: string;
   subtotalCents: number; discountCents: number; individualPackagingFeeCents: number; totalPriceCents: number }
 function parseReceipt(value: unknown): Receipt {
   const row = parseRenewalProjection(value); // validates the saved lines and all cent amounts
