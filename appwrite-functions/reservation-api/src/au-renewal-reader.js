@@ -1,6 +1,7 @@
-// Decoder for the immutable October contract. Never use a future active price table here.
+// Rebuild each saved quote under its own immutable policy, including names and line order.
 import {
   isRenewalContract,
+  V3_CONTRACT,
   RENEWAL_MAX_BYTES,
   priceRenewalOrder,
   ALMOND_GIFT_BOX_ID,
@@ -52,7 +53,7 @@ export function readRenewalDocument(document) {
     const giftBox = payload.lines.find(line => line.productId === ALMOND_GIFT_BOX_ID);
     // Only an unversioned family receipt at the accepted $40 unit price used the
     // original all-food allocation. Never try alternative policies to make totals fit.
-    const legacyStoredFamilyGift = !marked && family && giftBox?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
+    const legacyStoredFamilyGift = payload.policyVersion === V3_CONTRACT && !marked && family && giftBox?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
     const expected = priceRenewalOrder(
       payload.lines.map((l) => l.selection),
       {

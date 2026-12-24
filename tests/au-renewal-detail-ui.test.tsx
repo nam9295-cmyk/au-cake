@@ -45,13 +45,14 @@ test("all AU product details expose click options, output steppers and a mobile 
 });
 test("size tiles use current prices, approved servings and only eligible cakes have four independent extras", () => {
   const pave = render("/cakes/pave-chocolate-cake");
-  for (const price of ["75.00", "107.00", "159.00", "11.40", "6.65", "9.50"])
+  for (const price of ["75.00", "107.00", "11.40", "6.65", "9.50"])
     assert.ok(pave.includes(price), price);
   assert.match(pave, /8–10/);
+  assert.doesNotMatch(pave, /AUD 159\.00/);
   const brownie = render("/cakes/brownie-cheesecake");
-  for (const price of ["82.00", "117.00", "168.00"])
+  for (const price of ["82.00", "117.00"])
     assert.ok(brownie.includes(price), price);
-  assert.doesNotMatch(brownie, /serves approx/);
+  assert.doesNotMatch(brownie, /serves approx|AUD 168\.00/);
   for (const card of Object.values(RENEWAL_CARDS).flat()) {
     const html = render(card.href);
     assert.equal(

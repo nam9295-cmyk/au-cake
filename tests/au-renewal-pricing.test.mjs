@@ -7,17 +7,18 @@ test('renewal contract is available separately from historical contracts', () =>
   assert.equal(typeof core.priceRenewalOrder, 'function')
 })
 test('all whole cake sizes use confirmed prices outside local preview', () => {
-  for (const [offerId, size, expected] of [['pave-cake','6in',7500],['pave-cake','8in',10700],['pave-cake','10in',15900],['brownie-whole','6in',8200],['brownie-whole','8in',11700],['brownie-whole','10in',16800]]) {
+  for (const [offerId, size, expected] of [['pave-cake','6in',7500],['pave-cake','8in',10700],['brownie-whole','6in',8200],['brownie-whole','8in',11700]]) {
     const quote = price([line(offerId,1,{size})],{})
     assert.equal(quote.totalPriceCents, expected)
     assert.equal(quote.lines[0].priceStatus,'confirmed')
-    if(offerId==='brownie-whole') assert.equal(price([line(offerId,2,{size,finish:'vanilla-fresh-cream'})],{}).totalPriceCents,2*(expected+({'6in':1000,'8in':1500,'10in':2000}[size])))
+    if(offerId==='brownie-whole') assert.equal(price([line(offerId,2,{size,finish:'vanilla-fresh-cream'})],{}).totalPriceCents,2*(expected+({'6in':1000,'8in':1500}[size])))
   }
   assert.equal(price([line('brownie-loaf',2,{finish:'vanilla-fresh-cream'})]).totalPriceCents,13600)
-  assert.throws(() => price([line('brownie-cupcakes-6')],{}), /PROVISIONAL_PRICE/)
+  assert.throws(() => price([line('brownie-cupcakes-6')],{}), /INVALID_PRODUCT/)
   assert.throws(() => price([line('cookie-six')]), /PRICE_UNAVAILABLE/)
 })
-test('brownie cupcake finish differs from gateau; packaging pools selected cupcake subtotal only', () => {
+test('v3 provisional brownie cupcake finishes and packaging remain readable', () => {
+  const price = lines => core.priceRenewalOrder(lines, { localPreview: true, contractVersion: 'au-renewal.2026-11.v3' })
   assert.equal(price([line('brownie-cupcakes-6',1,{individualPackaging:true})]).totalPriceCents,3900)
   assert.equal(price([line('brownie-cupcakes-12',1,{finish:'vanilla-fresh-cream',individualPackaging:true})]).totalPriceCents,8400)
   const lines=[line('brownie-cupcakes-6',1,{individualPackaging:true}),{...line('brownie-cupcakes-12',1,{finish:'vanilla-fresh-cream',individualPackaging:true}),lineId:'b'}]
@@ -34,7 +35,7 @@ test('seven-flavour gift boxes and singles keep compositions and charge only sel
   assert.equal(q.totalPriceCents,expected);assert.equal(q.lines[0].giftBoxCount,1);assert.equal(q.lines[0].physicalQuantity,4);assert.equal(q.individualPackagingFeeCents,0)
  }
  const mixed=price([mochi('a','gift-four',{strawberry:1,green_grape:1,banana:1,nama_chocolate:1},2),mochi('b','gift-four',{mango:2,butter_redbean:2}),mochi('c','singles',{nama_chocolate:3},1,true)],{})
- assert.equal(mixed.policyVersion,'au-renewal.2026-11.v3');assert.equal(mixed.totalPriceCents,13350)
+ assert.equal(mixed.policyVersion,core.RENEWAL_CONTRACT);assert.equal(mixed.totalPriceCents,13350)
  assert.deepEqual(mixed.lines.map(l=>l.giftBoxCount),[2,1,0]);assert.deepEqual(mixed.lines.map(l=>l.physicalQuantity),[8,4,3])
  assert.deepEqual(mixed.lines[0].flavourTotals,[2,2,0,2,0,2,0]);assert.equal(mixed.individualPackagingFeeCents,150)
  for(const n of [4,8,200]){
@@ -54,7 +55,7 @@ test('mochi rejects legacy modes, invalid counts, packaging combinations, overfl
 })
 test('only four cake parents qualify for separately counted five percent addons', () => {
   assert.equal(price([line('pave-cake',1,{size:'6in'}),{...line('addon-pave',1,{parentLineId:'a'}),lineId:'b'}]).totalPriceCents,8640)
-  for(const offer of ['cupcake-half-dozen','brownie-cupcakes-6','smore-6']) assert.throws(() => price([line(offer),{...line('addon-pave',1,{parentLineId:'a'}),lineId:'b'}]),/INVALID_ADDON_PARENT/)
+  for(const offer of ['cupcake-half-dozen','cupcake-dozen','smore-6']) assert.throws(() => price([line(offer),{...line('addon-pave',1,{parentLineId:'a'}),lineId:'b'}]),/INVALID_ADDON_PARENT/)
   assert.throws(() => price([line('addon-cream',1,{parentLineId:'missing'})]),/INVALID_ADDON_PARENT/)
 })
 test('fixed packs preserve physical units and never auto-convert quantities', () => {
@@ -76,12 +77,12 @@ test('updated document fixtures are executable confirmed or local-only contracts
    continue
   }
   assert.equal(price(selections,{localPreview:true,contractVersion:"au-renewal.2026-10.v2"}).totalPriceCents,c.total_cents,c.id)
-  if(c.scope==='LOCAL_PREVIEW_ONLY')assert.throws(()=>price(selections,{}),/PROVISIONAL_PRICE/)
+  if(c.scope==='LOCAL_PREVIEW_ONLY')assert.throws(()=>price(selections,{contractVersion:'au-renewal.2026-10.v2'}),/PROVISIONAL_PRICE/)
   else assert.equal(price(selections,{contractVersion:"au-renewal.2026-10.v2"}).totalPriceCents,c.total_cents,c.id)
  }
 })
 test('packaging exemption is before coupons and excludes unpacked cupcakes and all other goods',()=>{
- const a=line('brownie-cupcakes-6',1,{individualPackaging:true}),b={...line('cupcake-dozen',1,{finish:'vanilla-fresh-cream',individualPackaging:true}),lineId:'b'}
+ const a=line('fresh-lemon-cupcakes-6',1,{individualPackaging:true}),b={...line('cupcake-dozen',1,{finish:'vanilla-fresh-cream',individualPackaging:true}),lineId:'b'}
  const quote=price([a,b],{localPreview:true,reviewCoupon:{rewardPercent:10}})
  assert.equal(quote.subtotalCents,10000);assert.equal(quote.individualPackagingFeeCents,0);assert.equal(quote.totalPriceCents,9000)
  const unselected=price([a,{...b,individualPackaging:false}])

@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -510,7 +511,7 @@ test('admin submits integer basis points with reason and previews manual total',
 
 test('AU drawer clears the holiday closing time on a closed date and requires approval for a manual exception', async () => {
   const renewal = buildRenewalOrderData({
-    contractVersion: 'au-renewal.2026-11.v3', customerName: 'Test Buyer', customerPhone: '0412345678',
+    contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
     customerEmail: 'buyer@example.com', pickupDate: '2026-12-19', pickupTime: '21:00', privacyConsent: true,
     orderLines: [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }],
   }, { now: new Date('2026-12-18T00:00:00Z'), reservationNumber: 'TEST' })

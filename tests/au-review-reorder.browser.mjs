@@ -28,7 +28,7 @@ async (page) => {
         if (health === 'waiting') await pendingResponse
         return health === 'failed' ? unavailable() : success({
           enabled: health === 'open', preordersEnabled: true, weekendApproved: true,
-          contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: 'au-renewal-pickup.2026-10-14.v2',
+          contractVersion: 'au-renewal.2026-12.v4', pickupPolicyVersion: 'au-renewal-pickup.2026-10-14.v2',
         })
       }
       if (action === 'create-cake') { writes.push(data); return unavailable() }

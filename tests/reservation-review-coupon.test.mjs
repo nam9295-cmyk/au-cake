@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import { test } from 'node:test'
 import * as assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
@@ -1217,7 +1218,7 @@ for (const manual of [false, true]) {
     const db = createDatabaseDouble({ couponDocument: manual ? manualCoupon() : coupon() })
     const options = { now: new Date('2026-12-06T12:59:59Z'), runtimeConfig, chocolateWritesEnabled: true, renewalPolicy: { enabled: true } }
     const request = {
-      requestId, contractVersion: 'au-renewal.2026-11.v3', privacyConsent: true, expectedAlmondGiftBoxPriceCents: 4000,
+      requestId, contractVersion: RENEWAL_CONTRACT, privacyConsent: true, expectedAlmondGiftBoxPriceCents: 4000,
       customerName: cakeInput.customerName, customerPhone: cakeInput.customerPhone, customerEmail: cakeInput.customerEmail,
       pickupDate: '2026-12-09', pickupTime: '10:00', promoCode: manual ? manualCode : rawCode,
       orderLines: [{ lineId: 'gift', offerId: 'almond-triangle-gift-4x60g', quantity: 1 }],
@@ -1249,7 +1250,7 @@ for (const [label, couponDocument, code] of [
     const options = { now: new Date('2026-12-03T00:00:00Z'), runtimeConfig, renewalPolicy: { enabled: true } }
     const sticks = [6, 12].map(n => ({ lineId: `stick-${n}`, offerId: `smore-${n}`, quantity: 1 }))
     const request = {
-      requestId, contractVersion: 'au-renewal.2026-11.v3', privacyConsent: true,
+      requestId, contractVersion: RENEWAL_CONTRACT, privacyConsent: true,
       customerName: cakeInput.customerName, customerPhone: cakeInput.customerPhone, customerEmail: cakeInput.customerEmail,
       pickupDate: '2026-12-09', pickupTime: '10:00', promoCode: code, orderLines: sticks,
     }

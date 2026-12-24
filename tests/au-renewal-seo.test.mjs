@@ -51,7 +51,7 @@ test('SEO-06: every renewal share image matches the actual asset dimensions and 
 })
 test('SEO-08: shared Brownie canonical describes whole and loaf with their current prices',()=>{
  const p=pages['/cakes/brownie-cheesecake'];assert.match(p.title,/Whole.*Loaf/)
- for(const price of ['82.00','117.00','168.00','58.00'])assert.ok(p.fallbackHtml.includes(price),price)
+ for(const price of ['82.00','117.00','157.00','58.00'])assert.ok(p.fallbackHtml.includes(price),price)
  assert.match(p.fallbackHtml,/form=loaf/);assert.match(p.fallbackHtml,/form=whole/)
 })
 

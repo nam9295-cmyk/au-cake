@@ -45,11 +45,12 @@ test('cupcakes and lemon cake show the same before-discount packaging rule in bo
   assert.match(render(path,'ko'), /컵케이크와 레몬케이크의 할인 전 상품 금액 합계가 AUD 100 이상/)
  }
 })
-for(const language of ['en','ko'] as const) test(`whole cakes start mini, expose exclusive decorations and correct totals (${language})`,()=>{
- for(const [path,total] of [['/cakes/pave-chocolate-cake','45.00'],['/cakes/brownie-cheesecake','49.00']]) {
+for(const language of ['en','ko'] as const) test(`whole cakes start at 6 inches, expose exclusive decorations and correct totals (${language})`,()=>{
+ for(const [path,total] of [['/cakes/pave-chocolate-cake','75.00'],['/cakes/brownie-cheesecake','82.00']]) {
   const html=render(path,language)
   assert.ok(html.includes(`AUD ${total}`))
-  assert.match(html,language==='en'?/Mini 4 inch/:/미니 4인치/)
+  assert.match(html,language==='en'?/6 inch/:/6인치/)
+  assert.doesNotMatch(html, /Mini 4 inch|미니 4인치|10 inch|10인치/)
   assert.doesNotMatch(html, />Milk<|>밀크</)
  }
  const pave=render('/cakes/pave-chocolate-cake?size=6in&finish=fresh-strawberries&quantity=2',language)
@@ -81,19 +82,19 @@ test('retired Milk keeps other local and account items and requires explicit res
  assert.match(detail,/<button[^>]*disabled[^>]*>Add to bag/)
 })
 test('different whole cake sizes and finishes remain separate cart lines',()=>{
- const lines=addRenewalLines([],[{...good,lineId:'a',size:'4in',finish:'basic'},{...good,lineId:'b',size:'4in',finish:'vanilla-fresh-cream-strawberries'},{...good,lineId:'c',size:'8in',finish:'vanilla-fresh-cream-strawberries'}])
+ const lines=addRenewalLines([],[{...good,lineId:'a',size:'6in',finish:'basic'},{...good,lineId:'b',size:'6in',finish:'vanilla-fresh-cream-strawberries'},{...good,lineId:'c',size:'8in',finish:'vanilla-fresh-cream-strawberries'}])
  assert.equal(lines.length,3)
 })
-test('cart edit restores the complete cake selection rather than mini defaults',()=>{
- const html=render('/cakes/brownie-cheesecake?edit=good','en',[{...good,size:'10in',quantity:2,finish:'vanilla-fresh-cream-strawberries'}])
- assert.match(html,/AUD 456\.00/)
+test('cart edit restores the complete active cake selection',()=>{
+ const html=render('/cakes/brownie-cheesecake?edit=good','en',[{...good,size:'8in',quantity:2,finish:'vanilla-fresh-cream-strawberries'}])
+ assert.match(html,/AUD 314\.00/)
  assert.match(html,/Update bag/)
 })
 import {ProductDetailRows} from '../src/components/ProductDetailRows'
 import {CustomerOrderDetail} from '../src/components/CustomerOrderDetail'
 import {priceRenewalOrder} from '../appwrite-functions/reservation-api/src/au-renewal.js'
 test('lookup displays v3 topping names and historical Milk; account reorder asks to reselect Milk',()=>{
- const newLine=priceRenewalOrder([{...good,size:'4in',finish:'vanilla-fresh-cream-strawberries'}]).lines[0]
+ const newLine=priceRenewalOrder([{...good,size:'4in',finish:'vanilla-fresh-cream-strawberries'}],{contractVersion:'au-renewal.2026-11.v3'}).lines[0]
  const oldLine=priceRenewalOrder([milk],{contractVersion:'au-renewal.2026-10.v2'}).lines[0]
  for(const [line,expected] of [[newLine,/Vanilla Fresh Cream \+ Strawberries/],[oldLine,/Milk/]] as const) {
   const html=renderToStaticMarkup(<dl><ProductDetailRows reservation={line as never} language="en"/></dl>)

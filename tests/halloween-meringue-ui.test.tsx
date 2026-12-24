@@ -48,6 +48,6 @@ test('expired cart retains both products and provides removal guidance instead o
  assert.match(html,/<output>1<\/output>/);
  t.mock.timers.setTime(Date.parse('2026-10-28T00:00:00Z'));
  assert.match(render('/cart','en',true),/<output>2<\/output>/);
- assert.match(html,/Halloween Meringue Pops/);assert.match(html,/Pavé Whole Cake/);
+ assert.match(html,/Halloween Meringue Pops/);assert.match(html,/Signature Chocolate Gâteau · Round/);
  assert.match(html,/>Remove</);assert.doesNotMatch(html,/Send request|>Checkout/);
 });

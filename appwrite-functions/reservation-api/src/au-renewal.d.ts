@@ -1,4 +1,5 @@
-export const RENEWAL_CONTRACT: "au-renewal.2026-11.v3";
+export const RENEWAL_CONTRACT: "au-renewal.2026-12.v4";
+export const V3_CONTRACT: "au-renewal.2026-11.v3";
 export function isRenewalContract(value: unknown): boolean;
 export const RENEWAL_MAX_BYTES: number;
 export interface RenewalSelection {
@@ -26,6 +27,7 @@ export interface RenewalOffer {
   chocolate?: boolean;
   newProduct?: boolean;
   provisional?: boolean;
+  retired?: boolean;
   provisionalSizes?: string[];
   addon?: boolean;
   bundle?: boolean;
@@ -93,10 +95,12 @@ export function renewalLineSummary(line: RenewalLine, options?: { lines?: Renewa
 
 export const MOCHI_DISPLAY_FLAVOURS: typeof MOCHI_FLAVOURS;
 export function mochiFlavourName(id: string, language?: string): string;
-export function renewalProductName(line: { productId: string; productName: string }, language?: string): string;
+export function renewalProductName(line: { productId: string; productName: string; policyVersion?: string }, language?: string): string;
 
 export function wholeCakeToppingSurchargeCents(offerId: string, size: string, finish: string): number;
-export function renewalFinishName(finish: string, language?: string): string;
+export function encodeRoundFinish(offerId: string, finishBase: string, strawberries: boolean): string;
+export function decodeRoundFinish(offerId: string, finish: string): { finishBase: string; strawberries: boolean };
+export function renewalFinishName(finish: string, language?: string, roundOfferId?: string): string;
 export function renewalSizeName(size: string | undefined, language?: string): string | undefined;
 
 export function almondPackagingName(value: string, language?: string): string;

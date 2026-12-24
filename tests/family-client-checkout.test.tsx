@@ -52,7 +52,9 @@ test('cart: exact member envelope and guarded family payload fail the old writer
   const calls=wire(({action})=> action==='renewal-health'?success({contractVersion:RENEWAL_CONTRACT,pickupPolicyVersion,enabled:true,preordersEnabled:true,weekendApproved:true}):denied)
   await assert.rejects(createRenewalOrder({...cart,promoCode:inputCode},{customerAccount:'link'}), /PROMO_CODE_INVALID/)
   assert.deepEqual(calls.filter(c=>c.action==='create-cake'),[{action:'create-cake',data:{...cart,promoCode:canonical,familyPromoVersion:1},customerAccount:'link'}])
-  assert.doesNotThrow(()=>canonicalRenewalRequest({...cart,promoCode:''}))
+  const oldRequest = { ...cart, contractVersion: 'au-renewal.2026-11.v3', promoCode: '' }
+  assert.doesNotThrow(()=>canonicalRenewalRequest(oldRequest))
+  assert.throws(()=>canonicalRenewalRequest({...oldRequest, promoCode: canonical, familyPromoVersion: 1}), {code:'INVALID_REQUEST'})
   assert.throws(()=>canonicalRenewalRequest(calls.at(-1).data),{code:'INVALID_REQUEST'})
 })
 test('custom: preserve customer/pickup/lines; family payload fails old parser; receipt uses saved quote', {skip:!configuredAu}, async()=>{

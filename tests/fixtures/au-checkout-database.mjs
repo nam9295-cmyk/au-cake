@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { accountEnv, metadataDb } from './customer-account/metadata.mjs'
 import { AppwriteException } from '../reservation-sdk.mjs'
@@ -25,7 +26,7 @@ export const options = {
 export const card = { version: 1, method: 'stripe', fulfilment: 'pickup' }
 export function order(changes = {}) {
   return {
-    contractVersion: 'au-renewal.2026-11.v3', requestId: randomUUID(),
+    contractVersion: RENEWAL_CONTRACT, requestId: randomUUID(),
     customerName: 'Checkout Fixture', customerPhone: '0491570006', customerEmail: 'checkout@example.invalid',
     pickupDate: '2026-12-18', pickupTime: '12:00', privacyConsent: true, checkout: card,
     orderLines: [{ lineId: 'a', offerId: 'almond-triangle-6pack', quantity: 1 }],

@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildRenewalOrderData } from '../appwrite-functions/reservation-api/src/au-renewal-storage.js'
@@ -183,7 +184,7 @@ test('class customer booking receipt uses the parent email and includes both pac
 
 test('renewal and legacy AU customer receipts give payment instructions without changing delivery identities', () => {
   const reservation = buildRenewalOrderData({
-    contractVersion: 'au-renewal.2026-11.v3',
+    contractVersion: RENEWAL_CONTRACT,
     customerName: 'Alice Customer', customerEmail: 'alice@example.com', customerPhone: '0412345678',
     pickupDate: '2026-10-23', pickupTime: '09:00', privacyConsent: true,
     orderLines: [{ lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 }],

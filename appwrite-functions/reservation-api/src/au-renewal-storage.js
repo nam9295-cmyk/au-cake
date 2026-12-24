@@ -1,6 +1,7 @@
 import { canonicalCheckout } from './au-checkout.js';
 import {
   RENEWAL_CONTRACT,
+  V3_CONTRACT,
   isRenewalContract,
   ALMOND_GIFT_BOX_ID,
   almondGiftBoxPriceCents,
@@ -49,7 +50,7 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
     fail("INVALID_REQUEST");
   if (input.privacyConsent !== true || input.website) fail("CONSENT_REQUIRED");
   const hasCheckout = Object.hasOwn(input, "checkout");
-  if (hasCheckout && input.contractVersion !== RENEWAL_CONTRACT) fail("INVALID_CHECKOUT");
+  if (hasCheckout && ![RENEWAL_CONTRACT, V3_CONTRACT].includes(input.contractVersion)) fail("INVALID_CHECKOUT");
   const family = familyOrderInput(input);
   const promoCode = optionalText(input.promoCode, {
     max: 80,
@@ -75,7 +76,9 @@ export function canonicalRenewalRequest(input, { allowHistorical = false } = {})
     }),
     promoCode,
     ...(family ? { familyPromoVersion: 1 } : {}),
-    orderLines: normalizeRenewalLines(input.orderLines, { storedOnly: allowHistorical, contractVersion: input.contractVersion }).sort((a, b) =>
+    // The v3 card fingerprint used normal checkout defaults, unlike the
+    // bank transfer fingerprint which also accepts legacy stored selections.
+    orderLines: normalizeRenewalLines(input.orderLines, { storedOnly: allowHistorical && !hasCheckout, contractVersion: input.contractVersion }).sort((a, b) =>
       a.lineId.localeCompare(b.lineId),
     ),
   };
@@ -92,11 +95,21 @@ export function requireGiftCouponReader(input, quote) {
     fail("UNSUPPORTED_CONTRACT", 409);
   return quote;
 }
-export function buildRenewalOrderData(
-  input,
-  { now, reservationNumber, reviewCoupon, renewalPolicy = {} },
-) {
-  const request = canonicalRenewalRequest(input);
+export function buildRenewalOrderData(input, options) {
+  return buildOrder(input, canonicalRenewalRequest(input), options);
+}
+
+// Called only after authenticating a saved, unfinished card reservation.
+// Revalidate time-sensitive rules under its original policy, never write a
+// replacement reservation or return historical data to a new-order writer.
+export function assertStagedRenewalOrder(input, row, options) {
+  const request = canonicalRenewalRequest(input, { allowHistorical: true });
+  const checked = buildOrder(input, request, { ...options, reservationNumber: row.reservationNumber });
+  if (checked.totalPriceCents !== row.totalPriceCents || checked.orderLinesJson !== row.orderLinesJson)
+    fail("REQUEST_ID_CONFLICT", 409);
+}
+
+function buildOrder(input, request, { now, reservationNumber, reviewCoupon, renewalPolicy = {} }) {
   validateRenewalPickup(
     request.orderLines,
     request.pickupDate,
@@ -120,7 +133,7 @@ export function buildRenewalOrderData(
   } else if (input.expectedChristmasGiftSetPriceCents !== undefined) {
     fail("INVALID_REQUEST");
   }
-  const quote = priceRenewalOrder(request.orderLines, { reviewCoupon, now, familyDiscount: family ? familyDiscountCents : undefined });
+  const quote = priceRenewalOrder(request.orderLines, { contractVersion: request.contractVersion, reviewCoupon, now, familyDiscount: family ? familyDiscountCents : undefined });
   requireGiftCouponReader(input, quote);
   const first = quote.lines[0];
   const { lines, version, policyVersion, almondGiftCouponVersion, ...totals } = quote;

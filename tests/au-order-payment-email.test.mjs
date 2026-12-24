@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import { buildAuOrderPaymentEmail } from '../appwrite-functions/reservation-notification/src/au-order-payment-email.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -63,7 +64,7 @@ for (const [kind, build] of [['received', receipt], ['confirmed', confirmation]]
 test('AU renderer keeps canonical mixed-flavour boxes, multi-line quantities and stored discount audit', () => {
   const counts = values => ({ strawberry: 0, green_grape: 0, mango: 0, yakgwa: 0, banana: 0, butter_redbean: 0, nama_chocolate: 0, ...values })
   const row = buildRenewalOrderData({
-    contractVersion: 'au-renewal.2026-11.v3', customerName: base.customerName, customerEmail: base.customerEmail,
+    contractVersion: RENEWAL_CONTRACT, customerName: base.customerName, customerEmail: base.customerEmail,
     customerPhone: base.customerPhone, pickupDate: '2026-10-23', pickupTime: '09:00', privacyConsent: true,
     orderLines: [
       { lineId: 'cake', offerId: 'pave-cake', size: '6in', quantity: 1 },
@@ -77,7 +78,7 @@ test('AU renderer keeps canonical mixed-flavour boxes, multi-line quantities and
     for (const body of [p.text, p.html]) {
       assert.match(body, /4-piece gift box ×2 \(8 pieces\)/)
       assert.match(body, /Each box: Strawberry ×1 \/ Green Grape ×1 \/ Banana ×1 \/ Original ×1/)
-      assert.match(body, /Pavé Whole Cake/)
+      assert.match(body, /Signature Chocolate Gâteau · Round/)
       assert.ok(body.includes(`AUD ${(row.totalPriceCents / 100).toFixed(2)}`))
       assert.ok(body.includes(`AUD ${(row.discountCents / 100).toFixed(2)}`))
       assert.match(body, /Discount|할인/)

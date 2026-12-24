@@ -28,6 +28,8 @@ export async function renewalCapabilities() {
     undefined,
     (value: unknown) => {
       const row = value as Record<string, unknown>;
+      if (row && typeof row.contractVersion === "string" && row.contractVersion !== RENEWAL_CONTRACT)
+        throw new Error("UNSUPPORTED_CONTRACT");
       if (
         !row ||
         row.contractVersion !== RENEWAL_CONTRACT ||

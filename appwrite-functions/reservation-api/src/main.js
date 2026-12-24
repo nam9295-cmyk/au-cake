@@ -5,9 +5,9 @@ import {
 import { adminCheckout, checkoutFailure, isAdminCheckout, checkoutRequest, isCheckoutAction, stripeWebhook } from './au-checkout-stripe.js'
 import { activeAuClosureWindow, RENEWAL_PICKUP_POLICY_VERSION } from './au-renewal-pickup-policy.js'
 import { assertNotManualOrder } from './manual-order.js'
-import { RENEWAL_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
+import { RENEWAL_CONTRACT, V3_CONTRACT, isRenewalContract, MOCHI_FLAVOURS, RENEWAL_OFFERS } from './au-renewal.js'
 import { FAMILY_WRITES_ENABLED, familyOrderInput, assertFamilyOrderEligible } from './family-order-input.js'
-import { canonicalRenewalRequest, buildRenewalOrderData, requireGiftCouponReader } from './au-renewal-storage.js'
+import { canonicalRenewalRequest, assertStagedRenewalOrder, buildRenewalOrderData, requireGiftCouponReader } from './au-renewal-storage.js'
 import { AppwriteException, Client, Databases, ID, Query, Storage, Users } from 'node-appwrite'
 import {
   ReservationApiError,
@@ -133,7 +133,7 @@ async function getIdempotentDocument(databases, databaseId, collectionId, docume
 function cakeRequestFingerprint(input, runtimeConfig, access) {
   if (access) {
     return digestCakeRequestPayload({
-      ...canonicalRenewalRequest(input), ...access,
+      ...canonicalRenewalRequest(input, { allowHistorical: true }), ...access,
       expectedAlmondGiftBoxPriceCents: input.expectedAlmondGiftBoxPriceCents,
       expectedChristmasGiftSetPriceCents: input.expectedChristmasGiftSetPriceCents,
     }, runtimeConfig.reviewCouponHmacSecret, ReservationApiError)
@@ -373,10 +373,10 @@ export async function createCake(databases, input, {
   const card = input != null && Object.hasOwn(input, 'checkout')
   if (card) {
     requireCheckout(runtimeConfig)
-    if (input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('INVALID_CHECKOUT')
+    if (![RENEWAL_CONTRACT, V3_CONTRACT].includes(input.contractVersion)) throw new ReservationApiError('INVALID_CHECKOUT')
   } else if (checkoutGuestToken !== undefined) throw new ReservationApiError('INVALID_CHECKOUT')
   const family = familyOrderInput(input)
-  if (family && input.contractVersion !== RENEWAL_CONTRACT) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
+  if (family && ![RENEWAL_CONTRACT, V3_CONTRACT].includes(input.contractVersion)) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
   if (input && Object.hasOwn(input, 'orderLinesJson')) throw new ReservationApiError('MANUAL_ORDER_ADMIN_ONLY', 403)
   const documentId = documentIdForInput(input)
   const customerPhone = normalizeAustralianMobile(input?.customerPhone)
@@ -385,6 +385,8 @@ export async function createCake(databases, input, {
     databases, runtimeConfig.cakeDatabaseId, runtimeConfig.cakeReservationsId, documentId, customerPhone, 'customerPhone',
   )
   const existing = await findReservation()
+  const historical = isRenewalContract(input?.contractVersion) && input.contractVersion !== RENEWAL_CONTRACT
+  if (!existing && historical) throw new ReservationApiError('UNSUPPORTED_CONTRACT', 409)
   if (existing && (card !== (existing.checkoutMethod === 'stripe') ||
       (card && (existing.customerUserId || null) !== (verifiedCustomerUserId || null)))) {
     throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
@@ -402,11 +404,8 @@ export async function createCake(databases, input, {
       // A staged write may be resumed much later. Recheck availability, but
       // never replace the original quote with a new price or discount.
       if (renewalPolicy.enabled !== true) throw new ReservationApiError('RENEWAL_WRITES_DISABLED', 503)
-      const current = buildRenewalOrderData(input, { now, reservationNumber: row.reservationNumber, renewalPolicy })
-      assertOrderWritePolicy(current, smoreWritesEnabled, chocolateWritesEnabled)
-      if (current.totalPriceCents !== row.totalPriceCents || current.orderLinesJson !== row.orderLinesJson) {
-        throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
-      }
+      assertStagedRenewalOrder(input, row, { now, renewalPolicy })
+      assertOrderWritePolicy(row, smoreWritesEnabled, chocolateWritesEnabled)
     }
     return readCheckout(databases, runtimeConfig, access, row, input)
   }
@@ -420,7 +419,7 @@ export async function createCake(databases, input, {
       return replayCheckout(existing)
     }
     assertCustomerOrderReplayOwner(existing, verifiedCustomerUserId)
-    if (family && !existing.requestFingerprint) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
+    if ((family || historical) && !existing.requestFingerprint) throw new ReservationApiError('REQUEST_ID_CONFLICT', 409)
     if (Object.hasOwn(existing, 'requestFingerprint')) {
       requestFingerprint = cakeRequestFingerprint(input, runtimeConfig)
       assertMatchingRequestFingerprint(existing, requestFingerprint)

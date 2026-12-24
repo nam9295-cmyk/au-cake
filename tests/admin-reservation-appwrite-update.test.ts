@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import { test } from 'node:test'
 import { buildRenewalOrderData } from '../appwrite-functions/reservation-api/src/au-renewal-storage.js'
 import * as assert from 'node:assert/strict'
@@ -96,7 +97,7 @@ for (const lineCount of [1, 2]) {
       const stored = {
         $id: 'synthetic-renewal',
         ...buildRenewalOrderData({
-          contractVersion: 'au-renewal.2026-11.v3',
+          contractVersion: RENEWAL_CONTRACT,
           customerName: 'Synthetic Buyer', customerPhone: '0412345678', customerEmail: 'test@example.com',
           pickupDate: '2026-10-24', pickupTime: '12:00', privacyConsent: true,
           orderLines: [

@@ -1,3 +1,4 @@
+import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import { readFileSync } from "node:fs";
 import { ReservationDrawer } from "../src/ReservationDrawer";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
@@ -32,7 +33,7 @@ test("AU public copy and common notice match the approved calendar in both langu
 test("new order detail rendering retains actual product and size without altering a stored pickup appointment", () => {
   const doc = buildRenewalOrderData(
     {
-      contractVersion: "au-renewal.2026-11.v3",
+      contractVersion: RENEWAL_CONTRACT,
       customerName: "Test Buyer",
       customerPhone: "0412345678",
       customerEmail: "buyer@example.com",
@@ -66,7 +67,7 @@ test("new order detail rendering retains actual product and size without alterin
   );
   assert.match(drawer, /18:30/);
   assert.match(drawer, /09:00–13:00/);
-  assert.match(html, /Brownie Basque Whole Cake/);
+  assert.match(html, /Brownie Basque Cheesecake · Round/);
   assert.match(html, /6 inch/);
   assert.doesNotMatch(html, /Pave Chocolate Cake/);
   assert.equal(reservation.pickupDate, "2026-10-26");
@@ -81,7 +82,7 @@ test("frontend refuses capabilities from a server with a different pickup policy
       responseBody: JSON.stringify({
         ok: true,
         result: {
-          contractVersion: "au-renewal.2026-11.v3",
+          contractVersion: RENEWAL_CONTRACT,
           enabled: true,
           preordersEnabled: false,
           weekendApproved: true,
@@ -94,7 +95,7 @@ test("frontend refuses capabilities from a server with a different pickup policy
       responseBody: JSON.stringify({
         ok: true,
         result: {
-          contractVersion: "au-renewal.2026-11.v3",
+          contractVersion: RENEWAL_CONTRACT,
           pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
           enabled: false,
           preordersEnabled: false,
@@ -119,7 +120,7 @@ test("checkout distinguishes a timed-out health check, an API failure and a conf
     return {
       responseStatusCode: 200,
       responseBody: JSON.stringify({ ok: true, result: {
-        contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+        contractVersion: RENEWAL_CONTRACT, pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
         enabled: false, preordersEnabled: false, weekendApproved: true,
       } }),
     };
@@ -135,7 +136,7 @@ test("checkout distinguishes a timed-out health check, an API failure and a conf
 });
 
 test('Mochi lookup details show per-box contents separately from total pieces without irrelevant finish', () => {
- const doc=buildRenewalOrderData({contractVersion:'au-renewal.2026-11.v3',customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'private-line-id',offerId:'mochi',mode:'gift-four',quantity:2,flavourCounts:{strawberry:2,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:2}}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
+ const doc=buildRenewalOrderData({contractVersion:RENEWAL_CONTRACT,customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-10-23',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'private-line-id',offerId:'mochi',mode:'gift-four',quantity:2,flavourCounts:{strawberry:2,green_grape:0,mango:0,yakgwa:0,banana:0,butter_redbean:0,nama_chocolate:2}}]},{now:new Date('2026-10-20T00:00:00Z'),reservationNumber:'VG-TEST',renewalPolicy:{preordersEnabled:true}})
  const reservation=toReservation({...doc,$id:'fixture'} as never)
  const html=renderToStaticMarkup(<OrderDetailRows reservation={reservation} language="en" />)
  assert.match(html,/Each box/);assert.match(html,/Strawberry ×2, Original ×2/)
@@ -146,7 +147,7 @@ test('Mochi lookup details show per-box contents separately from total pieces wi
 
 test("admin drawer keeps the stored Mandarin and Amande labels alongside the current seven-flavour schema", () => {
   const base = buildRenewalOrderData({
-    contractVersion: "au-renewal.2026-11.v3", customerName: "Test Buyer",
+    contractVersion: RENEWAL_CONTRACT, customerName: "Test Buyer",
     customerPhone: "0412345678", customerEmail: "buyer@example.com",
     pickupDate: "2026-12-18", pickupTime: "12:00", privacyConsent: true,
     orderLines: [{ lineId: "current", offerId: "mochi", mode: "gift-four", quantity: 2,
@@ -169,7 +170,7 @@ test("admin drawer keeps the stored Mandarin and Amande labels alongside the cur
 
 test("admin retains an approved 12:40 appointment alongside weekend slots through 13:00", () => {
   const doc = buildRenewalOrderData({
-    contractVersion: "au-renewal.2026-11.v3", customerName: "Test Buyer",
+    contractVersion: RENEWAL_CONTRACT, customerName: "Test Buyer",
     customerPhone: "0412345678", customerEmail: "buyer@example.com",
     pickupDate: "2026-10-24", pickupTime: "12:00", privacyConsent: true,
     orderLines: [{ lineId: "fixture", offerId: "brownie-whole", size: "6in", quantity: 1 }],
@@ -212,7 +213,7 @@ test("holiday and temporary closure notices appear before and through each windo
 });
 
 test('health preserves date and interval exceptions and rejects malformed policy data', async t => {
-  const health = { contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+  const health = { contractVersion: RENEWAL_CONTRACT, pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
     enabled: true, preordersEnabled: true, weekendApproved: true, closedDates: ['2027-01-09'],
     closedIntervals: { '2027-01-08': [{start: '09:00', end: '11:30'}] } }
   t.mock.method(functions, 'createExecution', async () => ({responseStatusCode: 200, responseBody: JSON.stringify({ok:true,result:health})}))
@@ -233,7 +234,7 @@ test('only the latest health check changes the calendar, retry and focus recheck
   const pending = []
   t.mock.method(functions, 'createExecution', () => new Promise((resolve, reject) => pending.push({resolve,reject})))
   const complete = (enabled: boolean) => ({responseStatusCode: 200, responseBody: JSON.stringify({ok:true,result:{
-    contractVersion:'au-renewal.2026-11.v3', pickupPolicyVersion:RENEWAL_PICKUP_POLICY_VERSION,
+    contractVersion:RENEWAL_CONTRACT, pickupPolicyVersion:RENEWAL_PICKUP_POLICY_VERSION,
     serverNow:'2027-01-07T00:00:00Z', enabled, preordersEnabled:true, weekendApproved:true,
   }})})
   const choice = {date:'2027-01-08',time:'12:00'}
@@ -255,4 +256,17 @@ test('only the latest health check changes the calendar, retry and focus recheck
   pending[3].resolve(complete(true))
   await page.flush()
   assert.deepEqual(page.render().pickup.slot.selection,choice)
+})
+
+test('a stale November server preserves the checkout by refusing the write at the health check', async t => {
+  const calls: string[] = []
+  t.mock.method(functions, 'createExecution', async ({ body }: { body: string }) => {
+    calls.push(JSON.parse(body).action)
+    return { responseStatusCode: 200, responseBody: JSON.stringify({ ok: true, result: {
+      contractVersion: 'au-renewal.2026-11.v3', pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+      enabled: true, preordersEnabled: true, weekendApproved: true,
+    } }) }
+  })
+  await assert.rejects(createRenewalOrder({}), /UNSUPPORTED_CONTRACT/)
+  assert.deepEqual(calls, ['renewal-health'])
 })

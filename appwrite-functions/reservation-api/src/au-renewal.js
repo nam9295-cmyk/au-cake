@@ -27,11 +27,12 @@ export function isChristmasGiftSetPromoActive(now = new Date()) {
   return now.getTime() >= Date.parse(CHRISTMAS_GIFT_SET_START) && now.getTime() < Date.parse(CHRISTMAS_GIFT_SET_END);
 }
 
-export const RENEWAL_CONTRACT = "au-renewal.2026-11.v3";
+export const RENEWAL_CONTRACT = "au-renewal.2026-12.v4";
+export const V3_CONTRACT = "au-renewal.2026-11.v3";
 const OCTOBER_CONTRACT = "au-renewal.2026-10.v2";
 const HISTORICAL_CONTRACT = "au-renewal.2026-10.v1";
 export function isRenewalContract(value) {
-  return value === RENEWAL_CONTRACT || value === OCTOBER_CONTRACT || value === HISTORICAL_CONTRACT;
+  return value === RENEWAL_CONTRACT || value === V3_CONTRACT || value === OCTOBER_CONTRACT || value === HISTORICAL_CONTRACT;
 }
 export const RENEWAL_MAX_BYTES = 60000;
 const fail = (code) => {
@@ -45,8 +46,13 @@ export function safeAmount(n) {
 const sum = (values) =>
   values.reduce((a, b) => safeAmount(a + safeAmount(b)), 0);
 const offer = (name, price, pieces = 1, extra = {}) =>
-  Object.freeze({ name, price, pieces, ...extra });
-export const RENEWAL_OFFERS = Object.freeze({
+  Object.freeze({ name, price, pieces, ...extra,
+    ...(extra.sizes && { sizes: Object.freeze(extra.sizes) }),
+    ...(extra.finishes && { finishes: Object.freeze(extra.finishes) }),
+  });
+// Keep the original product names, default dark chocolate and provisional
+// cupcake options for byte-for-byte validation of November receipts.
+const V3_OFFERS = Object.freeze({
   "fresh-lemon-cupcakes-6": offer("Lemon Cake · 6", 3600, 6, { family: "lemon" }),
   "fresh-lemon-cupcakes-8": offer("Lemon Cake · 8", 4500, 8, { family: "lemon" }),
   "fresh-lemon-cupcakes-12": offer("Lemon Cake · 12", 6500, 12, { family: "lemon" }),
@@ -166,6 +172,18 @@ export const RENEWAL_OFFERS = Object.freeze({
     addon: true,
   }),
 });
+export const RENEWAL_OFFERS = Object.freeze({
+  ...V3_OFFERS,
+  "pave-cake": offer("Signature Chocolate Gâteau · Round", 7500, 1, {
+    family: "cake", sizes: { "6in": 7500, "8in": 10700 },
+  }),
+  "brownie-whole": offer("Brownie Basque Cheesecake · Round", 8200, 1, {
+    family: "cake", sizes: { "6in": 8200, "8in": 11700 },
+  }),
+  // Keep the catalogue references for saved selections and discontinued links.
+  "brownie-cupcakes-6": Object.freeze({ ...V3_OFFERS["brownie-cupcakes-6"], retired: true }),
+  "brownie-cupcakes-12": Object.freeze({ ...V3_OFFERS["brownie-cupcakes-12"], retired: true }),
+});
 export function isKeepsake(id) {
   return RENEWAL_OFFERS[id]?.family === "keepsake";
 }
@@ -192,9 +210,16 @@ const HISTORICAL_WHOLE_SIZES = Object.freeze({
   "brownie-whole": Object.freeze({ "6in": 8200, "8in": 11700, "10in": 16800 }),
 });
 function offerForPolicy(offerId, contractVersion) {
-  const current = RENEWAL_OFFERS[offerId];
-  if (contractVersion !== RENEWAL_CONTRACT && (current?.almondTriangle || ["smore-bouquet", "dot-cake", "christmas-gift-set", "keepsake"].includes(current?.family))) return undefined;
-  if (contractVersion === RENEWAL_CONTRACT || !HISTORICAL_WHOLE_SIZES[offerId]) return current;
+  if (contractVersion === RENEWAL_CONTRACT) {
+    if (!Object.hasOwn(RENEWAL_OFFERS, offerId)) return undefined;
+    const offer = RENEWAL_OFFERS[offerId];
+    return offer.retired ? undefined : offer;
+  }
+  if (!Object.hasOwn(V3_OFFERS, offerId)) return undefined;
+  const current = V3_OFFERS[offerId];
+  if (contractVersion === V3_CONTRACT) return current;
+  if (current.almondTriangle || ["smore-bouquet", "dot-cake", "christmas-gift-set", "keepsake"].includes(current.family)) return undefined;
+  if (!Object.hasOwn(HISTORICAL_WHOLE_SIZES, offerId)) return current;
   return {
     ...current,
     sizes: contractVersion === HISTORICAL_CONTRACT && offerId === "brownie-whole"
@@ -202,7 +227,7 @@ function offerForPolicy(offerId, contractVersion) {
     ...(contractVersion === HISTORICAL_CONTRACT && offerId === "brownie-whole" ? { provisionalSizes: ["8in", "10in"] } : {}),
   };
 }
-const WHOLE_TOPPINGS = Object.freeze({
+const V3_TOPPINGS = Object.freeze({
   "pave-cake": Object.freeze({
     basic: Object.freeze({"4in":0,"6in":0,"8in":0,"10in":0}),
     "fresh-strawberries": Object.freeze({"4in":1000,"6in":1800,"8in":3000,"10in":4500}),
@@ -213,13 +238,64 @@ const WHOLE_TOPPINGS = Object.freeze({
     "vanilla-fresh-cream-strawberries": Object.freeze({"4in":1500,"6in":2500,"8in":4000,"10in":6000}),
   }),
 });
+// The keys are the wire values. Both directions of the style picker and
+// pricing use this same finite set. Each surcharge is the complete amount.
+const plain = { "6in": 0, "8in": 0 };
+const gateauBerries = { "6in": 1800, "8in": 3000 };
+const WHOLE_TOPPINGS = {
+  "pave-cake": {
+    basic: plain,
+    "fresh-strawberries": gateauBerries,
+    "chocolate-buttercream": plain,
+    "chocolate-buttercream-strawberries": gateauBerries,
+    "chocolate-whipped-cream": plain,
+    "chocolate-whipped-cream-strawberries": gateauBerries,
+  },
+  "brownie-whole": {
+    basic: plain,
+    "vanilla-fresh-cream": { "6in": 1000, "8in": 1500 },
+    "vanilla-fresh-cream-strawberries": { "6in": 2500, "8in": 4000 },
+  },
+};
+function toppingPrices(table, offerId, finish) {
+  if (typeof offerId !== "string" || typeof finish !== "string" ||
+      !Object.hasOwn(table, offerId) || !Object.hasOwn(table[offerId], finish)) fail("INVALID_FINISH");
+  return table[offerId][finish];
+}
 export function wholeCakeToppingSurchargeCents(offerId, size, finish) {
-  if (!Object.hasOwn(WHOLE_TOPPINGS, offerId) || !Object.hasOwn(WHOLE_TOPPINGS[offerId], finish)) fail("INVALID_FINISH");
-  const prices = WHOLE_TOPPINGS[offerId][finish];
-  if (!Object.hasOwn(prices, size)) fail("INVALID_SIZE");
+  const prices = toppingPrices(WHOLE_TOPPINGS, offerId, finish);
+  if (typeof size !== "string" || !Object.hasOwn(prices, size)) fail("INVALID_SIZE");
   return prices[size];
 }
-export function renewalFinishName(finish, language = "en") {
+export function decodeRoundFinish(offerId, finish) {
+  toppingPrices(WHOLE_TOPPINGS, offerId, finish);
+  const finishBase = finish === "fresh-strawberries" ? "basic" : finish.replace(/-strawberries$/, "");
+  return { finishBase, strawberries: finishBase !== finish };
+}
+export function encodeRoundFinish(offerId, finishBase, strawberries) {
+  if (typeof strawberries !== "boolean" || decodeRoundFinish(offerId, finishBase).strawberries)
+    fail("INVALID_FINISH");
+  if (!strawberries) return finishBase;
+  const finish = finishBase === "basic" ? "fresh-strawberries" : finishBase + "-strawberries";
+  toppingPrices(WHOLE_TOPPINGS, offerId, finish);
+  return finish;
+}
+const roundFinishLabels = {
+  "chocolate-buttercream": ["Chocolate Buttercream", "초코 버터크림"],
+  "chocolate-whipped-cream": ["Chocolate Whipped Cream", "초코 생크림"],
+  "vanilla-fresh-cream": ["Vanilla Whipped Cream", "바닐라 생크림"],
+};
+export function renewalFinishName(finish, language = "en", roundOfferId) {
+  const ko = language === "ko";
+  if (roundOfferId) {
+    const { finishBase, strawberries } = decodeRoundFinish(roundOfferId, finish);
+    const base = finishBase === "basic"
+      ? roundOfferId === "pave-cake" ? ["Pavé Ganache", "파베 가나슈"] : ["Classic", "클래식"]
+      : roundFinishLabels[finishBase];
+    return base[ko ? 1 : 0] + (strawberries ? (ko ? " + 생딸기" : " + Fresh Strawberries") : "");
+  }
+  if (finish === "chocolate-whipped-cream" || finish === "chocolate-whipped-cream-strawberries" ||
+      finish === "chocolate-buttercream-strawberries") return renewalFinishName(finish, language, "pave-cake");
   const names = {
     basic: ["Basic", "기본"],
     "fresh-strawberries": ["Fresh Strawberries", "딸기 추가"],
@@ -276,6 +352,10 @@ export function mochiFlavourName(id, language = "en") {
 }
 export function renewalProductName(line, language = "en") {
   const product = RENEWAL_OFFERS[line.productId];
+  if (line.policyVersion === RENEWAL_CONTRACT && language === "ko") {
+    if (line.productId === "pave-cake") return "시그니처 초콜릿 갸또 · 원형";
+    if (line.productId === "brownie-whole") return "브라우니 바스크 치즈케이크 · 원형";
+  }
   if (isChristmasGiftSet(line.productId) && language === "ko") return `크리스마스 선물세트 · ${product.pieces}세트`;
   if (isKeepsake(line.productId) && language === "ko")
     return line.productId === "hogirl-keyring" ? "호걸이 키링" : "천연 광목 복주머니 파우치";
@@ -342,7 +422,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       fail("INVALID_LINE_ID");
     ids.add(input.lineId);
     const p = offerForPolicy(input.offerId, contractVersion);
-    if (!Object.hasOwn(RENEWAL_OFFERS, input.offerId) || !p)
+    if (!p)
       fail("INVALID_PRODUCT");
     if (!Number.isSafeInteger(input.quantity) || input.quantity < 1)
       fail("INVALID_QUANTITY");
@@ -367,8 +447,8 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       line.size = input.size;
     } else if (input.size !== undefined) fail("INVALID_SIZE");
     const finish = input.finish ?? "basic";
-    if (contractVersion === RENEWAL_CONTRACT && Object.hasOwn(WHOLE_TOPPINGS, input.offerId)) {
-      wholeCakeToppingSurchargeCents(input.offerId, input.size, finish);
+    if (p.sizes && (contractVersion === RENEWAL_CONTRACT || contractVersion === V3_CONTRACT)) {
+      toppingPrices(contractVersion === V3_CONTRACT ? V3_TOPPINGS : WHOLE_TOPPINGS, input.offerId, finish);
     } else if (
       p.finishes
         ? !Object.hasOwn(p.finishes, finish)
@@ -383,7 +463,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       if (!Number.isSafeInteger(count) || count < 0 || count > p.pieces) fail("INVALID_FINISH");
       line.chocolateIcingCount = count;
     } else if (input.chocolateIcingCount !== undefined) fail("INVALID_FINISH");
-    if (contractVersion === RENEWAL_CONTRACT && input.offerId === "pave-cake" && input.chocolateType === "milk") fail("INVALID_CHOCOLATE_TYPE");
+    if (contractVersion === V3_CONTRACT && input.offerId === "pave-cake" && input.chocolateType === "milk") fail("INVALID_CHOCOLATE_TYPE");
     if (
       input.chocolateType !== undefined &&
       (!["dark", "milk"].includes(input.chocolateType) ||
@@ -456,8 +536,10 @@ export function priceRenewalOrder(
       : p.finishes
         ? p.finishes[selection.finish]
         : p.price;
-    if (contractVersion === RENEWAL_CONTRACT && Object.hasOwn(WHOLE_TOPPINGS, selection.offerId))
+    if (p.sizes && contractVersion === RENEWAL_CONTRACT)
       unitPriceCents += wholeCakeToppingSurchargeCents(selection.offerId, selection.size, selection.finish);
+    else if (p.sizes && contractVersion === V3_CONTRACT)
+      unitPriceCents += V3_TOPPINGS[selection.offerId][selection.finish][selection.size];
     else if (p.cream && selection.finish === "vanilla-fresh-cream")
       unitPriceCents += 1000;
     if (selection.offerId === CHRISTMAS_GIFT_SET_SINGLE) {
@@ -519,7 +601,7 @@ export function priceRenewalOrder(
       .filter(
         (l) =>
           l.individualPackaging &&
-          ["cupcake", "lemon"].includes(RENEWAL_OFFERS[l.productId].family),
+          ["cupcake", "lemon"].includes(offerForLine(l).family),
       )
       .map((l) => l.subtotalCents),
   );
@@ -535,7 +617,7 @@ export function priceRenewalOrder(
   let discountBasisCents = 0;
   let excludesSaleGift = false;
   if (familyDiscount) {
-    if (reviewCoupon || contractVersion !== RENEWAL_CONTRACT) fail("PROMO_CODE_INVALID");
+    if (reviewCoupon || (contractVersion !== RENEWAL_CONTRACT && contractVersion !== V3_CONTRACT)) fail("PROMO_CODE_INVALID");
     // Start at each eligible food line’s net price (including any add-on
     // savings); packaging is calculated separately. Round once per order.
     const includeLegacyAlmond = storedOnly && legacyStoredFamilyGift;
@@ -581,7 +663,7 @@ export function priceRenewalOrder(
       ranked[i].l.discountCents++;
   }
   const lines = base.map((l) => {
-    const p = RENEWAL_OFFERS[l.productId];
+    const p = offerForLine(l);
     l.individualPackagingFeeCents =
       l.individualPackaging &&
       !(["cupcake", "lemon"].includes(p.family) && eligibleSubtotal >= 10000)
@@ -617,7 +699,7 @@ export function priceRenewalOrder(
   };
 }
 function offerForLine(line) {
-  return RENEWAL_OFFERS[line.productId];
+  return offerForPolicy(line.productId, line.policyVersion);
 }
 // Read-only presentation: never serialize these labels back into order snapshots.
 export function renewalLineSummary(line, { lines = [], language = "en" } = {}) {
@@ -640,7 +722,10 @@ export function renewalLineSummary(line, { lines = [], language = "en" } = {}) {
     if (p.family === "lemon") details.push(ko
       ? `레몬 아이싱 ${p.pieces - s.chocolateIcingCount}개 / 다크 초콜릿 ${s.chocolateIcingCount}개 (박스당)`
       : `Lemon icing ${p.pieces - s.chocolateIcingCount} / Dark chocolate ${s.chocolateIcingCount} per box`);
-    details.push(renewalSizeName(s.size, language), s.finish === "basic" ? null : renewalFinishName(s.finish, language),
+    const round = line.policyVersion === RENEWAL_CONTRACT && p.sizes;
+    const finish = round ? renewalFinishName(s.finish, language, s.offerId)
+      : s.finish === "basic" ? null : renewalFinishName(s.finish, language);
+    details.push(renewalSizeName(s.size, language), finish,
       s.chocolateType ? (s.chocolateType === "milk" ? (ko ? "밀크" : "Milk") : (ko ? "다크" : "Dark")) : null,
       `×${line.quantity}`, line.physicalQuantity > line.quantity ? (isChristmasGiftSet(s.offerId) ? `${line.physicalQuantity}${ko ? "세트" : " sets"}` : `${line.physicalQuantity} pieces`) : null);
   }

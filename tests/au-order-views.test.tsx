@@ -81,12 +81,12 @@ test('sample bag quantity and fulfilment use integer-cent totals', () => {
 })
 
 test('editing keeps the parent in place, updates strawberry pricing and removes only linked extras', () => {
-  const cake = { lineId: 'cake', offerId: 'pave-cake', quantity: 1, size: '4in', chocolateType: 'dark', finish: 'fresh-strawberries' }
+  const cake = { lineId: 'cake', offerId: 'pave-cake', quantity: 1, size: '6in', finish: 'fresh-strawberries' }
   const extra = { lineId: 'extra', parentLineId: 'cake', offerId: 'addon-cream', quantity: 1 }
   const later = initialBag('/cart')
-  assert.equal(previewQuote([cake])?.totalPriceCents, 5500)
-  const larger = { ...cake, size: '6in' }
-  assert.equal(previewQuote([larger])?.totalPriceCents, 9300)
+  assert.equal(previewQuote([cake])?.totalPriceCents, 9300)
+  const larger = { ...cake, size: '8in' }
+  assert.equal(previewQuote([larger])?.totalPriceCents, 13700)
   const updated = replaceGroup([cake, ...later], [larger, extra])
   assert.deepEqual(updated, [larger, extra, ...later])
   assert.equal(previewQuote(updated)?.lines[1].discountCents, 35)
