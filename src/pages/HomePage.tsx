@@ -9,7 +9,7 @@ import { AU_PUBLIC_NAV } from '../lib/au-public-navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { HomeCustomerStories } from '../components/CustomerStories'
-import { AuRedesignHeader } from '../components/AuRedesignChrome'
+import { AuBusinessLine, AuRedesignHeader } from '../components/AuRedesignChrome'
 import { AuHeroVideo } from '../components/AuHeroVideo'
 import { HomePage as LegacyHomePage } from './LegacyHomePage'
 import serviceAssets from '../content/au-service-assets.json'
@@ -413,6 +413,7 @@ function AuHomePage({
           >
             INSTAGRAM @verygood_syd
           </a>
+          <AuBusinessLine />
           <small>© 2026 VERYGOOD</small>
         </div>
       </footer>

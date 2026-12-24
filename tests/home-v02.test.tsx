@@ -3,28 +3,39 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { HomePage } from '../src/pages/HomePage'
-import { AuRedesignHeader } from '../src/components/AuRedesignChrome'
+import { AuRedesignFooter, AuRedesignHeader } from '../src/components/AuRedesignChrome'
 import { AuLanguageProvider } from '../src/components/AuLanguage'
 import { getSeoConfig } from '../src/lib/seo'
 import homeCopy from '../src/content/au-home-v02.json'
 import { getAuHomeBest, getAuHomeCollections } from '../src/lib/au-home'
 
-const render = (element: React.ReactNode) =>
+const render = (element: React.ReactNode, language: 'en' | 'ko' = 'en') =>
   renderToStaticMarkup(
-    <AuLanguageProvider language="en" setLanguage={() => {}}>
+    <AuLanguageProvider language={language} setLanguage={() => {}}>
       {element}
     </AuLanguageProvider>,
   )
-const home = () =>
+const home = (language: 'en' | 'ko' = 'en') =>
   render(
     <HomePage
-      language="en"
+      language={language}
       setLanguage={() => {}}
       navigate={() => {}}
       navigateToCake={() => {}}
       cartItemCount={2}
     />,
+    language,
   )
+
+for (const language of ['en', 'ko'] as const) {
+  test(`AU home and storefront footers show the business name and ABN once (${language})`, () => {
+    for (const html of [home(language), render(<AuRedesignFooter />, language), render(<AuRedesignFooter pickupOnPage />, language)]) {
+      const footer = html.match(/<footer class="(?:rd-footer au-v02-footer|au-redesign-footer)">[\s\S]*?<\/footer>/)?.[0] ?? ''
+      assert.ok(footer.includes('verygood chocolate · ABN 84 144 047 411'))
+      assert.equal(html.match(/ABN/g)?.length, 1)
+    }
+  })
+}
 
 test('home places custom cake and private class menus directly after the product collection', () => {
   const html = home()

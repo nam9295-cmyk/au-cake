@@ -26,6 +26,7 @@ test('the shared shell chooses a footer for public routes outside the self-conta
   assert.doesNotMatch(footer, /Pre-arranged Melrose Park pick-up|settings\.storeAddress/)
   assert.match(footer, /navigate\('reserve'\)/)
   assert.match(footer, /<a href="\/reviews"[\s\S]*navigate\('reviews'\)/)
+  assert.match(footer, /<span>verygood chocolate<\/span>[\s\S]*?·[\s\S]*?<span>ABN 84 144 047 411<\/span>/)
   assert.match(footer, /© \{new Date\(\)\.getFullYear\(\)\} verygood chocolate/)
 })
 
