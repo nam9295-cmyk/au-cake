@@ -665,6 +665,11 @@
   border: 1px solid #dce5df; min-width: 0; font-size: 13px; text-decoration: none;
 }
 .cake-styles .cake-detail-option img { width: 100%; height: auto; aspect-ratio: 1.65; object-fit: cover; }
+.cake-families .cake-styles img { height: clamp(60px, 7vw, 96px); object-fit: contain; }
+.renewal-detail :is(.cake-detail-option, .au-pave-quantity button, .au-fold summary) { scroll-margin-block: 100px; }
+@media (min-width: 1100px) and (min-height: 800px) {
+  .renewal-detail .au-pave-hero:has(#cake-style) .renewal-product-media { position: sticky; top: 90px; }
+}
 .cake-styles .cake-detail-option span { font-size: 12px; line-height: 1.3; }
 .cake-styles a:hover { border-color: var(--au-green, #205b49); }
 #cake-style { scroll-margin-top: 104px; }

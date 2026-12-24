@@ -11,6 +11,8 @@ import { mount } from './family-client-mount.jsx'
 import { AuLanguageContext } from '../src/lib/au-language'
 import { CustomerAccountContext, disabledCustomerAccount } from '../src/lib/customer-account-context'
 import { offerCard, saveCheckoutDraft } from '../src/lib/customer-checkout-draft'
+import { cardCakeLabels } from '../src/features/au-checkout/products'
+import { priceRenewalOrder } from '../appwrite-functions/reservation-api/src/au-renewal'
 import * as client from '../src/lib/renewal-client'
 import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal'
 import { RENEWAL_PICKUP_POLICY_VERSION } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy'
@@ -165,7 +167,7 @@ test('changing the payment radio never breaks an account sign-in draft or persis
   const account = { ...disabledCustomerAccount, enabled: true, registerCheckout(read) { capture = read } }
   const cart = { checkoutOwner: 'guest', owner: 'guest', ready: true, isCurrent: () => true,
     renewalLines: [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }],
-    lines: [], paveReselectionLines: [], almondReselectionLines: [] }
+    lines: [], cakeReselectionLines: [], paveReselectionLines: [], almondReselectionLines: [] }
   const { readCustomerCart } = await import('../src/lib/customer-cart-storage')
   const { RENEWAL_CART_KEY } = await import('../src/lib/renewal-cart')
   const saved = JSON.stringify({version:1,lines:cart.renewalLines})
@@ -292,7 +294,7 @@ async function checkoutReturn(t, owner = 'guest') {
   assert.equal(saveCheckoutDraft(sessionStorage, draft).ok, true)
   window.location = new URL(checkoutCallbackTarget(sessionStorage,flowId) + '&lang=en', 'http://localhost')
   let cart = { checkoutOwner:owner, owner, ready:true, isCurrent:()=>true, renewalLines,
-    lines:[], paveReselectionLines:[], almondReselectionLines:[], guestAlreadyImported:false }
+    lines:[], cakeReselectionLines:[], paveReselectionLines:[], almondReselectionLines:[], guestAlreadyImported:false }
   let capture
   const account = { ...disabledCustomerAccount, enabled:true, registerCheckout(read) { capture=read } }
   if (owner !== 'guest') account.state = {status:'authenticated', identity:{profile:{name:'Member',phone:'0400000000',contactEmail:'member@example.invalid'}}}
@@ -354,4 +356,18 @@ test('a guest draft cannot authorize a member restore by copying a matching acco
   const { loadOrderDraft } = await import('../src/features/au-checkout/renewal-draft')
   saveCheckoutDraft(sessionStorage, {...draft, cartSignature:'user:member\n'+draft.cartSignature})
   assert.notEqual(loadOrderDraft('user:member').status, 'restored')
+})
+
+test('card return labels distinguish the submitted finishes after cart cleanup without storing contact or pricing', () => {
+  const lines = ['chocolate-buttercream', 'chocolate-whipped-cream-strawberries'].map((finish,i) =>
+    ({ offerId: 'pave-cake', size: '6in', quantity: 1, lineId: 'private-line-' + i, finish }))
+  const labels = cardCakeLabels(priceRenewalOrder(lines))
+  lines[0].finish = 'basic'
+  assert.equal(labels.en.length, 2)
+  assert.match(labels.en[0], /Round.*6.*Chocolate Buttercream.*× 1/)
+  assert.match(labels.en[1], /Chocolate Whipped Cream.*Fresh Strawberries/)
+  assert.match(labels.ko[0], /초코 버터크림/)
+  assert.match(labels.ko[1], /초코 생크림.*딸기/)
+  assert.doesNotMatch(JSON.stringify(labels), /AUD|private-line-|@|checkoutGuestToken/)
+  assert.deepEqual(cardCakeLabels(priceRenewalOrder([{lineId: 'b', offerId: 'smore-6',quantity:1}])), {en:[],ko:[]})
 })

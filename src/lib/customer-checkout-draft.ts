@@ -121,6 +121,7 @@ type Draft = Awaited<ReturnType<CardTransport['createCardOrder']>> & {
   owner: string
   checkoutGuestToken?: string
   lines: RenewalSelection[]
+  cakeLabels?: { en: string[]; ko: string[] }
   displayedCents: number
   approved: boolean
   approval?: string
@@ -210,7 +211,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
   // A single owner lock covers read, status, synchronous cart journal append
   // and acknowledgement. Another tab always re-reads after acquiring the lock.
   const run = useCallback(async (command: 'check' | 'continue' | 'dismiss' | 'create' | 'retry' | 'clear-unanswered',
-    submission?: { input: Input; displayedCents: number; member: boolean; matchesCart: () => boolean }, expected?: Draft) => {
+    submission?: { input: Input; displayedCents: number; member: boolean; matchesCart: () => boolean; cakeLabels?: Draft['cakeLabels'] }, expected?: Draft) => {
     if (!current() || locked.current) return
     locked.current = true
     setWorking(true)
@@ -284,6 +285,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
             throw error
           })
           draft = { ...saved, owner, checkoutGuestToken: token, lines: input.orderLines,
+            ...(submission.cakeLabels?.en.length ? { cakeLabels: submission.cakeLabels } : {}),
             pickup: { date: input.pickupDate, time: input.pickupTime },
             displayedCents, approved: saved.payableCents === displayedCents }
           if (draft.approved) draft.approval = orderIdentity(draft)
@@ -396,7 +398,7 @@ export function useCardCheckout(cart: ReturnType<typeof useCart>, client: CardTr
     check: () => run('check'),
     resume: () => run(panel?.state === 'expired' ? 'retry' : 'continue', undefined, panel?.draft),
     dismiss: () => run(panel?.unanswered ? 'clear-unanswered' : 'dismiss', undefined, panel?.draft),
-    submit: (input: Input, displayedCents: number, member: boolean, matchesCart: () => boolean = () => true) =>
-      run('create', { input, displayedCents, member, matchesCart }),
+    submit: (input: Input, displayedCents: number, member: boolean, matchesCart: () => boolean = () => true, cakeLabels?: Draft['cakeLabels']) =>
+      run('create', { input, displayedCents, member, matchesCart, cakeLabels }),
   }
 }

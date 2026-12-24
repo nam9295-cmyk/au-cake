@@ -67,6 +67,7 @@ test('home places custom cake and private class menus directly after the product
 test('Two cake families show all five style links and keep enquiries separate', () => {
   const html = home()
   assert.ok(html.includes('id="home-tab-keepsakes"'))
+  assert.ok(html.includes('/products/details/cupcakes/hero-480.webp'))
   assert.match(html, /href="\/keepsakes"[^>]*>GIFTS &amp; EXTRAS/)
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Cakes/)
   assert.equal((html.match(/<section[^>]*id="au-collection"[\s\S]*?<\/section>/)?.[0].match(/data-home-product=/g) || []).length, 2)

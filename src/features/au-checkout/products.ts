@@ -68,6 +68,21 @@ export function productLabel(item: string | RenewalLine, language: Language) {
   return card.ko + ' · ' + offer.pieces + '개입'
 }
 
+// The card API returns the final amount without item details. Keep only
+// display labels from the submitted quote when the cart snapshot is cleared.
+export function cardCakeLabels(quote: RenewalQuote) {
+  const cakes = quote.lines.filter(line => ['cake', 'cupcake'].includes(RENEWAL_OFFERS[line.productId]?.family ?? ''))
+  const labels = (language: Language) => cakes.map(line => {
+    const { size, finish, chocolateType } = line.selection
+    const chocolate = chocolateType === 'dark' ? (language === 'ko' ? '다크' : 'Dark')
+      : chocolateType === 'milk' ? (language === 'ko' ? '밀크' : 'Milk') : undefined
+    return [productLabel(line, language), renewalSizeName(size, language),
+      renewalFinishName(finish ?? 'basic', language, line.productId), chocolate]
+      .filter(Boolean).join(' · ') + ' × ' + line.quantity
+  })
+  return { en: labels('en'), ko: labels('ko') }
+}
+
 export function defaultItem(offerId: string, lineId: string): RenewalSelection {
   const offer = RENEWAL_OFFERS[offerId]
   const base = { offerId, lineId, quantity: 1 }

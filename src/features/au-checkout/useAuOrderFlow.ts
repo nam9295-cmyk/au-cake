@@ -6,6 +6,7 @@ import { offerCard, useCardCheckout, saveCheckoutDraft, acknowledgeCheckoutResum
 import { isAppwriteConfigured } from "../../lib/appwrite";
 import { halloweenMeringueAvailable, isHalloweenMeringue } from "../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 import { useChristmasGiftSetPromo } from "../../lib/use-gift-promotions";
+import { cardCakeLabels } from './products'
 import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, priceRenewalOrder } from "../../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { activeAuClosureWindow } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import { renewalPickupSlots, sydneyDateValue } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
@@ -320,7 +321,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
         await card.submit(input, quote.totalPriceCents, member, () => {
           try { return cart.isCurrent() && signature === currentBagSignature(owner, lines); }
           catch { return false; }
-        });
+        }, cardCakeLabels(quote));
         return;
       }
       const receipt = await card.guardTransfer(async () => {

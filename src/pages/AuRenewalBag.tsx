@@ -80,6 +80,8 @@ function Bag(props: BagProps) {
       <section className="au-card-status">
         {draft && <dl className="detail-list">
           <div><dt>{t('Booking number', '예약 번호')}</dt><dd>{draft.reservationNumber}</dd></div>
+          {Array.isArray(draft.cakeLabels?.[language]) && draft.cakeLabels[language].map((label, index) =>
+            typeof label === 'string' && <div key={index}><dt>{t('Cake', '케이크')}</dt><dd>{label}</dd></div>)}
           {review && <div><dt>{t('Displayed total', '표시 금액')}</dt><dd>{formatAudCents(draft.displayedCents)}</dd></div>}
           {review && <div><dt>{t('Difference', '차액')}</dt><dd>{draft.payableCents < draft.displayedCents ? '−' : '+'}{formatAudCents(Math.abs(draft.payableCents - draft.displayedCents))}</dd></div>}
           {draft.pickup && <div><dt>{t('Pickup', '픽업')}</dt><dd>{draft.pickup.date} · {draft.pickup.time}<small className="au-address">{auPickupLocation(draft.pickup.date).address}</small></dd></div>}

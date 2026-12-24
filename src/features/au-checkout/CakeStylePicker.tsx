@@ -9,7 +9,7 @@ function StyleTile({ style, active, href }: { style: CakeStyle; active?: boolean
   const { language } = useAuLanguage()
   return <a className={'cake-detail-option' + (active ? ' is-selected' : '')}
     aria-current={active ? 'page' : undefined} href={href}>
-    <img src={style.card.image} alt="" width="144" height="108" />
+    <img src={style.card.id === 'gateau-cupcakes' ? '/products/details/cupcakes/hero-480.webp' : style.card.image} alt="" width="144" height="108" />
     <strong>{style[language]}</strong>
     <span>{stylePrice(style, language)}</span>
   </a>

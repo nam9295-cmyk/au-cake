@@ -7,6 +7,31 @@ import { RENEWAL_CARDS } from '../appwrite-functions/reservation-api/src/au-rene
 import { checkoutDb, options, order } from './fixtures/au-checkout-database.mjs'
 import { createCake, lookupCake } from '../appwrite-functions/reservation-api/src/main.js'
 
+import history from './fixtures/au-renewal-v3-menu.json' with { type: 'json' }
+import { auBookingLocation } from '../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
+import { renewalLineSummary } from '../appwrite-functions/reservation-api/src/au-renewal.js'
+
+// Only the projected totals and labels leave this in-memory fixture.
+async function replay(name, language) {
+  const { input, document, attempt } = history[name]
+  const store = checkoutDb()
+  await store.createDocument({ collectionId: 'reservations', documentId: document.$id, data: document })
+  if (attempt) await store.createDocument({ collectionId: 'au_payments', documentId: attempt.$id, data: attempt })
+  const previous = store.writes.length
+  const result = await lookupCake(store, { reservationNumber: document.reservationNumber, phone: input.customerPhone })
+  const config = { ...options.runtimeConfig, market: 'AU', reviewCouponHmacSecret: Buffer.alloc(32, 1).toString('base64url') }
+  const opts = { ...options, runtimeConfig: config, now: new Date('2027-02-10T00:00:00Z') }
+  const receipt = await createCake(store, input, opts)
+  const fresh = checkoutDb()
+  const rejected = await createCake(fresh, input, { ...opts, now: options.now })
+    .then(() => false, err => /UNSUPPORTED_CONTRACT/.test(err.message))
+  return {
+    total: result.totalPriceCents, replay: receipt.totalPriceCents, discount: result.discountCents,
+    lines: result.orderLines.map(line => renewalLineSummary(line, { lines: result.orderLines, language })),
+    pickup: auBookingLocation(result.pickupDate).address, rejected, writes: store.writes.length - previous + fresh.writes.length,
+  }
+}
+
 const port = Number(process.argv[2] ?? 0)
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Expected a loopback port')
 const pages = new Set(['/cakes','/chocolates','/keepsakes','/celebrate','/cart','/reserve','/lookup','/admin-fixture','/fixture-reset',
@@ -18,7 +43,7 @@ const db = checkoutDb(), input = order()
 const receipt = await createCake(db, input, options)
 const lookup = await lookupCake(db, { reservationNumber: receipt.reservationNumber, phone: input.customerPhone })
 const { outputFiles } = await build({
-  entryPoints: ['tests/fixtures/au-card-browser.tsx'], bundle: true, write: false, outdir: 'memory', jsx: 'automatic',
+  entryPoints: ['tests/fixtures/au-card-browser.tsx'], bundle: true, write: false, outdir: 'memory', jsx: 'automatic', publicPath: '/', assetNames: 'fixture-assets/[name]-[hash]',
   define: {
     'import.meta.env': JSON.stringify({ VITE_MARKET: 'AU', VITE_ADMIN_EMAILS: 'admin@example.invalid', VITE_RESERVATION_API_MODE: 'all', VITE_AU_STRIPE_CHECKOUT_ENABLED: 'true',
       VITE_APPWRITE_ENDPOINT: 'https://mock.invalid/v1', VITE_APPWRITE_PROJECT_ID: 'fixture', VITE_APPWRITE_CAKE_DATABASE_ID: 'fixture' }),
@@ -28,6 +53,7 @@ const { outputFiles } = await build({
   loader: { '.jpg': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' },
   plugins: [{ name: 'local-assets', setup(b) {
     b.onResolve({ filter: /^\// }, ({ path }) => ({ path, external: true }))
+    b.onLoad({filter: /\/src\/assets\/options\/[^/]+\.webp$/}, ({path}) => ({loader:'file', contents:readFileSync(path)}))
     b.onLoad({filter: /\.css$/}, ({path}) => ({loader:'css',
       contents:readFileSync(path,'utf8').replace(/@import\s+url\(['"]https:[^'"]+['"]\);/g,'')}))
     b.onLoad({filter: /\/RenewalPaymentNotice\.tsx$/}, ({path}) => ({loader:'tsx',
@@ -43,9 +69,14 @@ const server = createServer((req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
-  const asset = outputFiles.find(f => '/' + f.path.split('/').pop() === path)
+  const historical = path.match(/^\/fixture-history\/(large|mini|family)\/(en|ko)$/)
+  if (historical) {
+    res.setHeader('Content-Type', 'application/json')
+    return replay(historical[1], historical[2]).then(summary => res.end(JSON.stringify(summary)), reject)
+  }
+  const asset = outputFiles.find(f => f.path === resolve('memory' + path))
   if (asset) {
-    res.setHeader('Content-Type', path.endsWith('.css') ? 'text/css' : 'text/javascript')
+    res.setHeader('Content-Type', types[extname(path)] ?? (path.endsWith('.css') ? 'text/css' : 'text/javascript'))
     return res.end(asset.contents)
   }
   if (path === '/fixture-reset') {

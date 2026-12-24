@@ -28,7 +28,7 @@ import { RENEWAL_PICKUP_POLICY_VERSION } from '../../appwrite-functions/reservat
 const query = new URLSearchParams(location.search)
 const params = { user: query.get('user') || sessionStorage.getItem('fixture-user') || '',
   language: query.get('lang') || sessionStorage.getItem('fixture-language') || 'en' }
-if (location.pathname === '/cakes' && ['en','ko'].includes(params.language)) sessionStorage.setItem('fixture-language',params.language)
+if (query.has('lang') && ['en','ko'].includes(params.language)) sessionStorage.setItem('fixture-language',params.language)
 const initial = [{ lineId: 'one', offerId: 'almond-triangle-6pack', quantity: 1 }]
 const seed = 'fixture-seeded'
 if (location.pathname === '/cart' && query.has('seed') && !localStorage.getItem(seed)) {
@@ -99,6 +99,7 @@ functions.createExecution = async ({ body }) => {
     }
     if (data.promoCode && data.promoCode !== 'FOXKIWI7Q2MK') return {responseStatusCode:400,responseBody:JSON.stringify({ok:false,code:'PROMO_CODE_INVALID'})}
     if (data.promoCode) mock.coupons++
+    mock.submitted = data.orderLines
     mock.validInput = data.customerName === 'Test Name' && data.customerPhone === '0491570006' &&
       data.customerEmail === 'test@example.invalid' && data.privacyConsent && data.website === ''
   }
@@ -174,6 +175,7 @@ export function Contents({ language, setLanguage }) {
   }
   useLayoutEffect(() => {
     mock.offerCoupon = () => setPromo('FOXKIWI7Q2MK')
+    mock.lines = cart.renewalLines
     mock.quantities = cart.renewalLines.map(line => line.quantity)
     mock.add = async () => {
       await cart.addRenewal(initial)

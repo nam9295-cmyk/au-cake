@@ -36,7 +36,7 @@ async function check(p, quantities, bank = false) {
       .replace(document.querySelector('input[value=stripe]:checked')?.closest('.au-payment')?.innerText || '', '')),
     calls: mock.calls.filter(action => action !== 'renewal-health'),
     redirects: mock.redirects, invalidAuth: mock.invalidAuth, second: mock.secondAttempt,
-    quantities: mock.quantities, overflow: document.documentElement.scrollWidth > innerWidth + 1,
+    focuses: mock.focuses, quantities: mock.quantities, overflow: document.documentElement.scrollWidth > innerWidth + 1,
     leak: JSON.stringify([localStorage, sessionStorage, location.href, document.body.innerText]).includes('G'.repeat(43)),
   }))
   assert.equal(state.bank, bank)
@@ -55,7 +55,7 @@ async function choose(p) {
   await snap(p)
   await p.click('.au-picker .au-primary', { label:'Applying pickup time' })
 }
-async function checkout(p) {
+export async function checkout(p) {
   await p.waitForSelector('.au-bag .au-action button')
   assert.equal(await p.evaluate(() => location.pathname === '/cart' && !document.forms.length), true)
   if (!await p.evaluate(() => document.querySelector('.au-compact span')?.textContent.includes('·'))) await choose(p)
@@ -65,7 +65,7 @@ async function checkout(p) {
   await wait(p, () => location.pathname === '/reserve' && !!document.querySelector('form.au-checkout-form'))
   await snap(p)
 }
-async function contact(p) {
+export async function contact(p) {
   await snap(p)
   await p.fill('input[name=name]', 'Test Name')
   await snap(p)
@@ -75,7 +75,7 @@ async function contact(p) {
   await snap(p)
   await p.click('input[name=privacy]', { label: 'Accepting mock order consent' })
 }
-async function submit(p) {
+export async function submit(p) {
   await snap(p)
   await p.evaluate(() => {
     mock.testing = true
@@ -146,7 +146,7 @@ export async function journey(p, peer, origin) {
   await wait(p, () => mock.redirects === 1)
   assert.ok(!(await check(p)).calls.includes('checkout-retry'))
   for (const [state, text] of [['unknown', 'Checking your payment'], ['uncertain', 'Checking your payment'], ['needs_reconciliation', 'contact the store'], ['expired', 'Try payment again']]) {
-    await p.goto(origin + '/cart?checkout=success&state=' + state)
+    await p.goto(origin + '/cart?checkout=success&lang=en&state=' + state)
     await wait(p, () => mock.calls.includes('checkout-status'))
     await until(p, text)
     if (state !== 'expired') assert.ok(!await p.evaluate(() => /Resume payment|Try payment again/.test(document.body.innerText)))
@@ -184,7 +184,7 @@ export async function journey(p, peer, origin) {
   await p.waitForSelector('input[value=stripe]')
   await check(p, [1], true)
   await size(p, 1366)
-  await p.goto(origin + '/cart?user=a&checkout=cancel')
+  await p.goto(origin + '/cart?user=a&checkout=cancel&lang=en')
   await until(p, 'Resume payment')
   await check(p, [1])
   await p.evaluate(() => {
@@ -307,7 +307,7 @@ async function product(p, origin, width, lang, capture = async () => {}) {
   await click(p, '.au-times button >> nth=3', 'Selecting a morning slot')
   await capture('calendar')
   await click(p, '.au-picker .au-primary', 'Saving the pickup preference')
-  await click(p, 'loc=href:/cakes/pave-chocolate-cake', 'Opening the Pavé cake')
+  await click(p, '.cake-families article[data-au-product="gateau"] > a', 'Opening the Pavé cake')
   await wait(p, () => location.pathname === '/cakes/pave-chocolate-cake' && !!document.querySelector('.au-compact span'))
   await capture('pave')
   const purchase = width < 768 ? '.au-pave-sticky-order' : '.au-detail-purchase'
@@ -439,6 +439,12 @@ export async function concurrent(p, peer, origin) {
   await checkout(peer)
   await contact(peer)
   await click(peer,'input[value=stripe]','Selecting card in peer tab')
+  // Moving between managed tabs can refocus either page. Each focus is
+  // allowed one read-only status refresh, never another checkout start.
+  for (const tab of [p,peer]) await tab.evaluate(() => {
+    mock.focuses = 0
+    window.addEventListener('focus', () => { mock.focuses++ })
+  })
   await p.evaluate(() => { mock.waitCreate = true })
   await submit(p)
   await wait(p, () => !!mock.releaseCreate)
@@ -446,8 +452,16 @@ export async function concurrent(p, peer, origin) {
   await p.evaluate(() => mock.releaseCreate())
   await wait(p, () => mock.redirects === 1)
   await until(peer,'Resume payment')
-  assert.equal((await check(p,[1])).calls.filter(c => c === 'create-cake').length,1)
-  assert.deepEqual((await check(peer,[1])).calls,['checkout-status'])
+  const primary = await check(p,[1])
+  const secondary = await check(peer,[1])
+  assert.deepEqual(primary.calls.slice(0,3),['checkout-guest-access','create-cake','checkout-start'])
+  assert.equal(primary.redirects,1)
+  assert.equal(secondary.redirects,0)
+  assert.equal(secondary.calls[0],'checkout-status')
+  for (const [tab, count] of [[primary,3],[secondary,1]]) {
+    const extra = tab.calls.slice(count)
+    assert.ok(extra.length <= tab.focuses && extra.every(call => call === 'checkout-status'))
+  }
   // Unload both documents and re-enter from the persistent store.
   await peer.goto(origin+'/fixture-reset')
   await p.goto(origin+'/fixture-reset')
@@ -462,7 +476,7 @@ export async function concurrent(p, peer, origin) {
 
 export async function captureFlow(p,peer,origin,width,lang,directory) {
   assert.ok([360,390,430,768,1440].includes(width) && ['en','ko'].includes(lang))
-  if (directory) assert.match(directory,/^\/tmp\/au-checkout-p2-ego\/$/)
+  if (directory) assert.match(directory,/^\/tmp\/(?:au-checkout-p2-ego|au-menu-p25-ego\/step2)\/$/)
   const capture = async name => {
     await snap(p)
     const metrics = await p.evaluate(async section => {
