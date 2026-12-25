@@ -401,8 +401,26 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
 }
 .renewal-detail .au-pave-photo-labels { align-items: start; overflow-wrap: anywhere; }
 .renewal-detail .au-pave-purchase {
+  --option-inset: 24px;
+  gap: 28px;
   @media (min-width: 1100px) { position: sticky; top: 88px; }
-  .au-pave-fieldset legend { color: #1F5A46; text-transform: uppercase; }
+  > fieldset > legend, > .renewal-stepper-field > span {
+    color: var(--green);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: .065em;
+    text-transform: uppercase;
+  }
+  > fieldset > legend { width: 100%; margin-bottom: 14px; }
+  /* A native legend interrupts a fieldset border. Put the rule above the full-width legend. */
+  > .au-pave-fieldset + .au-pave-fieldset > legend,
+  > h2:has(+ .renewal-cup-pack),
+  > .renewal-stepper-field {
+    border-top: 1px solid #E8E4E5;
+    padding-top: var(--option-inset);
+  }
   .au-compact {
     padding-block: 6px;
     margin: 0;
@@ -424,6 +442,10 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   }
   .au-detail-purchase { display: grid; gap: 12px; }
   @media (max-width: 767px) {
+    --option-inset: 20px;
+    gap: 24px;
+    > fieldset > legend, > .renewal-stepper-field > span { font-size: 12.5px; }
+    > fieldset > legend { margin-bottom: 12px; }
     .au-detail-purchase { display: none; }
   }
 }

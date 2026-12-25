@@ -309,7 +309,6 @@
 .renewal-extra-card strong { font-size: 13px; }
 .renewal-extra-card .renewal-stepper-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .renewal-extra-card .renewal-stepper-field { justify-content: center; }
-.renewal-detail .renewal-cup-pack { padding-bottom: 20px; border-bottom: 1px solid #dce5df; }
 .renewal-page .mochi-builder { border: 0; padding: 0; }
 .mochi-flavours { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 .mochi-flavour { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr auto; align-items: start; border: 1px solid #dce5df; padding: 10px; gap: 10px; }
@@ -674,6 +673,7 @@
 .cake-styles a:hover { border-color: var(--au-green, #205b49); }
 #cake-style { scroll-margin-top: 104px; }
 .renewal-detail .au-pave-purchase .au-pave-size-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.renewal-detail .cake-finishes { row-gap: 0; }
 .renewal-detail .cake-finishes .cake-berries {
   display: flex; align-items: center; flex-direction: row; flex-wrap: wrap;
   margin-top: 12px; gap: 10px; min-height: 56px; cursor: pointer;
