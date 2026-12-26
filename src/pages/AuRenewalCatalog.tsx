@@ -35,7 +35,7 @@ import { useEffect, useState } from "react";
 import { useCart, useOptionalCart } from "../CartProvider";
 import { useAuLanguage } from "../lib/au-language";
 import {
-  RENEWAL_CARDS, DISPLAY_GROUPS, SMORE_STYLES, collectionHref,
+  RENEWAL_CARDS, DISPLAY_GROUPS, MENU_NAV, SMORE_STYLES, collectionHref,
   cakeFamilyFor,
   HALLOWEEN_MERINGUE_CARD,
   halloweenMeringueAvailable,
@@ -69,7 +69,11 @@ function cardPrice(card: RenewalCard, ko = false) {
     ? ""
     : `${p.sizes ? (ko ? "기본가 " : "From ") : ""}${formatAudCents(p.price)}`;
 }
-function useCatalogPickup(offerId?: string, editId?: string | null) {
+function useCatalogPickup({ offerId, editId, category }: {
+  offerId?: string
+  editId?: string | null
+  category?: keyof typeof RENEWAL_CARDS
+}) {
   const cart = useOptionalCart();
   const { language, t } = useAuLanguage();
   const lines = (cart?.renewalLines ?? []).filter(item => !editId || (item.lineId !== editId && item.parentLineId !== editId));
@@ -82,6 +86,7 @@ function useCatalogPickup(offerId?: string, editId?: string | null) {
   const pickupDate = choice?.date ?? today;
   return { label, pickupDate,
     summary: <div className="au-checkout"><FulfilmentBar language={language} compact={!!offerId} location={pickupLocation}
+      showDeliveryComingSoon={!!category && MENU_NAV.some(link => link.href === `/${category}`)}
       value={{mode: 'pickup', pickup: choice}} availability={pickup} editing={editingTime} setEditing={setEditingTime}
       onChange={value => { if (cart?.isCurrent()) select(value.pickup); }} onRetry={retry} /></div>,
     notice: pickup.kind === 'open' && <AuPickupNotice language={language} driver showAddress={false} today={today} pickupDate={pickupDate} />,
@@ -95,7 +100,7 @@ export function RenewalCollection({
 }) {
   const { language, t } = useAuLanguage();
   const seasonalAvailable = useHalloweenAvailability();
-  const pickup = useCatalogPickup();
+  const pickup = useCatalogPickup({ category });
   const cards = category === "cakes" && seasonalAvailable
     ? [HALLOWEEN_MERINGUE_CARD] : category === "cakes" ? [] : DISPLAY_GROUPS[category];
   return (
@@ -220,7 +225,7 @@ function Product({ card }: { card: RenewalCard }) {
     [size, setSize] = useState(editLine?.size || params.get("size") || "6in"),
     [finish, setFinish] = useState(editLine?.finish || params.get("finish") || "basic"),
     [chocolateType, setChocolate] = useState(editLine?.chocolateType || params.get("chocolateType") || "dark");
-  const pickup = useCatalogPickup(offerId, editId);
+  const pickup = useCatalogPickup({ offerId, editId });
   const [quantity, setQuantity] = useState(() => restoreQuantity(initialOffer, editLine?.quantity || params.get("quantity") || 1));
   const [chocolateIcingCount, setChocolateIcingCount] = useState(0);
   const [lemonPackaging, setLemonPackaging] = useState(false);
@@ -797,7 +802,7 @@ function Product({ card }: { card: RenewalCard }) {
 function MochiProduct({ card }: { card: RenewalCard }) {
   const { t, language } = useAuLanguage(),
     cart = useCart();
-  const pickup = useCatalogPickup("mochi");
+  const pickup = useCatalogPickup({ offerId: "mochi" });
   return (
     <main className="renewal-page renewal-detail au-product-detail">
       <a href="/chocolates">{t("Back to collection", "상품 목록")}</a>

@@ -5,6 +5,9 @@ import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { AuRenewalShop } from '../src/pages/AuRenewalShop'
+import { FulfilmentBar } from '../src/features/au-checkout/FulfilmentBar'
+import { pickupAvailability } from '../src/features/au-checkout/availability'
+import { PreviewFulfilment } from '../src/dev/au-checkout/PreviewFulfilment'
 import { CartProvider } from '../src/CartProvider'
 import { AuLanguageContext } from '../src/lib/au-language'
 import { DEFAULT_SETTINGS } from '../src/lib/constants'
@@ -205,7 +208,45 @@ test("keepsake-only checkout explains exclusions and offers a coupon field only 
   assert.ok(mixed.includes("A$14.50"))
 })
 
-test('AU collection and detail share pickup only and the approved date-aware storefront', t => {
+test('only the three AU menu collections offer a delivery teaser, with pickup selected even during closure', t => {
+  outsideClosure(t)
+  for (const closed of [false, true]) {
+    if (closed) t.mock.timers.setTime(Date.parse('2026-12-24T00:00:00Z'))
+    for (const language of ['en', 'ko'] as const) {
+      const ko = language === 'ko'
+      for (const path of ['/cakes', '/chocolates', '/keepsakes']) {
+        const html = renderCheckout(language, path)
+        const bar = html.match(/<section[^>]*class="au-fulfilment\b[^"]*"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
+        assert.match(bar, /role="group"/, path)
+        const choices = [...bar.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/gs)]
+        assert.deepEqual(choices.map(([, pressed]) => pressed), ['true', 'false'])
+        assert.match(choices[0][2], ko ? /픽업/ : /Pickup/)
+        assert.match(choices[1][2], ko ? /배달.*Coming soon/ : /Delivery.*Coming soon/)
+        if (closed) assert.match(bar, ko ? /임시 휴무/ : /Temporary closure/)
+        else assert.match(bar, ko ? /픽업 시간 확인/ : /Check pickup times/)
+        assert.doesNotMatch(bar, /Switch to pickup|픽업으로 보기|Postcode|우편번호/)
+      }
+      for (const path of ['/celebrate', '/cakes/pave-chocolate-cake', '/cart', '/reserve']) {
+        assert.doesNotMatch(renderCheckout(language, path), /Coming soon/, path)
+      }
+    }
+  }
+})
+
+test('compact and preview fulfilment controls take precedence over the menu teaser', () => {
+  const props = {
+    language: 'en' as const, value: { mode: 'pickup' as const },
+    availability: pickupAvailability([], new Date('2027-01-07T00:00:00Z'), { enabled: true }),
+    editing: false, setEditing() {}, onChange() {}, onRetry() {}, showDeliveryComingSoon: true,
+  }
+  const compact = renderToStaticMarkup(<FulfilmentBar {...props} compact />)
+  const preview = renderToStaticMarkup(<PreviewFulfilment {...props} deliveryDemo={() => null} />)
+  assert.match(compact, /Check pickup times/)
+  assert.equal(preview.match(/type="radio"/g)?.length, 2)
+  assert.doesNotMatch(compact + preview, /Coming soon/)
+})
+
+test('AU collection and detail share the approved date-aware pickup location', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-07T00:00:00Z') })
   for (const path of ['/cakes', '/chocolates', '/celebrate', '/keepsakes']) {
     const html = renderCheckout('en',path)
@@ -215,7 +256,7 @@ test('AU collection and detail share pickup only and the approved date-aware sto
     assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
     assert.ok(html.replaceAll('&amp;', '&').includes(auPickupLocation().mapUrl))
     assert.match(html, /Sending your own driver/)
-    assert.doesNotMatch(html, /Melrose Park|Delivery|Postcode/)
+    assert.doesNotMatch(html, /Melrose Park|Recipient|Postcode/)
   }
   for (const path of ['/cakes/pave-chocolate-cake', '/chocolates/chocolate-mochi', '/cakes/brownie-cheesecake?form=whole']) {
     const html = renderCheckout('en',path)

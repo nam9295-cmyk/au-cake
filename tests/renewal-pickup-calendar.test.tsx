@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PickupDatePicker, WeekendDatePicker } from '../src/components/WeekendDatePicker'
 import { RenewalPickupDatePicker } from '../src/components/RenewalPickupDatePicker'
+import { FulfilmentBar } from '../src/features/au-checkout/FulfilmentBar'
+import { pickupAvailability } from '../src/features/au-checkout/availability'
 import { getBookingCalendarMonthDays } from '../src/lib/class-utils'
 import type { RenewalSelection } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 
@@ -17,6 +19,7 @@ interface CalendarControlProps {
   'aria-haspopup'?: string
   'aria-label'?: string
   'aria-expanded'?: boolean
+  'aria-pressed'?: boolean
   disabled?: boolean
   onClick?: () => void
 }
@@ -27,7 +30,7 @@ interface ReactHookInternals {
 
 // Follow the project's component-handler harness: real components, state and
 // callbacks; browser effect registration is irrelevant to these date decisions.
-function mountCalendar(properties: React.ComponentProps<typeof RenewalPickupDatePicker>) {
+function mountPickupControls(view: () => React.ReactElement) {
   const slots: unknown[] = []
   let cursor = 0
   let tree: unknown
@@ -55,7 +58,7 @@ function mountCalendar(properties: React.ComponentProps<typeof RenewalPickupDate
     const internals = (React as unknown as ReactHookInternals).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
     const previous = internals.H
     internals.H = dispatcher
-    try { tree = resolve(<RenewalPickupDatePicker {...properties} />) } finally { internals.H = previous }
+    try { tree = resolve(view()) } finally { internals.H = previous }
   }
   const find = (predicate: (node: CalendarElement) => boolean) => {
     function visit(node: unknown): CalendarElement | undefined {
@@ -64,10 +67,15 @@ function mountCalendar(properties: React.ComponentProps<typeof RenewalPickupDate
       return predicate(node) ? node : visit(node.props.children)
     }
     const found = visit(tree)
-    assert.ok(found, 'expected calendar control')
+    assert.ok(found, 'expected pickup control')
     return found
   }
   render()
+  return { find, render }
+}
+
+function mountCalendar(properties: React.ComponentProps<typeof RenewalPickupDatePicker>) {
+  const { find, render } = mountPickupControls(() => <RenewalPickupDatePicker {...properties} />)
   find(node => node.props['aria-haspopup'] === 'dialog').props.onClick!()
   render()
   return {
@@ -77,6 +85,34 @@ function mountCalendar(properties: React.ComponentProps<typeof RenewalPickupDate
     day(date: string) { return find(node => node.type === 'button' && node.props['aria-label']?.startsWith(date) === true) },
   }
 }
+
+test('viewing the delivery announcement and returning to pickup never changes the saved slot', () => {
+  const pickup = Object.freeze({ date: '2027-01-08', time: '10:00' })
+  const value = Object.freeze({ mode: 'pickup' as const, pickup })
+  const unexpected = () => assert.fail('The teaser must not edit fulfilment or request availability')
+  for (const language of ['en', 'ko'] as const) {
+    const ko = language === 'ko'
+    for (const day of ['2026-12-26', '2027-01-07']) {
+      const availability = pickupAvailability(cake, new Date(day), openPolicy, pickup)
+      const { find, render } = mountPickupControls(() => <FulfilmentBar language={language}
+        showDeliveryComingSoon availability={availability} value={value} editing={false}
+        onChange={unexpected} setEditing={unexpected} onRetry={unexpected} />)
+      const selected = () => find(node => node.props['aria-pressed'] === true)
+      const original = () => availability.kind === 'closed'
+        ? find(node => node.props.children === availability.notice[language])
+        : find(node => node.type === 'strong' && /10:00/.test(String(node.props.children)))
+      const before = original().props.children
+      find(node => node.props['aria-pressed'] === false).props.onClick!()
+      render()
+      assert.match(renderToStaticMarkup(selected()), ko ? /배달/ : /Delivery/)
+      find(node => node.type === 'h2' && node.props.children === (ko ? '로컬 배달 · Coming soon' : 'Local delivery · Coming soon'))
+      find(node => node.type === 'button' && node.props.children === (ko ? '픽업으로 보기' : 'Switch to pickup')).props.onClick!()
+      render()
+      assert.equal(selected().props.children, ko ? '픽업' : 'Pickup')
+      assert.equal(original().props.children, before)
+    }
+  }
+})
 
 test('an unselected pickup date renders a prompt without inventing a selected date', () => {
   let html = ''

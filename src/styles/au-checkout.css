@@ -111,6 +111,63 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     gap: 16px 32px;
     align-items: center;
   }
+  .au-menu-modes {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: min(100%, 460px);
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 8px;
+      min-height: 48px;
+      color: #2c5545;
+      font-weight: 700;
+    }
+    button[aria-pressed=true] {
+      border-color: currentColor;
+      box-shadow: var(--selected-pink-shadow);
+    }
+    span {
+      background: #f9efea;
+      color: #75443f;
+      border-radius: 20px;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    @media (max-width: 440px) {
+      grid-template-columns: 1fr 1.4fr;
+      gap: 8px;
+      button { gap: 6px; font-size: 15px; }
+    }
+  }
+  .au-menu-modes + .au-location { grid-row: auto; }
+  .au-menu-modes + .au-notice {
+    grid-column: 1 / -1;
+    margin: 0;
+    border: 0;
+  }
+  .au-delivery-teaser {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 24px;
+    padding: 18px 20px;
+    background: #fcf7f5;
+    color: #2c5545;
+    > div { flex: 1 1 420px; }
+    h2 { font-family: inherit; font-size: 18px; font-weight: 750; text-transform: none; }
+    p { margin-top: 6px; font-size: 15px; max-width: 66ch; text-wrap: balance; }
+    .au-text { background: transparent; font-size: 15px; }
+  }
   .au-location { grid-column: 1; grid-row: 1 / span 2; }
   .au-location {
     summary {
