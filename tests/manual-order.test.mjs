@@ -97,3 +97,19 @@ test('Christmas sets round-trip at the approved fixed total and appear in the pr
   assert.equal(sanitizeCakeCalendarEvent(document).label, 'Christmas Set ×5 · AUD 100.00')
   assert.equal(manual.manualOrderSummary(order, 'ko'), '크리스마스세트 ×5 · AUD 100.00')
 })
+
+test('custom cake and pave cake manual bookings round-trip without outbound messages or review rewards', () => {
+  for (const [item, cents, en, ko] of [
+    ['custom-cake', 15000, 'Custom Cake ×1 · AUD 150.00', '커스텀 케이크 ×1 · AUD 150.00'],
+    ['pave-cake', 7500, 'Pavé Cake ×1 · AUD 75.00', '파베 케이크 ×1 · AUD 75.00'],
+  ]) {
+    const order = { ...input(), lines: [{ item, quantity: 1 }], totalPriceCents: cents }
+    const document = { ...row(), ...manual.buildManualOrderData(order), status: '픽업완료', paymentStatus: '입금확인' }
+    assert.deepEqual(manual.readManualOrder(document), order)
+    assert.equal(manual.manualReservationProjection(document).totalPrice, cents / 100)
+    assert.equal(sanitizeCakeCalendarEvent(document).label, en)
+    assert.equal(manual.manualOrderSummary(order, 'ko'), ko)
+    assert.equal(buildCakeReminderPayload({ reservation: document }), null)
+    assert.throws(() => assertReviewInviteSource('cake', document), /REVIEW_SOURCE_NOT_COMPLETED/)
+  }
+})

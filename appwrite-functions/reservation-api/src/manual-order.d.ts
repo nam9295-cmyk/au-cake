@@ -1,4 +1,4 @@
-export type ManualLine = { item: 'gateau-cupcake-basic' | 'smore-stick' | 'christmas-set'; quantity: number }
+export type ManualLine = { item: 'gateau-cupcake-basic' | 'smore-stick' | 'christmas-set' | 'custom-cake' | 'pave-cake'; quantity: number }
 export type ManualOrder = {
   version: 'manual-order.v1'; source: 'admin'; currency: 'AUD'; reason: 'owner-approved-off-menu';
   audit: { operatorId: string; reference: string; createdAt: string };

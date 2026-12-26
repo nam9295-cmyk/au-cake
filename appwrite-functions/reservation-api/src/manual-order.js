@@ -4,7 +4,8 @@ import { ReservationApiError } from './reservation-error.js'
 
 export const MANUAL_ORDER_VERSION = 'manual-order.v1'
 export const MANUAL_ORDER_PRODUCT_ID = 'manual-order'
-const names = Object.freeze({ 'gateau-cupcake-basic': 'Gâteau Cupcakes · Basic', 'smore-stick': 'S’more Sticks', 'christmas-set': 'Christmas Set' })
+const names = Object.freeze({ 'gateau-cupcake-basic': 'Gâteau Cupcakes · Basic', 'smore-stick': 'S’more Sticks', 'christmas-set': 'Christmas Set', 'custom-cake': 'Custom Cake', 'pave-cake': 'Pavé Cake' })
+const koNames = Object.freeze({ 'christmas-set': '크리스마스세트', 'custom-cake': '커스텀 케이크', 'pave-cake': '파베 케이크' })
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 const invalid = () => { throw new ReservationApiError('INVALID_STORED_ORDER', 500) }
 function exact(value, keys) {
@@ -100,7 +101,7 @@ export function readManualOrder(document) {
 export function manualLineSummary(line, language = 'en') {
   if (!exact(line, ['item', 'quantity']) || typeof line.item !== 'string' || !own(names, line.item)
     || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > 1000) invalid()
-  const label = language === 'ko' && line.item === 'christmas-set' ? '크리스마스세트' : names[line.item]
+  const label = language === 'ko' && own(koNames, line.item) ? koNames[line.item] : names[line.item]
   return `${label} ×${line.quantity}`
 }
 export function manualOrderSummary(order, language = 'en') {
