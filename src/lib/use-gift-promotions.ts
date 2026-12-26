@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ALMOND_SALE_END, ALMOND_SALE_START, isAlmondGiftSaleActive, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, isChristmasGiftSetPromoActive } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
+import { ALMOND_SALE_END, ALMOND_SALE_START, isAlmondGiftSaleActive } from '../../appwrite-functions/reservation-api/src/au-renewal.js'
 
 const almond = [Date.parse(ALMOND_SALE_START), Date.parse(ALMOND_SALE_END)]
-const christmas = [Date.parse(CHRISTMAS_GIFT_SET_START), Date.parse(CHRISTMAS_GIFT_SET_END)]
 
 export function useAlmondGiftSale(offsetMs = 0) {
   return useSaleWindow(almond, isAlmondGiftSaleActive, offsetMs)
-}
-
-export function useChristmasGiftSetPromo(offsetMs = 0) {
-  return useSaleWindow(christmas, isChristmasGiftSetPromoActive, offsetMs)
 }
 
 function useSaleWindow(boundaries: number[], isActive: (now: Date) => boolean, offsetMs: number) {

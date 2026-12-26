@@ -14,7 +14,13 @@ export function renderAuLlms({ site }, hogirlEntries = [], { stories = [], servi
     `- Journal RSS: ${site.url}${home.links.journal.href}/feed.xml`,
     ...(stories.length ? ['', `Older Journal articles may mention our former studio. For pickup from 1 January 2027 use ${ARTARMON_ADDRESS}.`, '', '## Journal articles', ...[...stories]
       .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-      .map(story => `- ${story.title} — ${story.excerpt} ${site.url}/journal/${story.slug}`)] : []),
+      .map(story => {
+        // Keep the published guide discoverable without advertising its expired bulk prices.
+        const summary = story.id === 'draft-31'
+          ? 'December 2026 archive. This seasonal gift set is no longer available.'
+          : story.excerpt
+        return `- ${story.title} — ${summary} ${site.url}/journal/${story.slug}`
+      })] : []),
     '', '## Services & enquiries', ...serviceLinks,
     ...(hogirlEntries.length ? ['', '## HOGIRL', ...hogirlEntries] : []),
   ], now)

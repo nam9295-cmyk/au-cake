@@ -112,6 +112,7 @@ test('AU public content has no guide output and includes every known direct-acce
   assert.equal(content.home.relatedGuides, undefined)
   assert.ok(content.knownDirectAccessRoutes.includes('/reserve'))
   assert.ok(content.knownDirectAccessRoutes.includes('/admin/reviews'))
+  assert.ok(!content.knownDirectAccessRoutes.includes('/cakes/christmas-gift-set'))
   assert.deepEqual(content.noindexOperationalRoutes, [
     '/cart',
     '/reserve',

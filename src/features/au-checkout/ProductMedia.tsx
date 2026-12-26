@@ -2,7 +2,6 @@ import type { RenewalCard } from '../../../appwrite-functions/reservation-api/sr
 import { ALMOND_GIFT_BOX_ID, type RenewalSelection } from '../../../appwrite-functions/reservation-api/src/au-renewal.js'
 import { AuDetailGallery } from '../../components/AuDetailGallery'
 import { AuPaveGallery } from '../../components/AuPaveGallery'
-import { GiftSetPhoto } from '../../components/ChristmasGiftSet'
 import { DotCakePhoto } from '../../components/DotCake'
 import { ProductPhoto } from '../../components/ProductOptionControls'
 import { RenewalPhotoGallery, SixPackPhoto } from '../../components/RenewalPhotoStory'
@@ -24,7 +23,6 @@ export function PackPhoto({ card, id, option = false }: { card: RenewalCard, id:
   const { language } = useAuLanguage()
   const ko = language === 'ko'
   if (card.id === 'dot-cake') return <DotCakePhoto id={id} ko={ko} option={option} />
-  if (card.id === 'christmas-gift-set') return <GiftSetPhoto id={id} ko={ko} option={option} />
   const almond = almondPacks[id]
   const bouquet = smoreBouquetPacks[id]
   const label = (almond ?? bouquet ?? card)[language]

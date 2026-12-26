@@ -10,8 +10,7 @@ import { CardStatus, RenewalPaymentNotice } from "../components/RenewalPaymentNo
 import type { StoreSettings } from "../lib/types";
 import { formatAudCents } from "../lib/utils";
 import { KeepsakeCouponNote } from "../components/Keepsakes";
-import { GiftSetCouponNote } from "../components/ChristmasGiftSet";
-import { RENEWAL_OFFERS, renewalFinishName, renewalSizeName, type RenewalSelection } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { RENEWAL_OFFERS, isChristmasGiftSet, renewalFinishName, renewalSizeName, type RenewalSelection } from "../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { AlmondGiftCouponNotice } from "../components/AlmondGiftCouponNotice";
 import { productLabel } from "../features/au-checkout/products";
 import { renewalSelectionHref } from "../lib/renewal-cart";
@@ -35,6 +34,12 @@ function SavedCakes({ lines, onRemove }: {
     const name = line.offerId === "pave-cake"
       ? t("Pavé Whole Cake", "파베 홀케이크")
       : productLabel(line.offerId, language);
+    if (isChristmasGiftSet(line.offerId)) return <section key={line.lineId} className="au-saved-cake">
+      <strong>{name} ×{line.quantity}</strong>
+      <p>{t("This seasonal set has been discontinued and is excluded from your total. Remove it to continue.",
+        "시즌 판매가 종료되어 합계에서 제외했습니다. 주문을 계속하려면 이 선물세트를 삭제해 주세요.")}</p>
+      <div><button type="button" onClick={() => onRemove(line.lineId)}>{t("Remove", "삭제")}</button></div>
+    </section>;
     const details = [
       renewalSizeName(line.size, language),
       renewalFinishName(line.finish ?? "basic", language),
@@ -65,7 +70,7 @@ function Bag(props: BagProps) {
   const { settings, onNavigate } = props;
   const { cart, card, customer, t, language, checkout, showForm, result, dismiss, actions,
     priceReview, confirmPrice, promoError, removePromo, uncertain, releasePending,
-    guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
+    guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
     retry, pickupLocation, today, localPickupPreview, submit, canSubmit, onChange, contact, setContact, extras, setExtras,
@@ -153,7 +158,6 @@ function Bag(props: BagProps) {
   </>;
   const notices = <>
           {hasKeepsake && <KeepsakeCouponNote removeCode={mustRemoveCode} />}
-          {hasChristmasSet && <GiftSetCouponNote ko={language === "ko"} removeCode={mustRemoveCode} />}
           {giftLine && cart.giftBoxAddedOnSale && !hasSaleGift && <p role="status" className="renewal-seasonal-note">{t("The almond gift box offer has ended. Your bag now shows the regular price of AUD 50 per box.", "아몬드 선물 박스 행사가 종료되어 장바구니에 박스당 정상가 AUD 50이 적용되었습니다.")}</p>}
 
     {hasSaleGift && <AlmondGiftCouponNotice id="almond-gift-coupon-note" removeCode={mustRemoveCode} />}
@@ -205,7 +209,7 @@ function Bag(props: BagProps) {
           formRef={formElement} onSubmit={submit} onChange={onChange} busy={busy}
           fulfilment={<>{fulfilment}<AuPickupNotice language={language} today={today} pickupDate={choice?.date} driver showAddress={false} />{notices}</>}
           hidePromo={!hasPromoField} promoProps={{
-            'aria-describedby': [hasSaleGift && 'almond-gift-coupon-note', hasChristmasSet && 'christmas-gift-coupon-note', hasKeepsake && 'keepsake-coupon-note'].filter(Boolean).join(' ') || undefined,
+            'aria-describedby': [hasSaleGift && 'almond-gift-coupon-note', hasKeepsake && 'keepsake-coupon-note'].filter(Boolean).join(' ') || undefined,
             'aria-invalid': mustRemoveCode || !!promoError || undefined, pattern: mustRemoveCode ? '' : undefined,
           }}
           promoHint={!onlyCouponExcluded && <p>{t("Discounts are confirmed on submission.", "접수 시 할인을 확인합니다.")}</p>}

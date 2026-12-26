@@ -183,6 +183,10 @@ export const RENEWAL_OFFERS = Object.freeze({
   // Keep the catalogue references for saved selections and discontinued links.
   "brownie-cupcakes-6": Object.freeze({ ...V3_OFFERS["brownie-cupcakes-6"], retired: true }),
   "brownie-cupcakes-12": Object.freeze({ ...V3_OFFERS["brownie-cupcakes-12"], retired: true }),
+  [CHRISTMAS_GIFT_SET_SINGLE]: Object.freeze({ ...V3_OFFERS[CHRISTMAS_GIFT_SET_SINGLE], retired: true }),
+  "christmas-gift-set-10": Object.freeze({ ...V3_OFFERS["christmas-gift-set-10"], retired: true }),
+  "christmas-gift-set-20": Object.freeze({ ...V3_OFFERS["christmas-gift-set-20"], retired: true }),
+  "christmas-gift-set-30": Object.freeze({ ...V3_OFFERS["christmas-gift-set-30"], retired: true }),
 });
 export function isKeepsake(id) {
   return RENEWAL_OFFERS[id]?.family === "keepsake";

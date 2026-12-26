@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { HomeCollectionSection } from '../src/components/HomeCollectionSection'
+import { GIFT_LINKS } from '../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
+import { ARTARMON_MAP_URL } from '../src/lib/au-pickup-location'
 import { HomePage } from '../src/pages/HomePage'
 import { AuRedesignFooter, AuRedesignHeader } from '../src/components/AuRedesignChrome'
 import { AuLanguageProvider } from '../src/components/AuLanguage'
@@ -118,10 +121,10 @@ test('AU home SEO description agrees with the visible hero without altering exis
 test('AU home groups and bests use the current display cards and stable offer links',()=>{
  for (const language of ['en','ko'] as const) {
   const groups=getAuHomeCollections(language)
-  assert.deepEqual(groups.map(g=>g.products.length),[2,7,3])
+  assert.deepEqual(groups.map(g=>g.products.length),[2,7,2])
   assert.deepEqual(groups[1].products.map(p=>p.id),['mochi','almond','pave-chocolate','eiffel','dot-cake','lemon','smore'])
-  assert.deepEqual(groups[2].products.map(p=>p.id),['christmas-gift-set','hogirl-keyring','cotton-pouch'])
-  assert.deepEqual(groups[2].products.slice(1).map(p=>p.price),['AUD 5.00','AUD 3.00'])
+  assert.deepEqual(groups[2].products.map(p=>p.id),['hogirl-keyring','cotton-pouch'])
+  assert.deepEqual(groups[2].products.map(p=>p.price),['AUD 5.00','AUD 3.00'])
   assert.equal(groups[1].products[0].price,language==='en'?'From AUD 8.00 each':'개당 AUD 8.00부터')
   const best = getAuHomeBest(language,new Date('2027-01-01'))
   assert.deepEqual(best.map(p=>p.id),['pave','brownie-whole','mochi','almond-triangle-gift-4x60g'])
@@ -130,18 +133,17 @@ test('AU home groups and bests use the current display cards and stable offer li
   assert.equal(best[3].href,'/chocolates/almond-chocoball?offer=almond-triangle-gift-4x60g')
   assert.equal(best[3].price,'AUD 50.00')
   assert.equal(getAuHomeBest(language,new Date('2026-12-02'))[3].price,'AUD 40.00')
-  const gift = getAuHomeCollections(language,new Date('2026-12-20T23:59:59+11:00'))[2].products[0]
-  assert.equal(gift.price,'AUD 22.00')
-  assert.equal(gift.regularPrice,'AUD 27.00')
-  const ended=getAuHomeCollections(language,new Date('2026-12-21T00:00:00+11:00'))[2].products[0]
-  assert.equal(ended.price,'AUD 27.00')
-  assert.equal(ended.regularPrice,undefined)
+  const gifts = render(<HomeCollectionSection id="au-collection" categories={[groups[2]]}
+    label={groups[2].label} language={language} note="" links={[]} />, language)
+  assert.equal((gifts.match(/data-home-product=/g) || []).length, 2)
+  for (const link of GIFT_LINKS) assert.ok(gifts.includes(link.href) && gifts.includes(link[language]))
+  assert.doesNotMatch(gifts + home(language), /christmas[- ]gift[- ]set|크리스마스 선물세트/i)
   assert.doesNotMatch(home(language), /href="\/celebrate"|brownie-cupcakes/)
  }
 })
 
 // SSR-rendered card exercises bilingual markup; session lifecycle/Escape tested in Chrome.
-test('Home campaign notice shows active Christmas and Artarmon announcements without retired Bouquet popup', async (t) => {
+test('Home shows only the Artarmon notice during 19–31 December Sydney time, with confirmed directions', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T20:46:42.999+11:00') })
   const { HomeCampaignNotice } = await import('../src/components/HomeCampaignNotice')
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
@@ -149,35 +151,29 @@ test('Home campaign notice shows active Christmas and Artarmon announcements wit
   const originalLocal = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const hiddenDays = new Map<string, string>()
   const seenDays = new Map<string, string>()
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-artarmon-reopening-2027-hidden-day', 'au-christmas-gift-set-promo-hidden-day'].includes(key)); return hiddenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-artarmon-reopening-2027-hidden-day'); return hiddenDays.get(key) } } })
   Object.defineProperty(globalThis, 'window', { configurable: true, value: {} })
-  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.ok(['au-artarmon-reopening-2027-seen-v1', 'au-christmas-gift-set-promo-seen-v1'].includes(key)); return seenDays.get(key) } } })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: (key: string) => { assert.equal(key, 'au-artarmon-reopening-2027-seen-v1'); return seenDays.get(key) } } })
   try {
     const notice = () => renderToStaticMarkup(<HomeCampaignNotice language="en" />)
     assert.equal(notice(), '')
 
-    t.mock.timers.setTime(Date.parse('2026-12-13T00:00:00+11:00'))
-    for (const language of ['en', 'ko'] as const) {
-      const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
-      const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1]
-      assert.ok(titleId && html.includes(`<h2 id="${titleId}">`))
-      assert.equal((html.match(/<dialog/g) || []).length, 1)
-      assert.match(html, /data-campaign="christmas"/)
-      assert.match(html, language === 'ko' ? /1주일 특가: 크리스마스 선물세트/ : /1-Week Promo: Christmas Gift Set/)
-      assert.match(html, language === 'ko' ? /공지 닫기/ : /Dismiss announcement/)
-      assert.match(html, language === 'ko' ? /오늘 하루 안 보기/ : /Don&#x27;t show again today/)
+    for (const time of ['2026-12-13T00:00:00+11:00', '2026-12-18T23:59:59.999+11:00']) {
+      t.mock.timers.setTime(Date.parse(time))
+      assert.equal(notice(), '')
     }
-    for (const count of [1, 10]) assert.ok(notice().includes(`href="/cakes/christmas-gift-set?offer=christmas-gift-set-${count}"`))
-    hiddenDays.set('au-christmas-gift-set-promo-hidden-day', '2026-12-13')
-    assert.equal(notice(), '')
-    hiddenDays.clear()
-    seenDays.set('au-christmas-gift-set-promo-seen-v1', '2026-12-13')
-    assert.equal(notice(), '')
-    seenDays.clear()
-
     t.mock.timers.setTime(Date.parse('2026-12-19T00:00:00+11:00'))
     for (const language of ['en', 'ko'] as const) {
       const html = renderToStaticMarkup(<HomeCampaignNotice language={language} />)
+      const titleId = html.match(/aria-labelledby="([^"]+)"/)?.[1]
+      assert.ok(titleId && html.includes('<h2 id="' + titleId + '">'))
+      assert.equal((html.match(/<dialog/g) || []).length, 1)
+      assert.match(html, language === 'ko' ? /공지 닫기/ : /Dismiss announcement/)
+      assert.match(html, language === 'ko' ? /오늘 하루 안 보기/ : /Don&#x27;t show again today/)
+      assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+      assert.ok(html.includes(ARTARMON_MAP_URL.replaceAll('&', '&amp;')))
+      assert.match(html, language === 'ko' ? /오시는 길/ : /directions/)
+      assert.doesNotMatch(html, /once confirmed|확정되는 대로|christmas|크리스마스/i)
       assert.match(html, /data-campaign="artarmon"/)
       assert.ok(html.includes('artarmon-2027-480.webp 480w, /products/artarmon-reopening/artarmon-2027-960.webp 960w'))
       assert.match(html, language === 'ko' ? /2027년 1월 1일, 아타몬에서 만나요/ : /See you in Artarmon, 2027/)
@@ -186,8 +182,6 @@ test('Home campaign notice shows active Christmas and Artarmon announcements wit
     t.mock.timers.setTime(Date.parse('2026-12-20T23:59:59.999+11:00'))
     assert.match(notice(), /data-campaign="artarmon"/)
     seenDays.set('au-artarmon-reopening-2027-seen-v1', '2026-12-20')
-    assert.match(notice(), /data-campaign="christmas"/)
-    seenDays.set('au-christmas-gift-set-promo-seen-v1', '2026-12-20')
     assert.equal(notice(), '')
 
     t.mock.timers.setTime(Date.parse('2026-12-21T00:00:00+11:00'))

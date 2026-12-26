@@ -1,3 +1,4 @@
+import history from './fixtures/au-renewal-v3-menu.json' with { type:'json' }
 import { RENEWAL_CONTRACT } from '../appwrite-functions/reservation-api/src/au-renewal.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -67,4 +68,16 @@ test('two same-priced round finishes reach admin, lookup, calendar, CSV and SMS 
   assert.match(value,/Chocolate Buttercream/)
   assert.match(value,/Chocolate Whipped Cream/)
  }
+})
+
+test('frozen v3 Christmas line keeps its accepted price and title in admin and public lookup', () => {
+  const row = history.family.document
+  const admin = toReservation(row as never)
+  const lookup = toPublicReservation(renewalReservationProjection(row) as never)
+  assert.deepEqual(admin.orderLines, lookup.orderLines)
+  assert.equal(admin.totalPriceCents, 13800)
+  assert.equal(lookup.totalPriceCents, 13800)
+  const line = admin.orderLines!.find(item => item.productId === 'christmas-gift-set-1')!
+  assert.match(formatOrderLineSummary(line), /Christmas Gift Set · 1 Set.*AUD 22\.00/)
+  assert.match(reservationsToCsv([admin]), /Christmas Gift Set · 1 Set/)
 })

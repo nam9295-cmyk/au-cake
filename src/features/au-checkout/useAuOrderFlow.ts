@@ -5,9 +5,8 @@ import { useCustomerAccount } from "../../lib/customer-account-context";
 import { offerCard, useCardCheckout, saveCheckoutDraft, acknowledgeCheckoutResume, saveCheckoutForRefresh, CUSTOMER_DRAFT_PREFIX, fillUntouchedContact } from "../../lib/customer-checkout-draft";
 import { isAppwriteConfigured } from "../../lib/appwrite";
 import { halloweenMeringueAvailable, isHalloweenMeringue } from "../../../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
-import { useChristmasGiftSetPromo } from "../../lib/use-gift-promotions";
 import { cardCakeLabels } from './products'
-import { CHRISTMAS_GIFT_SET_SINGLE, isChristmasGiftSet, isKeepsake, christmasGiftSetPriceCents, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, priceRenewalOrder } from "../../../appwrite-functions/reservation-api/src/au-renewal.js";
+import { isKeepsake, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, almondGiftBoxPriceCents, RENEWAL_CONTRACT, RENEWAL_OFFERS, priceRenewalOrder } from "../../../appwrite-functions/reservation-api/src/au-renewal.js";
 import { activeAuClosureWindow } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js";
 import { renewalPickupSlots, sydneyDateValue } from "../../../appwrite-functions/reservation-api/src/au-renewal-pickup.js";
 import * as renewalClient from "../../lib/renewal-client";
@@ -93,7 +92,6 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
     markPending(false);
     setUncertain(false);
   }
-  useChristmasGiftSetPromo(caps.serverOffsetMs);
   const paid = card.panel?.state === 'paid' ? card.panel.draft : undefined;
   useEffect(() => {
     if (paid && cart.isCurrent()) {
@@ -133,11 +131,9 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
   }
   const giftLine = quote?.lines.find(line => line.productId === ALMOND_GIFT_BOX_ID);
   const hasSaleGift = giftLine?.unitPriceCents === ALMOND_GIFT_BOX_SALE_CENTS;
-  const singleSet = quote?.lines.find(line => line.productId === CHRISTMAS_GIFT_SET_SINGLE);
-  const hasChristmasSet = lines.some(line => isChristmasGiftSet(line.offerId));
   const hasKeepsake = lines.some(line => isKeepsake(line.offerId));
   const onlyCouponExcluded = lines.length > 0 && lines.every(line =>
-    isChristmasGiftSet(line.offerId) || isKeepsake(line.offerId) || (hasSaleGift && line.offerId === ALMOND_GIFT_BOX_ID));
+    isKeepsake(line.offerId) || (hasSaleGift && line.offerId === ALMOND_GIFT_BOX_ID));
   const mustRemoveCode = onlyCouponExcluded && extras.promo !== '';
   const hasPromoField = lines.length > 0 && (!onlyCouponExcluded || mustRemoveCode);
   const seasonalClosed = lines.some(l => isHalloweenMeringue(l.offerId)) && !halloweenMeringueAvailable(orderNow);
@@ -291,8 +287,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
       const submitNow = currentOrderTime(fresh.serverOffsetMs);
       if (activeAuClosureWindow(submitNow) || (newProducts && !fresh.preordersEnabled) ||
           (byCard && !fresh.stripeCheckoutEnabled)) return;
-      if ((giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) ||
-          (singleSet && singleSet.unitPriceCents !== christmasGiftSetPriceCents(submitNow))) {
+      if (giftLine && giftLine.unitPriceCents !== almondGiftBoxPriceCents(submitNow)) {
         setPriceReview(true);
         return;
       }
@@ -313,7 +308,6 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
         website: String(values.get("website") ?? ""),
         requestId: requestId.current,
         orderLines: lines,
-        ...(singleSet && {expectedChristmasGiftSetPriceCents: singleSet.unitPriceCents}),
         ...(giftLine && {expectedAlmondGiftBoxPriceCents: giftLine.unitPriceCents}),
       };
       const member = customer.enabled && !guest && customer.state.status === 'authenticated';
@@ -484,7 +478,7 @@ export function useAuOrderFlow({ mode, settingsState = 'ready', onRetrySettings,
   }
   return { cart, card, customer, t, language, checkout, showForm, result, dismiss, actions,
     priceReview, confirmPrice, promoError, removePromo, uncertain, releasePending,
-    guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake, hasChristmasSet,
+    guest, setGuest, resume, lines, hasSavedSelections, seasonalClosed, hasKeepsake,
     mustRemoveCode, giftLine, hasSaleGift, hasPromoField, onlyCouponExcluded, quote, busy, error,
     editingMochi, setEditingMochi, editingTime, setEditingTime, choice, pickup, onPickup,
     retry, pickupLocation, today, localPickupPreview, submit, canSubmit, onChange,

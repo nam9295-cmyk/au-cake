@@ -55,7 +55,7 @@ test('keepsake static pages offer each item once with no food-specific claims', 
   const site = 'https://au.verygood-chocolate.com'
   const pages = renewalSeoPages(site)
   assert.deepEqual(pages['/keepsakes'].structuredData[0].mainEntity.itemListElement.map(item => item.url),
-    ['/cakes/christmas-gift-set', '/keepsakes/hogirl-keyring', '/keepsakes/cotton-pouch'].map(url => site + url))
+    ['/keepsakes/hogirl-keyring', '/keepsakes/cotton-pouch'].map(url => site + url))
   for (const [item, price] of [[keyring, 5], [pouch, 3]]) {
     const page = pages['/keepsakes/' + item.offerId]
     const product = page.structuredData[0]

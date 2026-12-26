@@ -100,7 +100,6 @@ export const RENEWAL_CARDS = Object.freeze({
       "크리스마스 선물세트",
       "/cakes/christmas-gift-set",
       ["christmas-gift-set-1", "christmas-gift-set-10", "christmas-gift-set-20", "christmas-gift-set-30"],
-      "/products/christmas-gift-set/studio-1-960.webp",
     ),
     card(
       "dot-cake",
@@ -180,11 +179,11 @@ export const DISPLAY_GROUPS = Object.freeze({
   cakes: CAKE_FAMILIES.map(({ id, en, ko, styles }) => ({ ...styles[0].card, id, en, ko })),
   chocolates: [...RENEWAL_CARDS.chocolates, ...bites],
   celebrate: bites,
-  keepsakes: [cardById.get('christmas-gift-set'), ...RENEWAL_CARDS.keepsakes],
+  keepsakes: RENEWAL_CARDS.keepsakes,
 });
 export function collectionHref(id) {
   if (cakeFamilyFor(id) || id === 'halloween-meringue' || id === 'brownie-cupcakes') return '/cakes';
-  return DISPLAY_GROUPS.keepsakes.some(card => card.id === id) ? '/keepsakes' : '/chocolates';
+  return id === 'christmas-gift-set' || DISPLAY_GROUPS.keepsakes.some(card => card.id === id) ? '/keepsakes' : '/chocolates';
 }
 function giftLink(id, en, ko) {
   const card = RENEWAL_CARDS.chocolates.find(c => c.offers.includes(id));

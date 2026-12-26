@@ -88,10 +88,15 @@ test('AU and KR production builds isolate static SEO and leave public files alon
       assert.deepEqual(readdirSync(join(dist, 'products/dot-cake')).sort(),
         ['inside', 'studio-1', 'studio-6', 'studio-12', 'studio-box']
           .flatMap(name => [480, 960].map(width => `${name}-${width}.webp`)).sort())
-      assert.match(get('cakes/christmas-gift-set.html'), /Christmas Gift Set/)
-      assert.match(sitemap, /\/cakes\/christmas-gift-set<\/loc>/)
-      assert.match(llms, /Christmas Gift Set · 30 Sets: AUD 600\.00/)
-      assert.equal(readdirSync(join(dist, 'products/christmas-gift-set')).length, 12)
+      const ended = get('cakes/christmas-gift-set.html')
+      assert.equal(ended, get('cakes/christmas-gift-set/index.html'))
+      assert.match(ended, /Christmas Gift Set/)
+      assert.match(ended, /name="robots" content="noindex, nofollow"/)
+      assert.match(ended, /season.*ended/i)
+      assert.doesNotMatch(ended, /"offers"|"Product"|InStock|Add to bag|\/products\/christmas-gift-set/i)
+      assert.doesNotMatch(sitemap, /\/cakes\/christmas-gift-set/)
+      assert.doesNotMatch(llms.split('## Journal articles')[0], /christmas-gift-set|Christmas Gift Set/i)
+      assert.equal(existsSync(join(dist, 'products/christmas-gift-set')), false)
       continue
     }
     const html = readdirSync(dist, { recursive: true }).filter(path => path.endsWith('.html'))

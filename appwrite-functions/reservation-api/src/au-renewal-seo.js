@@ -1,6 +1,6 @@
 // Public presentation only: consumed by the AU frontend and static generator, never order validation.
 import { activeAuClosureWindow, ARTARMON_ADDRESS, ARTARMON_FROM, auBookingLocation, RENEWAL_PICKUP_SCHEDULE, renewalPickupCopy } from "./au-renewal-pickup-policy.js";
-import { CHRISTMAS_GIFT_SET_SINGLE, CHRISTMAS_GIFT_SET_START, CHRISTMAS_GIFT_SET_END, CHRISTMAS_GIFT_SET_PROMO_CENTS, ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, roundFinishes, renewalFinishName, renewalSizeName } from "./au-renewal.js";
+import { ALMOND_GIFT_BOX_ID, ALMOND_GIFT_BOX_SALE_CENTS, ALMOND_SALE_START, ALMOND_SALE_END, RENEWAL_OFFERS, MOCHI_DISPLAY_FLAVOURS, mochiFlavourName, priceRenewalOrder, roundFinishes, renewalFinishName, renewalSizeName } from "./au-renewal.js";
 import { CAKE_FAMILIES, DISPLAY_GROUPS, GIFT_LINKS, MENU_NAV, SMORE_STYLES, cakeFamilyFor, collectionHref, RENEWAL_NAV, RENEWAL_CARDS, HALLOWEEN_MERINGUE_CARD, HALLOWEEN_ORDER_DEADLINE, HALLOWEEN_LAST_PICKUP, halloweenMeringueAvailable } from "./au-renewal-catalog.js";
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = cents => (cents / 100).toFixed(2);
@@ -15,7 +15,7 @@ const seasons = {
 };
 const pickupDate = new Intl.DateTimeFormat('en-AU', { dateStyle: 'long', timeZone: 'Australia/Sydney' });
 // Measured from the existing public assets; tests verify against decoded files.
-const imageDimensions = {'hogirl-keyring':[960,960],'cotton-pouch':[960,960],lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'christmas-gift-set':[960,960],'dot-cake':[960,823],'smore-bouquet':[960,960]};
+const imageDimensions = {'hogirl-keyring':[960,960],'cotton-pouch':[960,960],lemon:[1080,1012],'halloween-meringue':[1080,1440],pave:[1080,1012],'gateau-loaf':[1080,1012],'brownie-whole':[1080,1012],'brownie-loaf':[1024,1024],cookies:[1216,864],mochi:[1080,1012],almond:[1080,1012],'pave-chocolate':[1080,1012],eiffel:[1080,1012],'gateau-cupcakes':[480,313],'brownie-cupcakes':[912,1152],smore:[480,320],'dot-cake':[960,823],'smore-bouquet':[960,960]};
 export function seoRobots(config) {
   if (config.noindex) return 'noindex, nofollow';
   return config.robots || 'index, follow';
@@ -58,7 +58,7 @@ export const KEEPSAKE_INFORMATION = {
 };
 const summaries = {
   'dot-cake': DOT_CAKE_INFORMATION.en.description,
-  'christmas-gift-set': 'A 60g almond chocolate triangle box, two Christmas Gâteau cupcakes with festive buttercream and toppers, and a postcard in a windowed kraft gift box. Available year-round for Sydney pickup. No coupons or Family discounts.',
+  'christmas-gift-set': 'The Christmas Gift Set season has ended. Existing reservations are unchanged.',
   'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Artarmon, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Artarmon, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
@@ -91,9 +91,6 @@ export function classArchiveSeo(siteUrl) {
   const c=CLASS_ARCHIVE_COPY.en;
   return {title:c.title+' | verygood chocolate',description:c.intro,canonical:siteUrl+'/classes',robots:'index, follow',structuredData:[{'@type':'WebPage',name:c.title,description:c.intro,url:siteUrl+'/classes'}],fallbackHtml:`<main><h1>${escape(c.title)}</h1><p>${escape(c.intro)}</p><h2>${escape(c.archive)}</h2><p>${escape(c.courses)}</p><a href="/custom-cakes">${escape(c.link)}</a></main>`};
 }
-const christmasStarts = new Date(CHRISTMAS_GIFT_SET_START);
-const christmasEnds = new Date(CHRISTMAS_GIFT_SET_END);
-const lastChristmasInstant = new Date(christmasEnds.getTime() - 1);
 const giftStarts = new Date(ALMOND_SALE_START);
 const giftEnds = new Date(ALMOND_SALE_END);
 const lastGiftInstant = new Date(giftEnds.getTime() - 1);
@@ -161,9 +158,6 @@ function publicPickup(now) {
 }
 
 function publicPrice(choice, now) {
-  if (choice.id === CHRISTMAS_GIFT_SET_SINGLE && now < christmasEnds) {
-    return `Launch AUD ${money(CHRISTMAS_GIFT_SET_PROMO_CENTS)} only from ${sydneyDay.format(christmasStarts)} through ${sydneyDay.format(lastChristmasInstant)} (Sydney). Regular AUD ${money(choice.price)} outside these dates`;
-  }
   if (choice.id !== ALMOND_GIFT_BOX_ID || now >= giftEnds) return 'AUD ' + money(choice.price);
   return `Regular AUD ${money(choice.price)}. Early bird AUD ${money(ALMOND_GIFT_BOX_SALE_CENTS)} from ${sydneyDay.format(giftStarts)} at ${sydneyTime.format(giftStarts)} to ${sydneyDay.format(lastGiftInstant)} (Sydney), while promotional stock lasts`;
 }
@@ -172,14 +166,6 @@ function publicPrice(choice, now) {
 function structuredOffers(choice, siteUrl, season, now) {
   const offer = {'@type':'Offer', name:choice.name, price:money(choice.price), priceCurrency:'AUD', url:siteUrl+choice.url};
   if (season) return [{...offer, validThrough:season.deadline, priceValidUntil:season.deadline.slice(0,10)}];
-  if (choice.id === CHRISTMAS_GIFT_SET_SINGLE && now < christmasEnds) {
-    return [
-      ...(now < christmasStarts ? [{...offer, validThrough:new Date(christmasStarts.getTime() - 1).toISOString()}] : []),
-      {...offer, price:money(CHRISTMAS_GIFT_SET_PROMO_CENTS), validFrom:CHRISTMAS_GIFT_SET_START,
-        validThrough:lastChristmasInstant.toISOString(), priceValidUntil:pickupDayKey.format(lastChristmasInstant)},
-      {...offer, validFrom:CHRISTMAS_GIFT_SET_END},
-    ];
-  }
   if (choice.id !== ALMOND_GIFT_BOX_ID || now >= giftEnds) return [offer];
   return [
     ...(now < giftStarts ? [{...offer, validThrough:new Date(giftStarts.getTime() - 1).toISOString()}] : []),
@@ -190,7 +176,7 @@ function structuredOffers(choice, siteUrl, season, now) {
 
 function selections(card) {
   if (KEEPSAKE_INFORMATION[card.id]) return [{name:card.en, price:RENEWAL_OFFERS[card.offers[0]].price, url:card.href}];
-  if (['almond', 'smore-bouquet', 'christmas-gift-set', 'dot-cake'].includes(card.id)) return card.offers.map(id => {
+  if (['almond', 'smore-bouquet', 'dot-cake'].includes(card.id)) return card.offers.map(id => {
     const offer = RENEWAL_OFFERS[id];
     const pouch = id === 'almond-chocoball-80g' || id === 'almond-chocoball-6pack';
     const name = pouch ? offer.name.replace(' · ', ' · Pouch · ') : offer.name;
@@ -251,6 +237,7 @@ function groupFacts(key, lazy, now, pickup) {
   return groupCards(key).map(card => cardFacts(card, lazy, now, pickup)).join('') + gifts;
 }
 function cardFacts(card, lazy, now, pickup) {
+  if (card.id === 'christmas-gift-set') return '<p><a href="/keepsakes">Browse Gifts &amp; Extras</a> · <a href="/cakes">Browse cakes</a></p>';
   if (card.id === 'brownie-cupcakes') return '<p><a href="/cakes/brownie-cheesecake?form=whole">Round cheesecake</a> · <a href="/cakes/brownie-cheesecake?form=loaf">Cheesecake loaf</a></p>';
   const choices=selections(card);
   const keepsake = KEEPSAKE_INFORMATION[card.id]?.en;
@@ -278,7 +265,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
     '/':home?.description ?? 'Made-to-order cakes and chocolate creations in Sydney. Explore our menu, custom cakes and business enquiries.',
     '/cakes':'Explore Signature Chocolate Gâteau and Brownie Basque Cheesecake. Choose a 6-inch or 8-inch round, a loaf or Gâteau cupcakes for pickup in Artarmon, Sydney.',
     '/chocolates':'Explore seven-flavour Chocolate Mochi, Almond Chocolate, Pavé heart tins, Eiffel Tower Chocolate, Dot Cake, Lemon Cake and S’mores in Artarmon, Sydney.',
-    '/keepsakes':'Explore the Christmas Gift Set, Hogirl Lucky Keyring, Very Good Cotton Pouch and chocolate gift packs for pickup in Artarmon, Sydney.',
+    '/keepsakes':'Explore the Hogirl Lucky Keyring, Very Good Cotton Pouch and chocolate gift packs for pickup in Artarmon, Sydney.',
     '/celebrate':'Explore Dot Cake, Lemon Cake, S’more Sticks and S’more Bouquet. Choose your Small Bites for pickup in Artarmon, Sydney.',
     '/custom-cakes':'Explore single-tier and two-tier custom cakes and private cake class enquiries in Sydney. Class pricing and availability by enquiry.',
     '/business':'Cakes and chocolate gifts for corporate events, café supply enquiries and menu consulting in Sydney. Explore VERYGOOD business services.',
@@ -286,9 +273,9 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   for(const item of [{href:'/',en:'VERYGOOD Sydney'},...RENEWAL_NAV,{href:'/celebrate',en:'Small Bites'},...cards,HALLOWEEN_MERINGUE_CARD]) {
     const path=item.href.split('?')[0];if(pages[path])continue;
     const siblings=[...cards,HALLOWEEN_MERINGUE_CARD].filter(c=>c.href.split('?')[0]===path);
-    const retired = item.id === 'brownie-cupcakes';
     const list = path === '/' ? MENU_NAV.flatMap(link => DISPLAY_GROUPS[link.href.slice(1)]) : DISPLAY_GROUPS[path.slice(1)] || [];
     const product=siblings.length>0;
+    const retired = product && siblings.every(card => card.offers.every(id => RENEWAL_OFFERS[id].retired));
     const name = item.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round'
       : siblings.length > 1 ? 'Brownie Basque Cheesecake · Whole & Loaf' : item.en;
     const season = seasons[item.id];
@@ -298,13 +285,13 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
       : localCopy(product ? description(item, pickup) : categoryDescriptions[path]);
     const canonical=siteUrl+(path==='/'?'':path);
     const title = retired ? name + ' · Discontinued' : name;
-    const page={title:`${title}${item.id==='halloween-meringue'?' in Sydney':''} | verygood chocolate`,description:desc,canonical,robots:'index, follow',noindex:false,output:'directory',extensionlessAlias:path!=='/',...imageConfig(siteUrl,product?item:null),structuredData:[],fallbackHtml:''};
+    const page={title:`${title}${item.id==='halloween-meringue'?' in Sydney':''} | verygood chocolate`,description:desc,canonical,robots:'index, follow',noindex:false,output:'directory',extensionlessAlias:path!=='/',...imageConfig(siteUrl,product && item.image ? item : null),structuredData:[],fallbackHtml:''};
     if (retired) Object.assign(page, { noindex:true, robots:'noindex, nofollow' });
     if (item.id === 'pave') page.imageAlt = name;
     if(product){
-      const choices=closed ? [] : siblings.flatMap(selections);
+      const choices=closed || retired ? [] : siblings.flatMap(selections);
       page.ogType=choices.length?'product':'website';
-      page.structuredData.push({'@type':choices.length?'Product':'WebPage',name,description:desc,url:canonical,image:siblings.map(c=>siteUrl+c.image),...(choices.length?{brand:{'@type':'Brand',name:'verygood chocolate'},offers:choices.flatMap(c=>structuredOffers(c,siteUrl,season,now))}:{})});
+      page.structuredData.push({'@type':choices.length?'Product':'WebPage',name,description:desc,url:canonical,image:siblings.map(c=>c.image ? siteUrl+c.image : page.image),...(choices.length?{brand:{'@type':'Brand',name:'verygood chocolate'},offers:choices.flatMap(c=>structuredOffers(c,siteUrl,season,now))}:{})});
       const parent = MENU_NAV.find(n => n.href === collectionHref(item.id));
       page.structuredData.push({'@type':'BreadcrumbList',itemListElement:[{name:'Home',item:siteUrl},{name:parent.en,item:siteUrl+parent.href},{name,item:canonical}].map((v,i)=>({'@type':'ListItem',position:i+1,...v}))});
     }else{
@@ -323,7 +310,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
       ${menu}${services}
       ${closed ? '' : `<p>${escape(pickup.collection)} <a href="${escape(pickup.mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>`}
       <p>${escape(pickup.hours)}</p><p>${escape(pickup.driver)}</p>
-      ${closed ? '' : '<p>Reservation requests are confirmed by our team after availability and payment checks. Choose an available pickup date when ordering.</p>'}</main>`;
+      ${closed || retired ? '' : '<p>Reservation requests are confirmed by our team after availability and payment checks. Choose an available pickup date when ordering.</p>'}</main>`;
     pages[path]=page;
   }
   const homepage = pages['/'];

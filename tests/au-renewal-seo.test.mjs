@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RENEWAL_CARDS } from '../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
+import { GIFT_LINKS, RENEWAL_CARDS } from '../appwrite-functions/reservation-api/src/au-renewal-catalog.js'
+const retired = ['brownie-cupcakes', 'christmas-gift-set']
 const seo=await import('../appwrite-functions/reservation-api/src/au-renewal-seo.js')
 test('renewal machine-readable content uses current menu and never historical or provisional prices',()=>{
  assert.equal(typeof seo.renderRenewalLlms,'function')
  const content=seo.renderRenewalLlms('https://example.test',['- HOGIRL preserved'])
- for(const card of Object.values(RENEWAL_CARDS).flat())assert.equal(content.includes(card.href),card.id!=='brownie-cupcakes',card.id)
+ for(const card of Object.values(RENEWAL_CARDS).flat())assert.equal(content.includes(card.href),!retired.includes(card.id),card.id)
  assert.match(content,/75.00/);assert.match(content,/82.00/);assert.match(content,/Wednesday.*Friday.*09:00–20:00.*Saturday.*Sunday.*09:00–13:00/)
  assert.doesNotMatch(content,/79.00|115.00|155.00|4.50 \/ stick|18:00/)
  assert.match(content,/HOGIRL preserved/)
@@ -16,7 +17,7 @@ import home from '../src/content/au-home-v02.json' with {type:'json'}
 import sharp from 'sharp'
 const pages=seo.renewalSeoPages('https://example.test',content,home)
 test('SEO-01: all renewal pages explicitly declare indexability',()=>{
- for(const [path,p] of Object.entries(pages)) assert.equal(p.robots,path==='/cakes/brownie-cupcakes'?'noindex, nofollow':'index, follow')
+ for(const [path,p] of Object.entries(pages)) assert.equal(p.robots,retired.some(id=>path==='/cakes/'+id)?'noindex, nofollow':'index, follow')
 })
 test('SEO-02: Mochi initial content contains seven current flavours, prices, real image and gift terms',()=>{
  const p=pages['/chocolates/chocolate-mochi'];assert.match(p.fallbackHtml,/<img[^>]+alt=/)
@@ -25,7 +26,7 @@ test('SEO-02: Mochi initial content contains seven current flavours, prices, rea
  assert.doesNotMatch(p.fallbackHtml,/Amande|Mandarin|signature.*35|Cookie reservations/i)
 })
 test('SEO-03: confirmed offers use correct units and Celebrate breadcrumbs; blocked products have no offers',()=>{
- for(const path of ['/cakes/brownie-cupcakes'])assert.doesNotMatch(JSON.stringify(pages[path].structuredData),/"offers"|InStock/)
+ for(const id of retired)assert.doesNotMatch(JSON.stringify(pages['/cakes/'+id].structuredData),/"offers"|InStock/)
  const p=pages['/cakes/smore-stick'];const product=p.structuredData.find(x=>x['@type']==='Product');assert.ok(product)
  assert.deepEqual(product.offers.map(o=>o.price),['25.00','45.00'])
  assert.equal(p.structuredData.find(x=>x['@type']==='BreadcrumbList').itemListElement[1].name,'Chocolate & Bites')
@@ -106,6 +107,29 @@ test('after the promotion the only four-box price in HTML, schema and llms is AU
   }
 });
 
+test('retired Christmas sets never return to collections, prices or machine-readable menus', () => {
+  const path = '/cakes/christmas-gift-set'
+  for (const at of ['2026-12-14', '2026-12-21', '2027-01-01']) {
+    const all = seo.renewalSeoPages(origin, content, home, at)
+    const page = all[path]
+    assert.equal(page.canonical, origin + path)
+    assert.equal(page.noindex, true)
+    assert.equal(page.ogType, 'website')
+    assert.deepEqual(page.structuredData.map(s => s['@type']), ['WebPage', 'BreadcrumbList'])
+    assert.equal(page.structuredData[1].itemListElement[1].item, origin + '/keepsakes')
+    assert.match(page.fallbackHtml, /season.*ended/i)
+    assert.match(page.fallbackHtml, /href="\/keepsakes"/)
+    assert.match(page.fallbackHtml, /href="\/cakes"/)
+    assert.doesNotMatch(JSON.stringify(page), /AUD |InStock|\/products\/christmas-gift-set|"offers"|Add to bag|year-round/i)
+    for (const route of ['/', '/keepsakes', '/celebrate']) {
+      assert.doesNotMatch(JSON.stringify(all[route]), /christmas/i)
+    }
+    const menu = seo.renderRenewalLlms(origin, [], at)
+    assert.doesNotMatch(menu, /christmas/i)
+    for (const {href} of GIFT_LINKS) assert.ok(menu.includes(origin + href))
+  }
+})
+
 test('holiday pickup and temporary closure notices roll off at Sydney midnight', () => {
   for (const [at, showHoliday, showClosure] of [
     ['2026-12-12T09:00:00+11:00', true, true],
@@ -155,7 +179,7 @@ test('S’more Bouquet has four year-round offers and belongs to Chocolate & Bit
   const crumbs = page.structuredData.find(s => s['@type'] === 'BreadcrumbList').itemListElement
   assert.equal(crumbs[1].name, 'Chocolate & Bites')
   assert.equal(crumbs[1].item, origin + '/chocolates')
-  for (const [path,count] of [['/chocolates',7],['/celebrate',3],['/keepsakes',3]]) {
+  for (const [path,count] of [['/chocolates',7],['/celebrate',3],['/keepsakes',2]]) {
     const page = pages[path]
     const items = page.structuredData.find(s=>s['@type']==='CollectionPage').mainEntity.itemListElement
     assert.equal(items.length,count)

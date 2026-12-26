@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ProductView } from "../src/features/au-checkout/ProductView";
 import { AuRenewalShop } from "../src/pages/AuRenewalShop";
 import { CartProvider } from "../src/CartProvider";
 import { AuLanguageContext } from "../src/lib/au-language";
 import { createCustomerCartStore } from "../src/lib/customer-cart-storage";
-import { renewalSelectionHref } from "../src/lib/renewal-cart";
-import { RENEWAL_CARDS } from "../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
+import { RENEWAL_CART_KEY, renewalSelectionHref } from "../src/lib/renewal-cart";
+import { GIFT_LINKS, RENEWAL_CARDS, renewalCardForPath } from "../appwrite-functions/reservation-api/src/au-renewal-catalog.js";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -38,6 +39,11 @@ test("all AU product details expose click options, output steppers and a mobile 
     for (const language of ["en", "ko"] as const) {
       const html = render(card.href, language);
       assert.doesNotMatch(html, /<select|type="number"/, card.id);
+      if (card.id === 'christmas-gift-set') {
+        assert.match(html, /closed for the season|시즌 판매가 종료/)
+        assert.doesNotMatch(html, /au-pave-sticky-order|Add to bag|장바구니에 담기/)
+        continue
+      }
       if (card.id === 'brownie-cupcakes') {
         assert.match(html, /discontinued|판매가 종료/)
         assert.match(html, /form=whole/)
@@ -135,7 +141,7 @@ test("restored stories use the current menu and do not revive discontinued brown
     const loafContent = loaf.slice(loaf.indexOf("<main"), loaf.indexOf('class="au-pave-related"')).replace(/<fieldset id="cake-style"[\s\S]*?<\/fieldset>/, '')
     assert.match(loafContent, /cheese-pound-hero/)
     assert.doesNotMatch(loafContent, /src="\/products\/details\/brownie-cheesecake\//, "whole-cake photographs must not stand in for the loaf");
-    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => !["mochi", "brownie-cupcakes"].includes(c.id) && !RENEWAL_CARDS.keepsakes.includes(c))) {
+    for (const card of Object.values(RENEWAL_CARDS).flat().filter(c => !["mochi", "brownie-cupcakes", "christmas-gift-set"].includes(c.id) && !RENEWAL_CARDS.keepsakes.includes(c))) {
       const html = render(card.href, language);
       const related = html.slice(html.indexOf('class="au-pave-related"'));
       assert.match(related, /AUD 75\.00|AUD 45\.00|AUD 82\.00/);
@@ -230,33 +236,66 @@ test("bulk bouquets can be added, merged, increased and edited in the saved bag"
   assert.doesNotMatch(edited, /name="promo"/);
 });
 
-test("Christmas gift sets show real gallery photos, bulk savings and year-round coupon exclusions", t => {
+test("Gifts & Extras offers only the two keepsakes and the current chocolate gift links", () => {
+  for (const language of ["en", "ko"] as const) {
+    const html = render("/keepsakes", language);
+    assert.deepEqual([...html.matchAll(/data-au-product="([^"]+)"/g)].map(match => match[1]), ["hogirl-keyring", "cotton-pouch"]);
+    for (const link of GIFT_LINKS) assert.ok(html.includes('href="' + link.href + '"'));
+    assert.doesNotMatch(html, /christmas|크리스마스/i);
+  }
+});
+
+test("Christmas deep links keep their seasonal notice but never offer a new order or edit", () => {
   const path = "/cakes/christmas-gift-set";
-  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-20T23:59:59+11:00") });
   for (const language of ["en", "ko"] as const) {
     const ko = language === "ko";
-    const single = render(path, language);
-    assert.match(single, ko ? /1주일 출시 프로모션/ : /1-Week Launch Promo/);
-    assert.match(single, /<del>AUD 27<\/del><strong>AUD 22<\/strong>/);
-    assert.match(single, ko ? /우유, 대두, 달걀, 밀, 아몬드/ : /milk, soy, eggs, wheat and almonds/);
-    assert.match(single, ko ? /실제 포장 사진/ : /Real packaging &amp; batch photos/);
-    for (let i = 1; i <= 4; i++) assert.ok(single.includes(`real-${i}-960.webp 960w`));
-    for (const [n, price, saving] of [[1,22,5],[10,200,70],[20,400,140],[30,600,210]]) {
-      const offerId = 'christmas-gift-set-' + n;
-      const url = path + '?offer=' + offerId;
-      const html = render(url, language);
-      assert.ok(html.includes(`studio-${n === 1 ? '1' : 'bulk'}-960.webp 960w`));
-      assert.ok(html.includes(`<strong>AUD ${price}</strong>`));
-      assert.ok(html.includes(ko ? `AUD ${saving} 할인` : `Save AUD ${saving}`));
-      assert.ok(renewalSelectionHref({lineId:"set",offerId,quantity:1}, "set")?.startsWith(url));
+    for (const n of [1, 10, 20, 30]) {
+      const offerId = "christmas-gift-set-" + n;
+      const html = render(path + "?offer=" + offerId + "&quantity=3&edit=set", language);
+      assert.match(html, ko ? /크리스마스 선물세트/ : /Christmas Gift Set/);
+      assert.match(html, ko ? /시즌 판매가 종료/ : /closed for the season/);
+      assert.match(html, /href="\/keepsakes"/);
+      assert.match(html, /href="\/cakes"/);
+      assert.doesNotMatch(html, /au-pave-sticky-order|Add to bag|장바구니에 담기|<output|<button|AUD |\/products\/christmas/);
+      assert.equal(renewalSelectionHref({lineId:"set",offerId,quantity:1}, "set"), null);
     }
   }
-  t.mock.timers.setTime(Date.parse("2026-12-21T00:00:00+11:00"));
-  const after = render(path);
-  assert.doesNotMatch(after, /1-Week Launch Promo|Save AUD 5\b/);
-  assert.match(after, /<strong>AUD 27<\/strong>/);
-  assert.match(after, /Save AUD 210/);
-  assert.match(after, /Family discounts do not apply/);
+});
+
+test("the isolated product preview also resolves the seasonal link before calculating prices", () => {
+  const card = renewalCardForPath("/cakes/christmas-gift-set")!;
+  for (const language of ["en", "ko"] as const) {
+    const html = renderToStaticMarkup(<ProductView card={card} language={language}
+      now={new Date("2026-12-14T00:00:00Z")} linked={[]} totalCents={0}
+      fulfilment={null} fulfilmentLabel="" onSave={assert.fail} />);
+    assert.match(html, /href="#\/keepsakes"/);
+    assert.match(html, /href="#\/cakes"/);
+    assert.doesNotMatch(html, /au-pave-sticky-order|<button|<img|AUD /);
+  }
+});
+
+test("a mixed bag isolates the Christmas pack and keeps the valid item through explicit removal", () => {
+  const storage = memoryStorage();
+  const old = { lineId: "old", offerId: "christmas-gift-set-10", quantity: 2 };
+  const live = { lineId: "pouch", offerId: "cotton-pouch", quantity: 1 };
+  storage.setItem(RENEWAL_CART_KEY, JSON.stringify({ version: 1, lines: [old, live] }));
+  for (const language of ["en", "ko"] as const) {
+    const ko = language === "ko";
+    const html = render("/cart", language, storage);
+    assert.match(html, /A\$3\.00/);
+    assert.match(html, ko ? /다시 선택할 상품/ : /Needs your attention/);
+    const notice = html.match(/<section class="au-saved-cake">[\s\S]*?<\/section>/)?.[0] ?? "";
+    assert.match(notice, ko ? /크리스마스 선물세트 · 10세트 ×2/ : /Christmas Gift Set · 10 Sets ×2/);
+    assert.match(notice, ko ? /판매가 종료/ : /discontinued/);
+    assert.match(notice, ko ? />삭제<\/button>/ : />Remove<\/button>/);
+    assert.doesNotMatch(notice, /cupcakes|브라우니|<img|<a /i);
+    assert.doesNotMatch(html, /\/products\/christmas|au-action-bar|A\$400/);
+  }
+  const cart = createCustomerCartStore({ storage, owner: "guest", authFence: false });
+  cart.mutate(cart.ticket(), { type: "renewal-remove", id: old.lineId });
+  const html = render("/cart", "en", storage);
+  assert.match(html, /A\$3\.00/);
+  assert.doesNotMatch(html, /Christmas|Needs your attention/);
 });
 
 test("Dot Cake restores each pack, unit saving, photo and quantity without packaging or finish controls", () => {
@@ -310,7 +349,7 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
 test("only food product details show two standalone keepsake actions below the order controls", () => {
   for (const card of [...RENEWAL_CARDS.cakes, ...RENEWAL_CARDS.celebrate, ...RENEWAL_CARDS.chocolates]) {
     const html = render(card.href)
-    if (card.id === 'brownie-cupcakes') { assert.doesNotMatch(html,/keepsake-strip/); continue }
+    if (['brownie-cupcakes','christmas-gift-set'].includes(card.id)) { assert.doesNotMatch(html,/keepsake-strip/); continue }
     const strip = html.slice(html.indexOf('class="keepsake-strip"'))
     assert.ok(html.indexOf('class="keepsake-strip"') > html.indexOf('au-pave-sticky-order'), card.id)
     assert.ok(strip.includes("Complete your gift · Keepsakes"))

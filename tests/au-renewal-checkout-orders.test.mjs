@@ -79,6 +79,12 @@ test('rejects forged totals, zero, provisional, closed pickups, disabled product
     { contractVersion: 'custom-cake.v1' }, { contractVersion: undefined }, { pickupTime: '22:00' },
     { orderLines: [{ lineId: 'a', offerId: 'brownie-cupcakes-6', quantity: 1 }] },
   ]) await assert.rejects(createCake(db, order(changes), options))
+  for (const count of [1,10,20,30]) {
+    const data = order({ orderLines:[{lineId:'gift', offerId:'christmas-gift-set-'+count, quantity:1}],
+      ...(count === 1 && {expectedChristmasGiftSetPriceCents:2200}) })
+    await assert.rejects(createCake(db, data, options), {code:'INVALID_PRODUCT'})
+    await assert.rejects(createCake(db, transfer(data), options), {code:'INVALID_PRODUCT'})
+  }
   await assert.rejects(createClass(db, order(), options), { code: 'INVALID_CHECKOUT' })
   await assert.rejects(createCake(db, order(), { ...options, chocolateWritesEnabled: false }), { code: 'CHOCOLATE_WRITES_DISABLED' })
   await assert.rejects(createCake(db, order(), { ...options, renewalPolicy: { enabled: false } }), { code: 'RENEWAL_WRITES_DISABLED' })
@@ -336,11 +342,11 @@ test('a missing committed payment never gets recreated and an unrelated read err
 test('a scoped guest cannot replay with changed price acknowledgments or a switched payment account', async () => {
   const invoke = api(checkoutDb())
   const grant = (await invoke({ action: 'checkout-guest-access' })).body.result
-  const data = order({ requestId: grant.requestId, orderLines: [{ lineId: 'a', offerId: 'christmas-gift-set-1', quantity: 1 }],
-    expectedChristmasGiftSetPriceCents: 2200 })
+  const data = order({ requestId: grant.requestId, orderLines: [{ lineId: 'a', offerId: 'almond-triangle-gift-4x60g', quantity: 1 }],
+    expectedAlmondGiftBoxPriceCents: 5000 })
   const body = { action: 'create-cake', data, checkoutGuestToken: grant.checkoutGuestToken }
-  assert.equal((await invoke(body)).body.result.checkout.payableCents, 2200)
-  assert.equal((await invoke({ ...body, data: { ...data, expectedChristmasGiftSetPriceCents: 2700 } })).status, 409)
+  assert.equal((await invoke(body)).body.result.checkout.payableCents, 5000)
+  assert.equal((await invoke({ ...body, data: { ...data, expectedAlmondGiftBoxPriceCents: 4000 } })).status, 409)
   const other = api(checkoutDb(), { ...env, AU_STRIPE_SANDBOX_ACCOUNT_ID: 'acct_otherFixture' })
   assert.equal((await other(body)).status, 403)
 })

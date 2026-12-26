@@ -52,7 +52,9 @@ function structuredTypes(path: string) {
 
 test('renewal menu and current detail routes use AU self canonicals', () => {
  for(const path of ['/', '/cakes','/chocolates','/celebrate',...Object.values(RENEWAL_CARDS).flat().map(c=>c.href.split('?')[0])]) {
-  const config=getSeoConfig(path);assert.equal(config.noindex===true,path==='/cakes/brownie-cupcakes');assert.equal(config.canonical,`${SITE_URL}${path==='/'?'':path}`)
+  const config = getSeoConfig(path)
+  assert.equal(config.noindex === true, ['/cakes/brownie-cupcakes', '/cakes/christmas-gift-set'].includes(path))
+  assert.equal(config.canonical, SITE_URL + (path === '/' ? '' : path))
  }
  for(const path of ['/cakes/buttercream-cake','/cakes/fresh-strawberry-vanilla-cream-cake'])assert.equal(getSeoConfig(path).noindex,true)
 })
@@ -128,6 +130,16 @@ test('renewal metadata preserves supplied product images and does not invent mis
   const config=getSeoConfig(card.href.split('?')[0]);assert.ok(config.description);assert.ok(config.title)
   if(card.image)assert.ok(config.image?.startsWith(SITE_URL))
  }
+})
+
+test('old Christmas Gift Set links keep noindex metadata after hydration', () => {
+  for (const suffix of ['', '/', '.html', '?offer=christmas-gift-set-30']) {
+    const config = getSeoConfig('/cakes/christmas-gift-set' + suffix)
+    assert.equal(config.noindex, true)
+    assert.equal(config.canonical, SITE_URL + '/cakes/christmas-gift-set')
+    assert.equal(config.ogType, 'website')
+    assert.doesNotMatch(JSON.stringify(config), /"offers"|"Product"|InStock|\/products\/christmas-gift-set/)
+  }
 })
 
 test('discontinued Brownie Cupcakes metadata keeps its route without an offer',()=>{

@@ -76,7 +76,7 @@ test('SEO generator writes renewal categories, details and current sitemap',asyn
  }
  const old=await readFile(join(dist,'cakes/brownie-cupcakes.html'),'utf8')
  assert.match(old,/discontinued/)
- assert.doesNotMatch(sitemap, /cakes\/brownie-cupcakes|cakes\/levain-cookies|cakes\/fresh-strawberry-vanilla-cream-cake/)
+ assert.doesNotMatch(sitemap, /cakes\/brownie-cupcakes|cakes\/christmas-gift-set|cakes\/levain-cookies|cakes\/fresh-strawberry-vanilla-cream-cake/)
 })
 
 test('service landing HTML contains the visible enquiry content and paused class status before JavaScript', async () => {
@@ -344,6 +344,7 @@ test('llms text exposes current public menu, confirmed prices and archived class
  assert.ok(snapshot.startsWith(baseline))
  assert.equal(llms.slice(current.length),snapshot.slice(baseline.length))
  for (const text of [snapshot, llms]) {
+   assert.doesNotMatch(text.split('## Journal articles')[0], /christmas-gift-set|Christmas Gift Set|Holiday Extended Pickup Hours|13–20 December 2026/i)
    const directions = JSON.parse(text.split('```json')[1].split('```')[0])
    assert.deepEqual(directions.address, {
      '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon',
@@ -357,7 +358,14 @@ test('llms text exposes current public menu, confirmed prices and archived class
  const entries = publishedJournalEntries()
  assert.equal(articles.length, entries.length)
  for (const entry of entries) {
-   assert.ok(articles.includes(`- ${entry.title} — ${entry.excerpt} ${site}/journal/${entry.slug}`))
+   if (entry.id === 'draft-31') {
+     const archive = articles.find(line => line.endsWith(site + '/journal/' + entry.slug))
+     assert.ok(archive?.includes(entry.title))
+     assert.match(archive, /December 2026 archive.*no longer available/)
+     assert.doesNotMatch(archive, /AUD 22|ongoing|bulk savings/)
+   } else {
+     assert.ok(articles.includes(`- ${entry.title} — ${entry.excerpt} ${site}/journal/${entry.slug}`))
+   }
  }
  assert.match(llms,/## Cakes/);assert.match(llms,/Chocolate Mochi/);assert.match(llms,/Brownie Basque/)
  assert.match(llms,/75.00/);assert.match(llms,/82.00/);assert.match(llms,/Class archive/)

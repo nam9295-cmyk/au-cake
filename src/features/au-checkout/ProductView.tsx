@@ -11,6 +11,7 @@ import { mochiPhotos, renewalPhoto } from '../../lib/renewal-photos'
 import { formatCurrentCakeSizeLabel } from '../../lib/cake-serving'
 import type { CakeSize } from '../../lib/types'
 import { formatAudCents } from '../../lib/utils'
+import { ChristmasGiftSetNotice } from '../../components/ChristmasGiftSet'
 import { AuRenewalProductStory } from '../../components/AuRenewalProductStory'
 import { OptionButton, ProductPhoto, PurchaseBar, QuantityStepper } from '../../components/ProductOptionControls'
 import { ProductMedia, PackPhoto, FinishPhoto } from './ProductMedia'
@@ -31,7 +32,12 @@ type Props = {
   onSave: (items: RenewalSelection[]) => boolean
 }
 
-export function ProductView({ card, language, now, editing, linked, totalCents, error, onSave, fulfilment, fulfilmentLabel, pickupDate }: Props) {
+export function ProductView(props: Props) {
+  if (props.card.id === 'christmas-gift-set') return <ChristmasGiftSetNotice language={props.language} preview />
+  return <OrderableProduct {...props} />
+}
+
+function OrderableProduct({ card, language, now, editing, linked, totalCents, error, onSave, fulfilment, fulfilmentLabel, pickupDate }: Props) {
   const [item, setItem] = useState(() => editing ?? defaultItem(card.offers[0], 'selection'))
   const [extras, setExtras] = useState(linked)
   const [saved, setSaved] = useState(false)

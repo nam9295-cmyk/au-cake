@@ -165,3 +165,20 @@ test('guest cake import keeps separately archived almond boxes independently rem
   assert.deepEqual(restored.cakeReselectionLines,retired)
   assert.equal(priceRenewalOrder(restored.renewalLines).totalPriceCents,10000)
 })
+
+test('guest and customer event histories isolate retired Christmas packs without losing other items', () => {
+  const gifts = [1,10,20,30].map(n => ({ lineId:'set-'+n, offerId:'christmas-gift-set-'+n, quantity:2 }))
+  for (const owner of ['guest','user:A'] as const) {
+    const {storage,event} = setup()
+    event(1,{type:'renewal-add',lines:[valid,...gifts,sticks]},owner)
+    const cart = createCustomerCartStore({storage,owner,authFence:false})
+    assert.deepEqual(cart.getSnapshot().cakeReselectionLines,gifts)
+    assert.equal(priceRenewalOrder(cart.getSnapshot().renewalLines).totalPriceCents,10000)
+    assert.throws(() => cart.mutate(cart.ticket(), {type:'renewal-add',lines:[gifts[0]]}))
+    for (const {lineId} of gifts) cart.mutate(cart.ticket(),{type:'renewal-remove',id:lineId})
+    const restored = readCustomerCart(storage,owner)
+    assert.deepEqual(restored.cakeReselectionLines,[])
+    assert.deepEqual(restored.renewalLines.map(line=>line.lineId),['valid','sticks'])
+    assert.equal(priceRenewalOrder(restored.renewalLines).totalPriceCents,10000)
+  }
+})

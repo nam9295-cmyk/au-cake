@@ -30,12 +30,13 @@ test('stories link to relevant live siblings once and never to themselves', () =
   assert.deepEqual(journalReading('unmapped', entries), [])
 })
 
-test('recent guides and their AU collections and services link back to each other', async () => {
+test('recent guides retain links to AU collections, services and retired season pages', async () => {
   const entries = publishedJournalEntries()
   const links = storefrontReading(entries)
   const services = await getServiceSeoDefinitions('https://example.test')
   for (const [path, numbers] of Object.entries({
-    '/cakes/smore-bouquet': [25, 26],
+    '/cakes/smore-bouquet': [25, 26, 31],
+    '/cakes/christmas-gift-set': [31],
     '/cakes/lemon-cake': [25, 28],
     '/cakes/chocolate-cupcakes': [23, 27],
     '/cakes/brownie-cupcakes': [27],

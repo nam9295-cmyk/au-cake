@@ -1,54 +1,30 @@
-import { ARTARMON_ADDRESS } from '../lib/au-pickup-location'
+import { ARTARMON_ADDRESS, ARTARMON_MAP_URL } from '../lib/au-pickup-location'
+import { getSydneyDateValue } from '../lib/class-campaign'
 import { useEffect, useRef, useState } from 'react'
 import type { Language } from '../lib/i18n'
-import { activeAuClosureWindow } from '../../appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js'
-import { useChristmasGiftSetPromo } from '../lib/use-gift-promotions'
-import { GiftSetPrice } from './ChristmasGiftSet'
-import { giftSetLabel, giftSetPhoto } from '../lib/christmas-gift-set'
 
 const ARTARMON_START_DAY = '2026-12-19'
 const ARTARMON_END_DAY = '2026-12-31'
-
-const campaigns = {
-  artarmon: { session: 'au-artarmon-reopening-2027-seen-v1', day: 'au-artarmon-reopening-2027-hidden-day', id: 'artarmon-reopening-2027' },
-  christmas: { session: 'au-christmas-gift-set-promo-seen-v1', day: 'au-christmas-gift-set-promo-hidden-day', id: 'christmas-gift-set-promo' },
-}
-type Campaign = keyof typeof campaigns
-const seenDay: Partial<Record<Campaign, string>> = {}
-type NoticeProps = { language: Language; onVisibilityChange?: (visible: boolean) => void }
-const cardSizes = '(max-width: 600px) calc(50vw - 32px), (max-width: 724px) calc(50vw - 41px), 321px'
+const sessionKey = 'au-artarmon-reopening-2027-seen-v1'
+const hiddenDayKey = 'au-artarmon-reopening-2027-hidden-day'
 const editorialSizes = '(max-width: 600px) calc(100vw - 52px), 315px'
-const sydneyDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-const isArtarmonActive = (today: string) => today >= ARTARMON_START_DAY && today <= ARTARMON_END_DAY
-function firstVisit(campaign: Campaign) {
-  const { session, day } = campaigns[campaign]
-  const today = sydneyDay()
-  if (typeof window === 'undefined' || seenDay[campaign] === today) return false
-  try { if (localStorage.getItem(day) === today) return false } catch { /* storage unavailable */ }
-  try { return sessionStorage.getItem(session) !== today } catch { return true }
+let seenDay: string | undefined
+type NoticeProps = { language: Language; onVisibilityChange?: (visible: boolean) => void }
+
+function firstVisit(today: string) {
+  if (today < ARTARMON_START_DAY || today > ARTARMON_END_DAY) return false
+  if (typeof window === 'undefined' || seenDay === today) return false
+  try { if (localStorage.getItem(hiddenDayKey) === today) return false } catch { /* storage unavailable */ }
+  try { return sessionStorage.getItem(sessionKey) !== today } catch { return true }
 }
 
 export function HomeCampaignNotice(props: NoticeProps) {
-  const promo = useChristmasGiftSetPromo()
-  const today = sydneyDay()
-  const closed = Boolean(activeAuClosureWindow(today))
-  const artarmon = isArtarmonActive(today)
-  const queueKey = `${closed ? 'closed' : artarmon ? 'relocation' : 'open'}-${promo ? 'launch' : 'regular'}`
-  return <CampaignQueue key={queueKey} {...props} promo={promo} artarmon={artarmon} closed={closed} />
+  const today = getSydneyDateValue()
+  return <ReopeningDialog key={today} today={today} {...props} />
 }
 
-function CampaignQueue({ language, onVisibilityChange, promo, artarmon, closed }: NoticeProps & { promo: boolean; artarmon: boolean; closed: boolean }) {
-  const [queue, setQueue] = useState(() => {
-    const order: Campaign[] = closed
-      ? (artarmon ? ['artarmon'] : [])
-      : [
-          ...(artarmon ? (['artarmon'] as Campaign[]) : []),
-          ...(promo ? (['christmas'] as Campaign[]) : []),
-        ]
-    return order.filter(firstVisit)
-  })
-  const campaign = queue[0]
-  const visible = Boolean(campaign)
+function ReopeningDialog({ language, onVisibilityChange, today }: NoticeProps & { today: string }) {
+  const [visible, setVisible] = useState(() => firstVisit(today))
   const notice = useRef<HTMLDialogElement>(null)
   useEffect(() => { onVisibilityChange?.(visible) }, [visible, onVisibilityChange])
   useEffect(() => {
@@ -57,31 +33,25 @@ function CampaignQueue({ language, onVisibilityChange, promo, artarmon, closed }
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     dialog?.showModal()
+    seenDay = today
+    try { sessionStorage.setItem(sessionKey, today) } catch { /* tab-memory fallback */ }
+    dialog?.querySelector('button')?.focus({ preventScroll: true })
     return () => {
       dialog?.close()
       document.body.style.overflow = overflow
       if (document.activeElement === document.body) document.getElementById('au-home-title')?.focus({ preventScroll: true })
     }
-  }, [visible])
-  useEffect(() => {
-    if (!campaign) return
-    const today = sydneyDay()
-    seenDay[campaign] = today
-    try { sessionStorage.setItem(campaigns[campaign].session, today) } catch { /* tab-memory fallback */ }
-    notice.current?.querySelector('button')?.focus({ preventScroll: true })
-    if (notice.current) notice.current.scrollTop = 0
-  }, [campaign])
+  }, [visible, today])
   if (!visible) return null
-  const { day, id } = campaigns[campaign]
   function close(forToday = false) {
     if (forToday) {
-      try { localStorage.setItem(day, sydneyDay()) } catch { /* session dismissal still works */ }
+      try { localStorage.setItem(hiddenDayKey, today) } catch { /* session dismissal still works */ }
     }
-    setQueue(queue.slice(1))
+    setVisible(false)
   }
   const ko = language === 'ko'
-  return <dialog ref={notice} className="home-campaign-notice" data-campaign={campaign}
-    aria-labelledby={id + '-title'} aria-describedby={id + '-description'}
+  return <dialog ref={notice} className="home-campaign-notice" data-campaign="artarmon"
+    aria-labelledby="artarmon-reopening-2027-title" aria-describedby="artarmon-reopening-2027-description"
     onCancel={event => { event.preventDefault(); close() }}
     onKeyDown={event => {
       if (event.key !== 'Tab') return
@@ -92,7 +62,7 @@ function CampaignQueue({ language, onVisibilityChange, promo, artarmon, closed }
     }}>
     <div className="home-campaign-content">
       <button type="button" className="home-campaign-close" aria-label={ko ? '공지 닫기' : 'Dismiss announcement'} onClick={() => close()}>×</button>
-      {campaign === 'artarmon' ? <ArtarmonReopeningNotice ko={ko} /> : <ChristmasOffer ko={ko} />}
+      <ArtarmonReopeningNotice ko={ko} />
       <div className="home-campaign-actions">
         <button type="button" onClick={() => close(true)}>{ko ? '오늘 하루 안 보기' : "Don't show again today"}</button>
         <button type="button" onClick={() => close()}>{ko ? '닫기' : 'Close'}</button>
@@ -133,31 +103,10 @@ function ArtarmonReopeningNotice({ ko }: { ko: boolean }) {
         </div>
       </dl>
       <p className="home-campaign-note">
-        {ko ? '자세한 픽업 주소와 오시는 길은 확정되는 대로 안내드리겠습니다.' : 'Exact pickup address and directions will be shared once confirmed.'}
+        <a href={ARTARMON_MAP_URL} target="_blank" rel="noopener noreferrer">
+          {ko ? 'Google 지도에서 아타몬 매장 오시는 길 보기' : 'View Artarmon pickup directions on Google Maps'}
+        </a>
       </p>
     </div>
   </div>
-}
-
-function ChristmasOffer({ ko }: { ko: boolean }) {
-  return <>
-    <h2 id="christmas-gift-set-promo-title">{ko ? '1주일 특가: 크리스마스 선물세트' : '1-Week Promo: Christmas Gift Set'}</h2>
-    <p id="christmas-gift-set-promo-description">{ko ? '아몬드 삼각박스(60g) 1개 + 크리스마스 갸또 컵케이크 2개 · 12/20까지 특가' : 'Almond Triangle Box (60g) + 2 Christmas Gâteau Cupcakes · Promo ends 20 Dec (Sydney)'}</p>
-    <div className="home-campaign-grid">
-      {[1, 10].map(count => {
-        const offer = `christmas-gift-set-${count}`
-        const photo = giftSetPhoto(offer)
-        const label = giftSetLabel(offer, ko)
-        return <article key={offer} className="home-campaign-card">
-          <img className="home-campaign-photo" src={photo + '-960.webp'} srcSet={`${photo}-480.webp 480w, ${photo}-960.webp 960w`} sizes={cardSizes} width="960" height="960" alt={ko ? '크리스마스 선물세트 · ' + label : 'Christmas Gift Set · ' + label} />
-          <h3>{label}</h3>
-          <GiftSetPrice id={offer} ko={ko} />
-          <a className="home-campaign-order" href={`/cakes/christmas-gift-set?offer=${offer}`}>{ko ? label + ' 보기' : 'Shop ' + label}</a>
-        </article>
-      })}
-    </div>
-    <div className="home-campaign-footer">
-      <p>{ko ? '20·30세트 가능 · 시드니 픽업' : '20/30 sets available · Pickup in Sydney'}</p>
-    </div>
-  </>
 }
