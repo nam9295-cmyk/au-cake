@@ -131,7 +131,7 @@ test('AU purchases have active almond packs, loaf and whole options, and retired
   assert.match(almond, /Add to bag/)
   assert.match(markup['/cakes/brownie-cheesecake?form=whole'], /Brownie Basque Whole Cake/)
   assert.match(markup['/cakes/brownie-cheesecake?form=loaf'], /Brownie Basque Loaf/)
-  assert.match(markup['/cakes/chocolate-cupcakes'], /Chocolate Buttercream/)
+  assert.match(markup['/cakes/chocolate-cupcakes'], /Cacao Velvet Cream/)
   assert.match(markup['/cakes/fresh-strawberry-vanilla-cream-cake'], /no longer available for new orders/)
   assert.match(markup['/cakes/halloween-meringue'], /Halloween Meringue Pops/)
 })

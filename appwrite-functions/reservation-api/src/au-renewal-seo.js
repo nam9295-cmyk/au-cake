@@ -22,11 +22,11 @@ export function seoRobots(config) {
 }
 export const DOT_CAKE_INFORMATION = {
   en: {
-    description: 'Layered dark chocolate cake in an individual kraft cup with smooth chocolate buttercream, sweet strawberry jam and a rainbow-sprinkle topping.',
+    description: 'Layered dark chocolate cake in an individual kraft cup with smooth cacao velvet cream, sweet strawberry jam and a rainbow-sprinkle topping.',
     care: 'Keep refrigerated. Contains milk (dairy), eggs, wheat and soy. Made in a facility that also handles almonds, peanuts and sesame.',
   },
   ko: {
-    description: '촉촉한 초콜릿 케이크 시트 사이사이에 부드러운 초콜릿 버터크림과 달콤한 딸기잼을 층층이 채우고 레인보우 스프링클을 가득 올린 컵케이크.',
+    description: '촉촉한 초콜릿 케이크 시트 사이사이에 부드러운 카카오 벨벳크림과 달콤한 딸기잼을 층층이 채우고 레인보우 스프링클을 가득 올린 컵케이크.',
     care: '냉장 보관해 주세요. 우유, 달걀, 밀, 대두를 함유하고 있습니다. 아몬드, 땅콩, 참깨도 취급하는 시설에서 만듭니다.',
   },
 };
@@ -62,16 +62,16 @@ const summaries = {
   'smore-bouquet': 'A gift bouquet of 1, 3, 5 or 10 couverture chocolate-dipped marshmallow sticks with a satin ribbon. Available year-round for pickup in Artarmon, Sydney. Bulk orders welcome.',
   lemon: "Fresh Lemon Cake in boxes of 6, 8, 12 or 16. Fresh lemon glaze with optional dark chocolate finishing for AUD 0.50 per piece. Pickup in Artarmon, Sydney.",
   'halloween-meringue': 'Halloween 2026 Meringue Pops: packs of 3, 6, 12 or 24. Melrose Park, Sydney pickup Wednesday, Friday, Saturday and Sunday, ending 1 November 2026. Order at least 24 hours ahead; final orders 31 October at 1pm (Sydney).',
-  pave: 'Choose a 6-inch or 8-inch Signature Chocolate Gâteau with Pavé Ganache, Chocolate Buttercream or Chocolate Whipped Cream. Add fresh strawberries to any finish.',
-  'gateau-loaf': 'Signature Chocolate Gâteau loaf in Classic, Extra Chocolate (dark or milk) or Vanilla Whipped Cream. Pickup in Artarmon, Sydney.',
-  'brownie-whole': 'Brownie Basque Cheesecake in 6-inch and 8-inch rounds or a loaf. Choose Classic or Vanilla Whipped Cream. Add strawberries to a cream-covered round.',
-  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Vanilla Whipped Cream. Pickup in Artarmon, Sydney.',
+  pave: 'Choose a 6-inch or 8-inch Signature Chocolate Gâteau with Pavé Ganache, Cacao Velvet Cream or Fresh Vanilla Cream. Add fresh strawberries to any finish.',
+  'gateau-loaf': 'Signature Chocolate Gâteau loaf in Classic, Extra Chocolate (dark or milk) or Fresh Vanilla Cream. Pickup in Artarmon, Sydney.',
+  'brownie-whole': 'Brownie Basque Cheesecake in 6-inch and 8-inch rounds or a loaf. Choose Classic or Fresh Vanilla Cream. Add strawberries to a cream-covered round.',
+  'brownie-loaf': 'Brownie Basque cheesecake loaf with optional Fresh Vanilla Cream. Pickup in Artarmon, Sydney.',
   cookies: 'A six-cookie set: three Chocolate Chip and three Double Chocolate. Photos and product introduction; reservations await price approval.',
   mochi: 'Seven Chocolate Mochi flavours in Sydney: choose singles or build a four-piece gift box with free box packaging. Pickup in Artarmon, Sydney.',
   almond: 'Almond chocolate in 80g pouches or 60g triangle boxes. Choose singles, 5+1 bundles, a two-pouch black tub or a four-piece gift box for pickup in Sydney.',
   'pave-chocolate': 'Pavé Chocolate in a 100g heart tin, individually or as a six-tin 5+1 bundle. A chocolate gift for pickup in Artarmon, Sydney.',
   eiffel: 'Eiffel Tower Chocolate in six-piece packs or a 5+1 bundle of six packs. Chocolate gifts for pickup in Artarmon, Sydney.',
-  'gateau-cupcakes': 'Gâteau Cupcakes in boxes of six or twelve. Choose Classic, Vanilla Whipped Cream or Chocolate Buttercream for each box.',
+  'gateau-cupcakes': 'Gâteau Cupcakes in boxes of six or twelve. Choose Classic, Fresh Vanilla Cream or Cacao Velvet Cream for each box.',
   'brownie-cupcakes': 'Brownie Basque Cupcakes have been discontinued. Explore our round and loaf cheesecakes. Existing reservations are unchanged.',
 };
 export const INDIVIDUAL_PACKAGING_COPY = {
@@ -243,7 +243,7 @@ function cardFacts(card, lazy, now, pickup) {
   const keepsake = KEEPSAKE_INFORMATION[card.id]?.en;
   const care = keepsake ? `<p>${escape(keepsake.story)}</p><p>${escape(keepsake.care)}</p><p>Coupons and Family discounts do not apply to keepsakes.</p>`
     : card.id === 'dot-cake'  ? `<p>${escape(DOT_CAKE_INFORMATION.en.care)}</p>` : '';
-  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round' : card.en)}</a></h2><p>${escape(description(card, pickup))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${cakeFamilyFor(card.id) ? `<a href="${escape(c.url)}">${escape(c.name)}</a>` : escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Vanilla Whipped Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
+  return `${imageHtml(card, lazy)}<h2><a href="${card.href}">${escape(card.id === 'pave' ? cakeFamilyFor("pave").en + ' · Round' : card.en)}</a></h2><p>${escape(description(card, pickup))}</p>${care}${choices.length?`<ul>${choices.map(c=>`<li>${cakeFamilyFor(card.id) ? `<a href="${escape(c.url)}">${escape(c.name)}</a>` : escape(c.name)} — ${publicPrice(c, now)}</li>`).join('')}</ul>`:'<p>Reservations are not available until the sale price is approved.</p>'}${card.id==='mochi'?`<p>${mochiTerms}</p><p>Please allow at least 24 hours before pickup.</p>${MOCHI_PUBLIC_INFORMATION.en.map(s=>`<p>${escape(s)}</p>`).join('')}`:''}${card.id==='brownie-loaf'?'<p>Loaf: Fresh Vanilla Cream +AUD 10.00.</p>':''}${card.id==='lemon'||card.id.includes('cupcakes')?`<p>${escape(INDIVIDUAL_PACKAGING_COPY.en)}</p>`:''}`;
 }
 function renderHomeFeatures({ links, poster }) {
   const destinations = Object.values(links).map(({ label, href, description }) =>
@@ -352,7 +352,7 @@ export function renderRenewalLlms(siteUrl, additionalEntries=[], at = new Date()
           ...choices.map(o => `  - ${o.name}: ${publicPrice(o, now)}.${cakeFamilyFor(c.id) ? " " + siteUrl + o.url : ""}`),
           ...(!choices.length ? ['  Reservations await price approval.'] : []),
           ...(c.id === 'mochi' ? [mochiTerms, 'Minimum 24 hours preparation.', ...MOCHI_PUBLIC_INFORMATION.en] : []),
-          ...(c.id === 'brownie-loaf' ? ['  Loaf: Vanilla Whipped Cream +AUD 10.00.'] : []),
+          ...(c.id === 'brownie-loaf' ? ['  Loaf: Fresh Vanilla Cream +AUD 10.00.'] : []),
         ];
       }),
       ...(href === '/keepsakes' ? GIFT_LINKS.map(link => `- ${link.en}: ${siteUrl}${link.href}`) : []),

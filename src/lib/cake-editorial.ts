@@ -350,7 +350,7 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
       },
       {
         title: 'CHOOSE YOUR FINISH',
-        body: 'Keep it classic, add melted chocolate, or finish with vanilla fresh cream.',
+        body: 'Keep it classic, add melted chocolate, or finish with Fresh Vanilla Cream.',
       },
       {
         title: 'MADE TO ORDER',
@@ -364,14 +364,14 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
         'Signature Gâteau au Chocolat — A rich chocolate cake made with butter, eggs, milk, cocoa and wheat flour.',
         'Basic finish — Enjoy the Signature Gâteau au Chocolat in its classic form.',
         'Extra chocolate — Finished with melted chocolate poured over the cake.',
-        'Vanilla fresh cream — Finished with the same real-vanilla fresh cream used in our Vanilla Fresh Cream Cake.',
+        'Fresh Vanilla Cream — Finished with fresh cream and real vanilla bean.',
       ],
     },
     ingredientsAndAllergens: {
       title: 'Ingredients & allergens',
       ingredientsLabel: 'Key ingredients',
       allergenLabel: 'Allergen note',
-      ingredients: 'Our Signature Gâteau au Chocolat is made with butter, eggs, milk, cocoa and wheat flour. Finish ingredients vary with the option selected. Vanilla Fresh Cream is made with real vanilla bean; the Extra Chocolate finish uses melted chocolate.',
+      ingredients: 'Our Signature Gâteau au Chocolat is made with butter, eggs, milk, cocoa and wheat flour. Finish ingredients vary with the option selected. Fresh Vanilla Cream is made with real vanilla bean. The Extra Chocolate finish uses melted chocolate.',
       allergens: 'Contains milk, egg and wheat (gluten).',
       contact: 'Please contact us before ordering for someone with a food allergy.',
     },
@@ -392,7 +392,7 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
       },
       {
         title: '원하는 마감 선택',
-        body: '기본, 녹인 초콜릿 마감, 바닐라 생크림 중 원하는 스타일을 선택할 수 있습니다.',
+        body: '기본, 녹인 초콜릿 마감, 프레쉬 바닐라 크림 중 원하는 스타일을 선택할 수 있습니다.',
       },
       {
         title: '주문 후 제작',
@@ -406,14 +406,14 @@ const SIGNATURE_GATEAU_EDITORIAL: Record<Language, CompactCakeEditorialContent> 
         '시그니처 갸또 쇼콜라 — 버터, 계란, 우유, 코코아, 밀가루를 사용해 만드는 진한 초콜릿 케이크입니다.',
         '기본 마감 — 시그니처 갸또 쇼콜라 본연의 형태로 즐길 수 있습니다.',
         '초콜릿 추가 — 초콜릿을 녹여 케이크 위에 부어 더 진하게 마무리합니다.',
-        '바닐라 생크림 — Vanilla Fresh Cream Cake와 동일한 실제 바닐라빈 생크림으로 마무리합니다.',
+        '프레쉬 바닐라 크림 — 실제 바닐라빈을 넣은 생크림으로 마무리합니다.',
       ],
     },
     ingredientsAndAllergens: {
       title: '재료 및 알레르기 안내',
       ingredientsLabel: '주요 재료',
       allergenLabel: '알레르기 안내',
-      ingredients: '버터, 계란, 우유, 코코아, 밀가루를 사용해 시그니처 갸또 쇼콜라를 만듭니다. 선택한 마감에 따라 추가 재료가 달라집니다. 바닐라 생크림에는 실제 바닐라빈을 사용하며, 초콜릿 추가 옵션은 녹인 초콜릿으로 마무리합니다.',
+      ingredients: '버터, 계란, 우유, 코코아, 밀가루를 사용해 시그니처 갸또 쇼콜라를 만듭니다. 선택한 마감에 따라 추가 재료가 달라집니다. 프레쉬 바닐라 크림에는 실제 바닐라빈을 사용하며, 초콜릿 추가 옵션은 녹인 초콜릿으로 마무리합니다.',
       allergens: '우유, 계란, 밀(글루텐)을 함유합니다.',
       contact: '식품 알레르기가 있는 분을 위한 주문은 먼저 문의해 주세요.',
     },
@@ -951,7 +951,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       },
       {
         title: 'Three finishes',
-        body: 'Choose Basic, Vanilla Fresh Cream or Chocolate Buttercream.',
+        body: 'Choose Basic, Fresh Vanilla Cream or Cacao Velvet Cream.',
       },
       {
         title: 'Half dozen or dozen',
@@ -965,7 +965,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
     lifestyle: {
       eyebrow: 'MADE FOR SHARING',
       title: 'A BOX OF CHOCOLATE CUPCAKES, FINISHED YOUR WAY',
-      body: 'Start with our signature chocolate cupcake and choose the finish that suits your celebration—Basic, Vanilla Fresh Cream or Chocolate Buttercream.',
+      body: 'Start with our signature chocolate cupcake and choose the finish that suits your celebration—Basic, Fresh Vanilla Cream or Cacao Velvet Cream.',
     },
     moments: [
       {
@@ -987,8 +987,8 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       intro: 'Select one finish for the whole box.',
       items: [
         'Basic — Choose the current Basic finish for the whole box.',
-        'Vanilla Fresh Cream — Vanilla fresh cream made with 100% fresh milk and real vanilla bean.',
-        'Chocolate Buttercream — Italian meringue chocolate buttercream made with real butter and cocoa powder.',
+        'Fresh Vanilla Cream — Made with 100% fresh milk and real vanilla bean.',
+        'Cacao Velvet Cream — We blend in extra couverture chocolate for a smoother texture and richer chocolate flavour.',
       ],
       imageKeys: ['cupcake-side', 'cupcake-detail'],
     },
@@ -997,8 +997,8 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       title: 'Chocolate cupcakes, three ways to finish',
       items: [
         'Signature chocolate cupcake',
-        'Vanilla fresh cream with real vanilla bean',
-        'Silky Italian meringue chocolate buttercream',
+        'Fresh Vanilla Cream with real vanilla bean',
+        'Silky Cacao Velvet Cream with a rich couverture chocolate flavour',
       ],
     },
     ingredients: {
@@ -1006,7 +1006,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       title: 'Signature chocolate cupcakes, finished to order',
       ingredientsLabel: 'Key ingredients',
       allergenLabel: 'Allergen note',
-      ingredients: 'Our signature chocolate cupcakes are made with butter, eggs, milk, cocoa and wheat flour. Vanilla Fresh Cream is made with 100% fresh milk and real vanilla bean. Chocolate Buttercream is Italian meringue buttercream made with real butter and cocoa powder.',
+      ingredients: 'Our signature chocolate cupcakes are made with butter, eggs, milk, cocoa and wheat flour. Fresh Vanilla Cream is made with 100% fresh milk and real vanilla bean. We make Cacao Velvet Cream with Italian meringue, real butter and extra couverture chocolate.',
       allergens: 'Contains milk, egg and wheat (gluten).',
       contact: 'Please contact us before ordering for someone with a food allergy.',
     },
@@ -1054,7 +1054,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       },
       {
         title: '3가지 마감',
-        body: 'Basic, 바닐라 생크림 또는 초콜릿 버터크림을 선택합니다.',
+        body: '기본, 프레쉬 바닐라 크림, 카카오 벨벳크림 중 하나를 선택하세요.',
       },
       {
         title: '6개 또는 12개 구성',
@@ -1068,7 +1068,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
     lifestyle: {
       eyebrow: '함께 나누기 좋은 케이크',
       title: '취향에 맞게 고르는 초콜릿 컵케이크 박스',
-      body: '시그니처 초콜릿 컵케이크에 Basic, Vanilla Fresh Cream, Chocolate Buttercream 중 원하는 마감을 선택해 기념일에 맞는 박스로 준비합니다.',
+      body: '기본, 프레쉬 바닐라 크림, 카카오 벨벳크림 중 원하는 마감을 고르세요. 기념일에 맞춰 시그니처 초콜릿 컵케이크 박스를 준비합니다.',
     },
     moments: [
       {
@@ -1090,8 +1090,8 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       intro: '박스 전체에 적용할 마감 하나를 선택합니다.',
       items: [
         '기본 — 박스 전체에 적용되는 현재 기본 마감입니다.',
-        '바닐라 생크림 — 100% 신선한 우유와 실제 바닐라빈으로 만든 바닐라 생크림.',
-        '초콜릿 버터크림 — 버터와 코코아 파우더로 만든 이탈리안 머랭 초콜릿 버터크림.',
+        '프레쉬 바닐라 크림 — 100% 신선한 우유와 실제 바닐라빈으로 만듭니다.',
+        '카카오 벨벳크림 — 커버춰 초콜릿을 더해 식감은 한층 부드럽고 초콜릿 맛은 더 진해졌습니다.',
       ],
       imageKeys: ['cupcake-side', 'cupcake-detail'],
     },
@@ -1100,8 +1100,8 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       title: '초콜릿 컵케이크, 세 가지 마감',
       items: [
         '시그니처 초콜릿 컵케이크',
-        '실제 바닐라빈을 넣은 바닐라 생크림',
-        '실키한 이탈리안 머랭 초콜릿 버터크림',
+        '실제 바닐라빈을 넣은 프레쉬 바닐라 크림',
+        '커버춰 초콜릿의 진한 맛과 부드러운 식감이 어우러진 카카오 벨벳크림',
       ],
     },
     ingredients: {
@@ -1109,7 +1109,7 @@ const CUPCAKES_EDITORIAL: Record<Language, LongFormCakeEditorialContent> = {
       title: '시그니처 초콜릿 컵케이크를 주문에 맞춰 마무리합니다',
       ingredientsLabel: '주요 재료',
       allergenLabel: '알레르기 안내',
-      ingredients: '버터, 계란, 우유, 코코아, 밀가루를 사용해 시그니처 초콜릿 컵케이크를 만듭니다. 100% 신선한 우유와 실제 바닐라빈으로 만든 바닐라 생크림을 사용합니다. 초콜릿 버터크림은 버터와 코코아 파우더로 만든 이탈리안 머랭 버터크림입니다.',
+      ingredients: '버터, 계란, 우유, 코코아, 밀가루를 사용해 시그니처 초콜릿 컵케이크를 만듭니다. 프레쉬 바닐라 크림은 100% 신선한 우유와 실제 바닐라빈으로 만듭니다. 카카오 벨벳크림은 이탈리안 머랭과 버터에 커버춰 초콜릿을 더해 만듭니다.',
       allergens: '우유, 계란, 밀(글루텐)을 함유합니다.',
       contact: '식품 알레르기가 있는 분을 위한 주문은 먼저 문의해 주세요.',
     },

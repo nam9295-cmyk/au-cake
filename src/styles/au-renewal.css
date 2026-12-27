@@ -660,6 +660,9 @@
 }
 .renewal-detail .cake-berries input { width: 18px; height: 18px; accent-color: var(--au-green); }
 .renewal-detail .cake-berries img { width: 60px; height: 45px; object-fit: cover; }
+/* Keep the full candle and cake board in the taller vanilla studio photos. */
+.renewal-detail :is(.au-pave-gallery-main, .cake-berries) img[src^="/products/gateau-whipped-cream-"] { object-fit: contain; }
+.renewal-detail .au-pave-gallery-main img[src^="/products/gateau-whipped-cream-"] { padding-top: 2.5%; }
 .renewal-detail .cake-berries span { margin-left: auto; }
 .renewal-detail .cake-finishes :is(p, [role=status]:not(:empty)) { margin: 12px 0 0; line-height: 1.5; font-size: 14px; }
 .renewal-detail .cake-reference { display: block; text-align: center; font-size: 13px; margin-top: 10px; }

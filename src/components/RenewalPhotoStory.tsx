@@ -34,7 +34,7 @@ export function RenewalPhotoStory({ id, language }: { id: string; language: Lang
     <p>{ko ? (loaf ? '진한 브라우니 위에 부드러운 바스크 치즈케이크. 원하는 두께로 잘라 나누는 로프 케이크입니다.' : '브라우니와 바스크 치즈케이크를 하나씩 즐기는 컵케이크. 6개 또는 12개 박스로 선택하세요.') : (loaf ? 'A brownie base beneath smooth Basque cheesecake, in a loaf to slice and share.' : 'Brownie and Basque cheesecake in individual cupcakes. Choose a box of six or twelve.')}</p>
     <div className="renewal-short-story-grid">
       <figure><ProductPhoto src={renewalPhoto(photos[1])} label={ko ? '브라우니와 치즈케이크 단면' : 'Brownie and cheesecake layers'} /><figcaption>{ko ? '두 가지 층을 한 입에' : 'Two layers in every bite'}</figcaption></figure>
-      <figure><ProductPhoto src={renewalPhoto(photos[2])} label={ko ? '바닐라 생크림 옵션' : 'Vanilla fresh cream finish'} /><figcaption>{ko ? '취향에 따라 바닐라 생크림을 더하세요.' : 'Choose vanilla fresh cream for a finishing touch.'}</figcaption></figure>
+      <figure><ProductPhoto src={renewalPhoto(photos[2])} label={ko ? '프레쉬 바닐라 크림 옵션' : 'Fresh Vanilla Cream finish'} /><figcaption>{ko ? '취향에 따라 프레쉬 바닐라 크림을 더하세요.' : 'Choose Fresh Vanilla Cream for a finishing touch.'}</figcaption></figure>
     </div>
   </section>
 }

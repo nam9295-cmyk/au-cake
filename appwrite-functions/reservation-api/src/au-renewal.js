@@ -43,6 +43,8 @@ export function safeAmount(n) {
     fail("ORDER_AMOUNT_OVERFLOW");
   return n;
 }
+// Node 16.0 lacks Object.hasOwn in the shared booking reminder code.
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const sum = (values) =>
   values.reduce((a, b) => safeAmount(a + safeAmount(b)), 0);
 const offer = (name, price, pieces = 1, extra = {}) =>
@@ -215,15 +217,15 @@ const HISTORICAL_WHOLE_SIZES = Object.freeze({
 });
 function offerForPolicy(offerId, contractVersion) {
   if (contractVersion === RENEWAL_CONTRACT) {
-    if (!Object.hasOwn(RENEWAL_OFFERS, offerId)) return undefined;
+    if (!hasOwn(RENEWAL_OFFERS, offerId)) return undefined;
     const offer = RENEWAL_OFFERS[offerId];
     return offer.retired ? undefined : offer;
   }
-  if (!Object.hasOwn(V3_OFFERS, offerId)) return undefined;
+  if (!hasOwn(V3_OFFERS, offerId)) return undefined;
   const current = V3_OFFERS[offerId];
   if (contractVersion === V3_CONTRACT) return current;
   if (current.almondTriangle || ["smore-bouquet", "dot-cake", "christmas-gift-set", "keepsake"].includes(current.family)) return undefined;
-  if (!Object.hasOwn(HISTORICAL_WHOLE_SIZES, offerId)) return current;
+  if (!hasOwn(HISTORICAL_WHOLE_SIZES, offerId)) return current;
   return {
     ...current,
     sizes: contractVersion === HISTORICAL_CONTRACT && offerId === "brownie-whole"
@@ -262,16 +264,16 @@ const WHOLE_TOPPINGS = {
   },
 };
 export function roundFinishes(offerId) {
-  return Object.hasOwn(WHOLE_TOPPINGS, offerId) ? Object.keys(WHOLE_TOPPINGS[offerId]) : [];
+  return hasOwn(WHOLE_TOPPINGS, offerId) ? Object.keys(WHOLE_TOPPINGS[offerId]) : [];
 }
 function toppingPrices(table, offerId, finish) {
   if (typeof offerId !== "string" || typeof finish !== "string" ||
-      !Object.hasOwn(table, offerId) || !Object.hasOwn(table[offerId], finish)) fail("INVALID_FINISH");
+      !hasOwn(table, offerId) || !hasOwn(table[offerId], finish)) fail("INVALID_FINISH");
   return table[offerId][finish];
 }
 export function wholeCakeToppingSurchargeCents(offerId, size, finish) {
   const prices = toppingPrices(WHOLE_TOPPINGS, offerId, finish);
-  if (typeof size !== "string" || !Object.hasOwn(prices, size)) fail("INVALID_SIZE");
+  if (typeof size !== "string" || !hasOwn(prices, size)) fail("INVALID_SIZE");
   return prices[size];
 }
 export function decodeRoundFinish(offerId, finish) {
@@ -287,35 +289,34 @@ export function encodeRoundFinish(offerId, finishBase, strawberries) {
   toppingPrices(WHOLE_TOPPINGS, offerId, finish);
   return finish;
 }
+// Pavé and the other cakes have distinct stored IDs for the same vanilla finish.
+const freshVanillaCream = ["Fresh Vanilla Cream", "프레쉬 바닐라 크림"];
 const roundFinishLabels = {
-  "chocolate-buttercream": ["Chocolate Buttercream", "초코 버터크림"],
-  "chocolate-whipped-cream": ["Chocolate Whipped Cream", "초코 생크림"],
-  "vanilla-fresh-cream": ["Vanilla Whipped Cream", "바닐라 생크림"],
+  "chocolate-buttercream": ["Cacao Velvet Cream", "카카오 벨벳크림"],
+  "chocolate-whipped-cream": freshVanillaCream,
+  "vanilla-fresh-cream": freshVanillaCream,
+};
+const finishLabels = {
+  ...roundFinishLabels,
+  basic: ["Basic", "기본"],
+  "fresh-strawberries": ["Fresh Strawberries", "딸기 추가"],
+  "extra-chocolate": ["Extra Chocolate", "초콜릿 추가"],
 };
 export function renewalFinishName(finish, language = "en", offerId) {
   const ko = language === "ko";
-  if (offerId && Object.hasOwn(WHOLE_TOPPINGS, offerId)) {
+  if (offerId && hasOwn(WHOLE_TOPPINGS, offerId)) {
     const { finishBase, strawberries } = decodeRoundFinish(offerId, finish);
     const base = finishBase === "basic"
       ? offerId === "pave-cake" ? ["Pavé Ganache", "파베 가나슈"] : ["Classic", "클래식"]
       : roundFinishLabels[finishBase];
     return base[ko ? 1 : 0] + (strawberries ? (ko ? " + 생딸기" : " + Fresh Strawberries") : "");
   }
-  if (offerId && ["cake", "cupcake"].includes(RENEWAL_OFFERS[offerId]?.family)) {
-    if (finish === "basic") return ko ? "클래식" : "Classic";
-    if (finish === "vanilla-fresh-cream") return ko ? "바닐라 생크림" : "Vanilla Whipped Cream";
-  }
-  if (finish === "chocolate-whipped-cream" || finish === "chocolate-whipped-cream-strawberries" ||
+  if (finish === "basic" && offerId && ["cake", "cupcake"].includes(RENEWAL_OFFERS[offerId]?.family))
+    return ko ? "클래식" : "Classic";
+  if (finish === "vanilla-fresh-cream-strawberries") return renewalFinishName(finish, language, "brownie-whole");
+  if (finish === "chocolate-whipped-cream-strawberries" ||
       finish === "chocolate-buttercream-strawberries") return renewalFinishName(finish, language, "pave-cake");
-  const names = {
-    basic: ["Basic", "기본"],
-    "fresh-strawberries": ["Fresh Strawberries", "딸기 추가"],
-    "vanilla-fresh-cream": ["Vanilla Fresh Cream", "바닐라 생크림"],
-    "vanilla-fresh-cream-strawberries": ["Vanilla Fresh Cream + Strawberries", "바닐라 생크림 + 딸기"],
-    "chocolate-buttercream": ["Chocolate Buttercream", "초콜릿 버터크림"],
-    "extra-chocolate": ["Extra Chocolate", "초콜릿 추가"],
-  };
-  return names[finish]?.[language === "ko" ? 1 : 0] || finish;
+  return finishLabels[finish]?.[ko ? 1 : 0] || finish;
 }
 export function renewalSizeName(size, language = "en") {
   if (size === "4in") return language === "ko" ? "미니 4인치 (약 10cm)" : "Mini 4 inch (approx. 10cm)";
@@ -341,8 +342,8 @@ export const MOCHI_FLAVOURS = Object.freeze([
 function mochiFlavours(selection, storedOnly = false) {
   if (storedOnly) {
     const counts = selection.flavourCounts || {};
-    if (Object.hasOwn(counts, "amande")) return AMANDE_FLAVOURS;
-    if (Object.hasOwn(counts, "mandarin")) return MANDARIN_FLAVOURS;
+    if (hasOwn(counts, "amande")) return AMANDE_FLAVOURS;
+    if (hasOwn(counts, "mandarin")) return MANDARIN_FLAVOURS;
   }
   return MOCHI_FLAVOURS;
 }
@@ -363,6 +364,8 @@ export function mochiFlavourName(id, language = "en") {
 }
 export function renewalProductName(line, language = "en") {
   const product = RENEWAL_OFFERS[line.productId];
+  if (line.policyVersion === RENEWAL_CONTRACT && line.productId === "addon-cream")
+    return language === "ko" ? freshVanillaCream[1] + " 박스 · 100g" : freshVanillaCream[0] + " Box · 100g";
   if (line.policyVersion === RENEWAL_CONTRACT && language === "ko") {
     if (line.productId === "pave-cake") return "시그니처 초콜릿 갸또 · 원형";
     if (line.productId === "brownie-whole") return "브라우니 바스크 치즈케이크 · 원형";
@@ -454,7 +457,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
     if (input.almondPackaging !== undefined && !(pouchAlmond && input.almondPackaging === "pouch") && !legacyTriangle) fail("INVALID_PACKAGING");
     if (pouchAlmond && (!storedOnly || input.almondPackaging !== undefined)) line.almondPackaging = input.almondPackaging ?? "pouch";
     if (p.sizes) {
-      if (!Object.hasOwn(p.sizes, input.size)) fail("INVALID_SIZE");
+      if (!hasOwn(p.sizes, input.size)) fail("INVALID_SIZE");
       line.size = input.size;
     } else if (input.size !== undefined) fail("INVALID_SIZE");
     const finish = input.finish ?? "basic";
@@ -462,7 +465,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       toppingPrices(contractVersion === V3_CONTRACT ? V3_TOPPINGS : WHOLE_TOPPINGS, input.offerId, finish);
     } else if (
       p.finishes
-        ? !Object.hasOwn(p.finishes, finish)
+        ? !hasOwn(p.finishes, finish)
         : p.cream
           ? !["basic", "vanilla-fresh-cream"].includes(finish)
           : finish !== "basic"
@@ -502,7 +505,7 @@ export function normalizeRenewalLines(value, { storedOnly = false, contractVersi
       const flavours = mochiFlavours(input, storedOnly);
       if (!counts || Object.getPrototypeOf(counts) !== Object.prototype ||
           Object.keys(counts).length !== flavours.length ||
-          flavours.some(({ id }) => !Object.hasOwn(counts, id) ||
+          flavours.some(({ id }) => !hasOwn(counts, id) ||
             !Number.isSafeInteger(counts[id]) || counts[id] < 0))
         fail("INVALID_MOCHI_COUNTS");
       line.mode = input.mode;

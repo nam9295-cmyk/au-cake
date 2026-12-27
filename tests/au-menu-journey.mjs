@@ -132,7 +132,7 @@ export async function roundJourney(p,peer,origin,width,lang) {
   await inspect('last-option','.au-fold:last-of-type summary')
   await add()
   await price(p,274,'.au-total')
-  await tap(p,'.au-line a.au-text','Editing the whipped gâteau')
+  await tap(p,'.au-line a.au-text','Editing the vanilla gâteau')
   await price(p,274)
   await tap(p,'.renewal-stepper-field .au-pave-quantity button:first-child >> nth=0','Reducing the cake quantity')
   await price(p,137)
@@ -145,7 +145,7 @@ export async function roundJourney(p,peer,origin,width,lang) {
   for (const [start,cream,fruit] of [[82,92,107],[117,132,157]]) {
     if (start===117) await tap(p,large,'Choosing eight inch cheesecake')
     await price(p,start)
-    await tap(p,finish(1),'Choosing vanilla whipped cream')
+    await tap(p,finish(1),'Choosing fresh vanilla cream')
     await price(p,cream)
     await tap(p,berry,'Adding berries to cream')
     await price(p,fruit)
@@ -286,7 +286,7 @@ export async function historyJourney(p,peer,origin,width,lang) {
 
 const finishes = ['chocolate-buttercream','chocolate-whipped-cream']
 const creams = finishes.map(finish => ({lineId:finish,offerId:'pave-cake',finish,size:'6in',quantity:1}))
-const names = { en:['Chocolate Buttercream','Chocolate Whipped Cream'], ko:['초코 버터크림','초코 생크림'] }
+const names = { en:['Cacao Velvet Cream','Fresh Vanilla Cream'], ko:['카카오 벨벳크림','프레쉬 바닐라 크림'] }
 const hasLabels = async (p,lang,selector) => {
   const text=await p.evaluate(selector=>document.querySelector(selector)?.textContent,selector)
   for (const name of names[lang]) assert.ok(text?.includes(name),selector+' '+name)

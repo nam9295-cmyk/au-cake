@@ -13,8 +13,11 @@ test('structured offers and fallback HTML reflect current whole cake prices and 
  }
  const llms=renderRenewalLlms('https://example.test')
  assert.match(llms,/Fresh Strawberries.*AUD 93\.00/)
- assert.match(llms,/Vanilla Whipped Cream \+ Fresh Strawberries.*AUD 157\.00/)
- assert.doesNotMatch(pages['/cakes/brownie-cheesecake'].fallbackHtml,/Optional Vanilla Fresh Cream \+AUD 10\.00/)
+ assert.match(llms,/Fresh Vanilla Cream \+ Fresh Strawberries.*AUD 157\.00/)
+ for(const output of [pages['/cakes/brownie-cheesecake'].fallbackHtml,llms]) {
+  assert.match(output,/Loaf: Fresh Vanilla Cream \+AUD 10\.00/)
+  assert.doesNotMatch(output,/Optional Fresh Vanilla Cream \+AUD 10\.00/)
+ }
  for(const tier of ['single','double']) {
   assert.ok(pages['/custom-cakes'].fallbackHtml.includes(`/cakes/custom-cake?tier=${tier}`))
   assert.ok(pages['/custom-cakes'].fallbackHtml.includes(`service=private-class&amp;tier=${tier}`))
@@ -27,8 +30,14 @@ test('each active style has a precise price and stable link, with discontinued b
   const page=pages['/cakes/'+path]
   const product=page.structuredData.find(entry=>entry['@type']==='Product')
   assert.equal(product.offers.length,count)
+  assert.doesNotMatch(page.fallbackHtml,/Chocolate Buttercream|Chocolate Whipped Cream|Vanilla Whipped Cream|Vanilla Fresh Cream/i)
+  assert.match(page.description,/Fresh Vanilla Cream/)
+  if(path==='pave-chocolate-cake'||path==='chocolate-cupcakes')assert.match(page.description,/Cacao Velvet Cream/)
   for (const offer of product.offers) {
    const url=new URL(offer.url)
+   const finish=url.searchParams.get('finish')
+   if(finish?.startsWith('chocolate-buttercream'))assert.match(offer.name,/Cacao Velvet Cream/)
+   if(finish?.startsWith('chocolate-whipped-cream')||finish?.startsWith('vanilla-fresh-cream'))assert.match(offer.name,/Fresh Vanilla Cream/)
    if(url.searchParams.get('size'))assert.match(url.searchParams.get('size'),/^(6in|8in)$/)
    assert.ok(page.fallbackHtml.includes(url.search.slice(1).replaceAll('&','&amp;')),offer.url)
    urls.add(offer.url)

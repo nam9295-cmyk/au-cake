@@ -90,7 +90,7 @@ export function RoundFinishPicker({ id, size, finish, onChange }: {
         <img src={cakeImage(id, withBerries)} width="64" height="48" alt="" />
         <strong>{t('Fresh Strawberries', '생딸기 추가')}</strong>
         {berryCost !== null && <span>+A${berryCost / 100}{t(' per cake',' / 케이크 1개')}</span>}
-      </label> : <p>{t('Add Vanilla Whipped Cream to include fresh strawberries', '생크림을 선택하면 딸기를 추가할 수 있어요')}</p>}
+      </label> : <p>{t('Add Fresh Vanilla Cream to include fresh strawberries', '프레쉬 바닐라 크림을 선택하면 딸기를 추가할 수 있어요')}</p>}
     <div role="status">{removed && t('Fresh strawberries and their surcharge have been removed.', '생딸기와 추가 금액을 제외했어요.')}</div>
   </fieldset>
 }

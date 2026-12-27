@@ -342,8 +342,8 @@ function Product({ card }: { card: RenewalCard }) {
     },
     {
       id: "addon-cream",
-      en: "Vanilla Cream Box · 100g",
-      ko: "생크림 박스 · 100g",
+      en: productLabel("addon-cream", "en"),
+      ko: productLabel("addon-cream", "ko"),
       image: renewalPhoto("extra-cream"),
     },
     {

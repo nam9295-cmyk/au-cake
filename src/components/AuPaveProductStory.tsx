@@ -84,11 +84,16 @@ export function AuPaveProductStory({ finish = 'basic', detail, editorial, langua
   }, [])
   if (finish.startsWith('chocolate-') && Object.hasOwn(gateauFinishes, finish)) {
     const ko = language === 'ko'
+    const description = finish.startsWith('chocolate-buttercream')
+      ? ko ? '커버춰 초콜릿을 더해 한층 부드럽고 진한 카카오 벨벳크림 마감입니다.'
+        : 'We blend extra couverture chocolate into our Cacao Velvet Cream for a smoother texture and a richer chocolate flavour.'
+      : ko ? '실제 바닐라빈을 더한 부드러운 화이트 프레쉬 바닐라 크림 마감입니다.'
+        : 'We whip real vanilla bean into our white Fresh Vanilla Cream for a light, silky finish.'
     return <div className="au-pave-story">
       <section className="au-pave-hook">
         <p className="au-pave-eyebrow">{ko ? '시그니처 초콜릿 갸또' : 'SIGNATURE CHOCOLATE GÂTEAU'}</p>
         <h2>{renewalFinishName(finish, language, 'pave-cake')}</h2>
-        <p>{ko ? '6인치와 8인치 중에서 선택하세요. 생딸기를 추가할 수 있어요.' : 'Available in 6 and 8 inches, with or without fresh strawberries.'}</p>
+        <p>{description} {ko ? '6인치와 8인치 중에서 선택하세요. 생딸기를 추가할 수 있어요.' : 'Available in 6 and 8 inches, with or without fresh strawberries.'}</p>
       </section>
       <section className="au-pave-practical">
         {detail.accordions.map(item => <details key={item.title}><summary>{item.title}</summary><p>{item.body}</p></details>)}

@@ -30,7 +30,7 @@ test('all six Gâteau cupcake schema links restore the selected box, finish and 
   assert.equal(selected.length,1,offer.url)
   assert.ok(selected[0].includes((i<3?'6':'12')+' cupcakes per box'),offer.url)
   const active=selected[0].match(/aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/)?.[1]
-  assert.ok(active?.includes(['Classic','Vanilla Whipped Cream','Chocolate Buttercream'][i%3]),offer.url)
+  assert.ok(active?.includes(['Classic','Fresh Vanilla Cream','Cacao Velvet Cream'][i%3]),offer.url)
   assert.ok(html.includes('<strong><span class="au-mobile-price">AUD '+offer.price+'</span></strong>'),offer.url)
  }
 })
@@ -50,6 +50,7 @@ for(const language of ['en','ko'] as const) test(`whole cakes start at 6 inches,
   const html=render(path,language)
   assert.ok(html.includes(`AUD ${total}`))
   assert.match(html,language==='en'?/6 inch/:/6인치/)
+  assert.ok(html.includes(language==='en'?'Fresh Vanilla Cream Box · 100g':'프레쉬 바닐라 크림 박스 · 100g'))
   assert.doesNotMatch(html, /Mini 4 inch|미니 4인치|10 inch|10인치/)
   assert.doesNotMatch(html, />Milk<|>밀크</)
  }
@@ -97,7 +98,7 @@ import {priceRenewalOrder} from '../appwrite-functions/reservation-api/src/au-re
 test('lookup displays v3 topping names and historical Milk; account reorder asks to reselect Milk',()=>{
  const newLine=priceRenewalOrder([{...good,size:'4in',finish:'vanilla-fresh-cream-strawberries'}],{contractVersion:'au-renewal.2026-11.v3'}).lines[0]
  const oldLine=priceRenewalOrder([milk],{contractVersion:'au-renewal.2026-10.v2'}).lines[0]
- for(const [line,expected] of [[newLine,/Vanilla Fresh Cream \+ Strawberries/],[oldLine,/Milk/]] as const) {
+ for(const [line,expected] of [[newLine,/Fresh Vanilla Cream \+ Fresh Strawberries/],[oldLine,/Milk/]] as const) {
   const html=renderToStaticMarkup(<dl><ProductDetailRows reservation={line as never} language="en"/></dl>)
   assert.match(html,expected)
   assert.doesNotMatch(html,/>vanilla-fresh-cream-strawberries</)
@@ -237,11 +238,29 @@ for (const language of ['en','ko'] as const) {
    assert.equal(html.includes('type="checkbox"'),finish!=='basic')
   }
  })
+ test(`saved gâteau finishes restore their matching cream photo and recipe (${language})`,()=>{
+  const ko=language==='ko'
+  for(const [finish,file,label,height,ingredient] of [
+   ['chocolate-buttercream','gateau-buttercream','Cacao Velvet Cream',720,ko?/커버춰 초콜릿/:/couverture chocolate/i],
+   ['chocolate-whipped-cream','gateau-whipped-cream','Fresh Vanilla Cream',900,ko?/바닐라빈/:/real vanilla bean/i],
+  ] as const) {
+   for(const berries of [false,true]) {
+    const html=render('/cakes/pave-chocolate-cake?offer=pave-cake&size=6in&finish='+finish+(berries?'-strawberries':''),language)
+    const lead=html.match(/class="au-pave-gallery-main"[^>]*>[\s\S]*?(<img[^>]*>)/)?.[1] ?? ''
+    assert.ok(lead.includes(`src="/products/${file}${berries?'-strawberry':''}-960.webp"`))
+    assert.ok(lead.includes(`alt="${label} ${berries?'with fresh strawberries':'finish'}"`))
+    assert.ok(lead.includes('width="960"') && lead.includes(`height="${height}"`))
+    assert.match(html.split('class="au-pave-hook"')[1]?.split('</section>')[0] ?? '',ingredient)
+   }
+  }
+ })
  test(`loaf chocolate choices and mixed box URLs (${language})`,()=>{
   const loaf=render('/cakes/signature-gateau-au-chocolat?finish=extra-chocolate&chocolateType=milk',language)
   assert.match(loaf,language==='en'?/>Milk</:/>밀크</)
   assert.doesNotMatch(loaf,/Choose your size|사이즈 선택/)
   const boxes=render('/cakes/chocolate-cupcakes?box=6:chocolate-buttercream:1:0&box=12:vanilla-fresh-cream:1:0',language)
+  assert.ok(boxes.includes(language==='en'?'Fresh Vanilla Cream':'프레쉬 바닐라 크림'))
+  assert.ok(boxes.includes(language==='en'?'Cacao Velvet Cream':'카카오 벨벳크림'))
   assert.match(boxes,/AUD 105\.00/)
   assert.doesNotMatch(boxes,/>Milk<|>밀크</)
  })

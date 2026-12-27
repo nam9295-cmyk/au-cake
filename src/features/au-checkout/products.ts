@@ -60,7 +60,7 @@ export function productLabel(item: string | RenewalLine, language: Language) {
   if (offer.sizes) return name
   if (language === 'en') return name
   const card = cardFor(productId)
-  if (!card) return koreanExtras[productId] ?? name
+  if (!card) return name !== offer.name ? name : koreanExtras[productId] ?? name
   if (card.id === 'almond') return card.ko + ' · ' + almondPacks[productId].ko
   if (name !== offer.name) return name
   if (offer.bundle) return card.ko + ' · 5+1'

@@ -14,6 +14,8 @@ test('renewal machine-readable content uses current menu and never historical or
 
 import content from '../src/content/au-public-pages.json' with {type:'json'}
 import home from '../src/content/au-home-v02.json' with {type:'json'}
+import cakeImages from '../src/lib/strawberry-cake-images.json' with {type:'json'}
+import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 const pages=seo.renewalSeoPages('https://example.test',content,home)
 test('SEO-01: all renewal pages explicitly declare indexability',()=>{
@@ -49,6 +51,19 @@ test('SEO-06: every renewal share image matches the actual asset dimensions and 
   assert.equal(p.imageWidth,meta.width,p.title);assert.equal(p.imageHeight,meta.height,p.title);assert.ok(p.imageAlt)
  }
  assert.match(pages['/cakes/brownie-cheesecake'].image,/details\/brownie-cheesecake\/hero-1080/)
+})
+test('Fresh Vanilla Cream photos match their responsive WebP dimensions and byte counts', async () => {
+ for (const key of ['gateau-whipped-cream','gateau-whipped-cream-strawberry']) {
+  const image=cakeImages[key]
+  assert.deepEqual([image.width,image.height],[960,900])
+  assert.deepEqual(image.variants.map(v=>v.width),[480,960])
+  for (const {src,width,bytes} of image.variants) {
+   const data=await readFile('public'+src)
+   const meta=await sharp(data).metadata()
+   assert.equal(data.length,bytes,src)
+   assert.deepEqual([meta.format,meta.width,meta.height],['webp',width,width===480?450:900],src)
+  }
+ }
 })
 test('SEO-08: shared Brownie canonical describes whole and loaf with their current prices',()=>{
  const p=pages['/cakes/brownie-cheesecake'];assert.match(p.title,/Whole.*Loaf/)
@@ -198,7 +213,7 @@ test('Dot Cake has year-round AUD deep links and Chocolate & Bites breadcrumbs',
     const page = pages[path]
     assert.equal(page.canonical, origin + path)
     assert.equal(page.image, origin + '/products/dot-cake/studio-1-960.webp')
-    assert.match(page.description, /chocolate buttercream.*strawberry jam/)
+    assert.match(page.description, /cacao velvet cream.*strawberry jam/)
     assert.match(page.fallbackHtml, /Keep refrigerated/)
     assert.doesNotMatch(page.fallbackHtml, /Individual packaging/)
     assert.ok(pages['/celebrate'].fallbackHtml.includes(path))

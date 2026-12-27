@@ -56,8 +56,8 @@ export function DotCakeStory({ ko }: { ko: boolean }) {
     <div className="renewal-short-story-grid">
       {[
         { photo: 'inside', caption: ko
-          ? '초콜릿 케이크 사이에 층층이 채운 초콜릿 버터크림과 딸기잼'
-          : 'Chocolate buttercream and strawberry jam between layers of dark chocolate cake' },
+          ? '초콜릿 케이크 사이에 층층이 채운 카카오 벨벳크림과 딸기잼'
+          : 'Cacao Velvet Cream and strawberry jam between layers of dark chocolate cake' },
         { photo: 'studio-box', caption: ko
           ? '레인보우 스프링클을 올린 닷케이크는 한 개씩 크라프트 컵에 담아 드려요.'
           : 'Each cake comes in its own kraft cup, finished with rainbow sprinkles.' },

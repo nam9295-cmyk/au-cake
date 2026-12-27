@@ -11,14 +11,17 @@ test('renewal operational outputs preserve packs, physical counts, flavours and 
  const email=buildBookingConfirmationPayload({reservation:row,sourceType:'cake',from:'test@example.com'})
  const reminder=buildCakeReminderPayload({reservation:row,from:'test@example.com'})
  for(const text of [JSON.stringify(buildCakeNotificationRows(row)),buildNotificationText(row),email.text,reminder.text,sanitizeCakeCalendarEvent(row).label]){
-  assert.match(text,/6 inch/);assert.match(text,/Vanilla Whipped Cream/);assert.match(text,/Strawberry ×10/);assert.match(text,/36 pieces/);assert.match(text,/For item 1: Brownie Basque Cheesecake · Round, 6 inch/);assert.match(text,/Individual packaging: 10 pieces \(AUD 5.00\)/)
+  assert.match(text,/6 inch/);assert.match(text,/Fresh Vanilla Cream/);assert.match(text,/Strawberry ×10/);assert.match(text,/36 pieces/);assert.match(text,/For item 1: Brownie Basque Cheesecake · Round, 6 inch/);assert.match(text,/Individual packaging: 10 pieces \(AUD 5.00\)/)
  }
 })
 
 test('operational extras identify the numbered parent without leaking stable IDs',async()=>{
- const {priceRenewalOrder,renewalLineSummary}=await import('../appwrite-functions/reservation-api/src/au-renewal.js')
+ const {priceRenewalOrder,renewalLineSummary,renewalProductName}=await import('../appwrite-functions/reservation-api/src/au-renewal.js')
  const q=priceRenewalOrder([{lineId:'parent-a',offerId:'pave-cake',size:'6in',quantity:1},{lineId:'parent-b',offerId:'pave-cake',size:'8in',quantity:1},{lineId:'extra',offerId:'addon-cream',parentLineId:'parent-b',quantity:1}])
  assert.doesNotMatch(renewalLineSummary(q.lines[1]),/parent-b/)
+ assert.equal(q.lines[2].productName,'Separate Vanilla Cream · 100g box')
+ assert.equal(renewalProductName(q.lines[2],'en'),'Fresh Vanilla Cream Box · 100g')
+ assert.equal(renewalProductName(q.lines[2],'ko'),'프레쉬 바닐라 크림 박스 · 100g')
  assert.match(renewalLineSummary(q.lines[2], {lines:q.lines}),/For item 2: Signature Chocolate Gâteau · Round, 8 inch/)
 })
 
@@ -55,9 +58,9 @@ test('seven-flavour mixed boxes round-trip through v2 and all operational output
 test('Current strawberry cakes keep exact options and totals in lookup, calendar, confirmation and reminder',async()=>{
  const {renewalReservationProjection}=await import('../appwrite-functions/reservation-api/src/au-renewal-reader.js')
  for(const [offerId,size,finish,total,label] of [['pave-cake','6in','fresh-strawberries',18600,'Pavé Ganache + Fresh Strawberries'],
-  ['pave-cake','6in','chocolate-buttercream',15000,'Chocolate Buttercream'],
-  ['pave-cake','8in','chocolate-whipped-cream-strawberries',27400,'Chocolate Whipped Cream + Fresh Strawberries'],
-  ['brownie-loaf',undefined,'vanilla-fresh-cream',13600,'Vanilla Whipped Cream'],['brownie-whole','8in','vanilla-fresh-cream-strawberries',31400,'Vanilla Whipped Cream + Fresh Strawberries']]) {
+  ['pave-cake','6in','chocolate-buttercream',15000,'Cacao Velvet Cream'],
+  ['pave-cake','8in','chocolate-whipped-cream-strawberries',27400,'Fresh Vanilla Cream + Fresh Strawberries'],
+  ['brownie-loaf',undefined,'vanilla-fresh-cream',13600,'Fresh Vanilla Cream'],['brownie-whole','8in','vanilla-fresh-cream-strawberries',31400,'Fresh Vanilla Cream + Fresh Strawberries']]) {
   const row=buildRenewalOrderData({contractVersion:RENEWAL_CONTRACT,customerName:'Test Buyer',customerPhone:'0412345678',customerEmail:'buyer@example.com',pickupDate:'2026-11-13',pickupTime:'09:00',privacyConsent:true,orderLines:[{lineId:'cake',offerId,size,finish,quantity:2}]},{now:new Date('2026-11-07T00:00:00Z'),reservationNumber:'V4-TEST'})
   row.$id='v4-test'
   assert.equal(renewalReservationProjection(row).totalPriceCents,total)

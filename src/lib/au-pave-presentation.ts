@@ -4,10 +4,10 @@ const base = '/products/pave-detail'
 
 export const paveImages = {
   strawberry: { file: 'pave-strawberry', alt: 'Pavé ganache with fresh strawberries', width: 960, height: 720 },
-  buttercream: { file: 'gateau-buttercream', alt: 'Chocolate buttercream finish', width: 960, height: 720 },
-  buttercreamStrawberry: { file: 'gateau-buttercream-strawberry', alt: 'Chocolate buttercream with fresh strawberries', width: 960, height: 720 },
-  whipped: { file: 'gateau-whipped-cream', alt: 'Chocolate whipped cream finish', width: 960, height: 720 },
-  whippedStrawberry: { file: 'gateau-whipped-cream-strawberry', alt: 'Chocolate whipped cream with fresh strawberries', width: 960, height: 720 },
+  buttercream: { file: 'gateau-buttercream', alt: 'Cacao Velvet Cream finish', width: 960, height: 720 },
+  buttercreamStrawberry: { file: 'gateau-buttercream-strawberry', alt: 'Cacao Velvet Cream with fresh strawberries', width: 960, height: 720 },
+  whipped: { file: 'gateau-whipped-cream', alt: 'Fresh Vanilla Cream finish', width: 960, height: 900 },
+  whippedStrawberry: { file: 'gateau-whipped-cream-strawberry', alt: 'Fresh Vanilla Cream with fresh strawberries', width: 960, height: 900 },
   mini: { file: 'mini', alt: 'Mini 4-inch Pavé chocolate cake', width: 960, height: 1200 },
   hero: { file: 'hero', alt: 'Pavé Chocolate Cake with its chocolate Eiffel Tower finish', width: 1080, height: 1012 },
   angle: { file: 'angle', alt: 'Pavé cake from a three-quarter angle, showing the chocolate layers', width: 1328, height: 1760 },

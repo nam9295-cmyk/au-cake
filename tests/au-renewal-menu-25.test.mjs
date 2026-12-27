@@ -24,13 +24,13 @@ test('only the December menu writes new orders, and all four policy versions are
 for (const [id, base, berries, six, eight, en, ko] of [
   ['pave-cake', 'basic', false, 7500, 10700, 'Pavé Ganache', '파베 가나슈'],
   ['pave-cake', 'basic', true, 9300, 13700, 'Pavé Ganache', '파베 가나슈'],
-  ['pave-cake', 'chocolate-buttercream', false, 7500, 10700, 'Chocolate Buttercream', '초코 버터크림'],
-  ['pave-cake', 'chocolate-buttercream', true, 9300, 13700, 'Chocolate Buttercream', '초코 버터크림'],
-  ['pave-cake', 'chocolate-whipped-cream', false, 7500, 10700, 'Chocolate Whipped Cream', '초코 생크림'],
-  ['pave-cake', 'chocolate-whipped-cream', true, 9300, 13700, 'Chocolate Whipped Cream', '초코 생크림'],
+  ['pave-cake', 'chocolate-buttercream', false, 7500, 10700, 'Cacao Velvet Cream', '카카오 벨벳크림'],
+  ['pave-cake', 'chocolate-buttercream', true, 9300, 13700, 'Cacao Velvet Cream', '카카오 벨벳크림'],
+  ['pave-cake', 'chocolate-whipped-cream', false, 7500, 10700, 'Fresh Vanilla Cream', '프레쉬 바닐라 크림'],
+  ['pave-cake', 'chocolate-whipped-cream', true, 9300, 13700, 'Fresh Vanilla Cream', '프레쉬 바닐라 크림'],
   ['brownie-whole', 'basic', false, 8200, 11700, 'Classic', '클래식'],
-  ['brownie-whole', 'vanilla-fresh-cream', false, 9200, 13200, 'Vanilla Whipped Cream', '바닐라 생크림'],
-  ['brownie-whole', 'vanilla-fresh-cream', true, 10700, 15700, 'Vanilla Whipped Cream', '바닐라 생크림'],
+  ['brownie-whole', 'vanilla-fresh-cream', false, 9200, 13200, 'Fresh Vanilla Cream', '프레쉬 바닐라 크림'],
+  ['brownie-whole', 'vanilla-fresh-cream', true, 10700, 15700, 'Fresh Vanilla Cream', '프레쉬 바닐라 크림'],
 ]) {
   const finish = !berries ? base : base === 'basic' ? 'fresh-strawberries' : base + '-strawberries'
   for (const [size, cents] of [['6in', six], ['8in', eight]]) {

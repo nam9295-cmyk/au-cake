@@ -63,7 +63,7 @@ test("size tiles use current prices, approved servings and only eligible cakes h
   assert.match(pave, /8–10/);
   assert.ok(pave.indexOf('Choose your style') < pave.indexOf('Choose your size'));
   assert.ok(pave.indexOf('Choose your size') < pave.indexOf('Choose your finish'));
-  assert.match(pave, /Chocolate Whipped Cream/);
+  assert.match(pave, /Fresh Vanilla Cream/);
   assert.match(pave, /Fresh Strawberries/);
   assert.doesNotMatch(pave, /AUD 159\.00/);
   const brownie = render("/cakes/brownie-cheesecake");
@@ -82,10 +82,10 @@ test("size tiles use current prices, approved servings and only eligible cakes h
   }
 });
 test("cupcake finish cards are product specific and unavailable prices cannot be ordered", () => {
-  assert.match(render("/cakes/chocolate-cupcakes"), /Chocolate Buttercream/);
+  assert.match(render("/cakes/chocolate-cupcakes"), /Cacao Velvet Cream/);
   assert.doesNotMatch(
     render("/cakes/brownie-cupcakes"),
-    /Chocolate Buttercream/,
+    /Cacao Velvet Cream/,
   );
   const cookie = render("/cakes/levain-cookies");
   assert.match(cookie, /no longer available for new orders/);
@@ -320,6 +320,7 @@ test("Dot Cake restores each pack, unit saving, photo and quantity without packa
       assert.match(story, /inside-960\.webp/);
       assert.match(story, /studio-box-960\.webp/);
       assert.ok(page.includes(language === "ko" ? "딸기잼" : "strawberry jam"));
+      assert.match(page, language === "ko" ? /카카오 벨벳크림/ : /Cacao Velvet Cream/i);
       assert.ok(page.includes(language === "ko" ? "냉장 보관" : "Keep refrigerated"));
       assert.doesNotMatch(page, /individual packaging|개별포장|Choose your finish|PHOTO COMING SOON/i);
     }

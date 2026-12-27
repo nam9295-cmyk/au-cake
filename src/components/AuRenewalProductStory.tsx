@@ -30,8 +30,8 @@ function renewalEditorial(card: RenewalCard, language: Language): CompactCakeEdi
     details: { ...editorial.details, items: [
       ...editorial.details.items.slice(0, 4),
       card.id === 'brownie-whole'
-        ? language === 'ko' ? '바닐라 생크림 또는 생크림 + 딸기 — 사이즈별 추가금은 위 옵션에서 확인해주세요.' : 'Choose Vanilla Whipped Cream with or without fresh strawberries. Prices vary by size.'
-        : language === 'ko' ? '바닐라 생크림 — AUD 10을 추가해 선택할 수 있습니다.' : 'Add Vanilla Whipped Cream for AUD 10.',
+        ? language === 'ko' ? '프레쉬 바닐라 크림에 생딸기를 추가할 수 있어요. 사이즈별 추가금은 위 옵션에서 확인해 주세요.' : 'Choose Fresh Vanilla Cream with or without fresh strawberries. Prices vary by size.'
+        : language === 'ko' ? 'AUD 10을 추가해 프레쉬 바닐라 크림을 선택할 수 있어요.' : 'Add Fresh Vanilla Cream for AUD 10.',
     ] },
   }
   return editorial

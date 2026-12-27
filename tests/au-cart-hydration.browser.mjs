@@ -67,7 +67,7 @@ async (page) => {
         const text = await lines.allInnerTexts()
         if (withKeepsake) check(text.some(t => member ? /Cotton Pouch.*AUD 3\.00/.test(t) : /Hogirl.*AUD 5\.00/.test(t)), 'Lost keepsake during restore')
         check(text.length === (withKeepsake ? 3 : 2) && text.some(t => t.includes('Pavé')), 'Lost or duplicated a saved line')
-        check(text.some(t => /Chocolate Buttercream.*12 pieces.*AUD 73\.00/.test(t)), 'Lost or duplicated cupcake selection')
+        check(text.some(t => /Cacao Velvet Cream.*12 pieces.*AUD 73\.00/.test(t)), 'Lost or duplicated cupcake selection')
       }
       await verifyBag()
       await tab.reload()

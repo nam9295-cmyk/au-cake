@@ -65,8 +65,8 @@ test('two same-priced round finishes reach admin, lookup, calendar, CSV and SMS 
  assert.equal(admin.totalPriceCents,15000)
  for(const value of [admin.orderLines!.map(line=>formatOrderLineSummary(line)).join(' '),
    buildAdminCalendarEvents([admin],[])[0].subtitle,reservationsToCsv([admin]),buildSmsMessage(admin)]){
-  assert.match(value,/Chocolate Buttercream/)
-  assert.match(value,/Chocolate Whipped Cream/)
+  assert.match(value,/Cacao Velvet Cream/)
+  assert.match(value,/Fresh Vanilla Cream/)
  }
 })
 

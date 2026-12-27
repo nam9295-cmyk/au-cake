@@ -60,6 +60,9 @@ test('AU public product copy and price summaries use current Whole Cake copy and
   assert.equal(buttercreamLegacy.description, 'This product is no longer part of the current cake catalogue.')
   assert.equal(buttercreamLegacy.schema, 'webpage-only')
 
+  assert.match(cakePages['chocolate-cupcakes'].priceSummary, /Fresh Vanilla Cream.*Cacao Velvet Cream/)
+  assert.match(cakePages['signature-gateau-au-chocolat'].priceSummary, /Fresh Vanilla Cream \+AUD 10\.00/)
+
   assert.match(smore.description, /marshmallows toasted on a stick/)
   assert.equal(smore.optionSummary, 'Bulk discounts from 6+ sticks')
 

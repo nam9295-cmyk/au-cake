@@ -126,11 +126,11 @@ test('Signature Gâteau au Chocolat compact editorial exposes only its verified 
     'Signature Gâteau au Chocolat — A rich chocolate cake made with butter, eggs, milk, cocoa and wheat flour.',
     'Basic finish — Enjoy the Signature Gâteau au Chocolat in its classic form.',
     'Extra chocolate — Finished with melted chocolate poured over the cake.',
-    'Vanilla fresh cream — Finished with the same real-vanilla fresh cream used in our Vanilla Fresh Cream Cake.',
+    'Fresh Vanilla Cream — Finished with fresh cream and real vanilla bean.',
   ])
   assert.equal(
     compactEnglish.ingredientsAndAllergens?.ingredients,
-    'Our Signature Gâteau au Chocolat is made with butter, eggs, milk, cocoa and wheat flour. Finish ingredients vary with the option selected. Vanilla Fresh Cream is made with real vanilla bean; the Extra Chocolate finish uses melted chocolate.',
+    'Our Signature Gâteau au Chocolat is made with butter, eggs, milk, cocoa and wheat flour. Finish ingredients vary with the option selected. Fresh Vanilla Cream is made with real vanilla bean. The Extra Chocolate finish uses melted chocolate.',
   )
   assert.equal(compactEnglish.ingredientsAndAllergens?.allergens, 'Contains milk, egg and wheat (gluten).')
   assert.equal(
@@ -144,7 +144,7 @@ test('Signature Gâteau au Chocolat compact editorial exposes only its verified 
   const approvedCopy = JSON.stringify({ compactEnglish, compactKorean })
   assert.match(approvedCopy, /Signature Gâteau au Chocolat|시그니처 갸또 쇼콜라/)
   assert.match(approvedCopy, /melted chocolate|녹인 초콜릿/)
-  assert.match(approvedCopy, /Vanilla Fresh Cream|바닐라 생크림/)
+  assert.match(compactKorean.details?.items.join(' ') ?? '', /프레쉬 바닐라 크림/)
   assert.match(approvedCopy, /real vanilla bean|실제 바닐라빈/)
   assert.doesNotMatch(approvedCopy, /750(?:-|–)?760g|750(?:-|–)?760g|\b750g\b|\b760g\b|corn syrup|honey/i)
   assert.doesNotMatch(approvedCopy, /\b(?:soy|nuts?|peanuts?|sesame|calories|kilojoules|nutrition)\b|may contain|gluten-free|nut-free/i)
@@ -238,19 +238,20 @@ test('Cupcakes compact editorial exposes only the approved finish, ingredient, p
   assert.equal(compactKorean.details?.title, '원하는 마감을 선택하세요')
   assert.deepEqual(compactEnglish.details?.items, [
     'Basic — Choose the current Basic finish for the whole box.',
-    'Vanilla Fresh Cream — Vanilla fresh cream made with 100% fresh milk and real vanilla bean.',
-    'Chocolate Buttercream — Italian meringue chocolate buttercream made with real butter and cocoa powder.',
+    'Fresh Vanilla Cream — Made with 100% fresh milk and real vanilla bean.',
+    'Cacao Velvet Cream — We blend in extra couverture chocolate for a smoother texture and richer chocolate flavour.',
   ])
   assert.equal(
     compactEnglish.ingredientsAndAllergens?.ingredients,
-    'Our signature chocolate cupcakes are made with butter, eggs, milk, cocoa and wheat flour. Vanilla Fresh Cream is made with 100% fresh milk and real vanilla bean. Chocolate Buttercream is Italian meringue buttercream made with real butter and cocoa powder.',
+    'Our signature chocolate cupcakes are made with butter, eggs, milk, cocoa and wheat flour. Fresh Vanilla Cream is made with 100% fresh milk and real vanilla bean. We make Cacao Velvet Cream with Italian meringue, real butter and extra couverture chocolate.',
   )
   assert.equal(compactEnglish.ingredientsAndAllergens?.allergens, 'Contains milk, egg and wheat (gluten).')
   assert.equal(
     compactEnglish.ingredientsAndAllergens?.contact,
     'Please contact us before ordering for someone with a food allergy.',
   )
-  assert.match(compactEnglish.details?.items.join(' '), /Basic|Vanilla Fresh Cream|Chocolate Buttercream/)
+  assert.match(compactKorean.details?.items.join(' ') ?? '', /프레쉬 바닐라 크림.*카카오 벨벳크림/)
+  assert.match(compactKorean.ingredientsAndAllergens?.ingredients ?? '', /커버춰 초콜릿/)
   assert.equal(compactEnglish.relatedProductSlugs.join(','), 'lemon-cake,signature-gateau-au-chocolat')
 
   const approvedCopy = JSON.stringify({ compactEnglish, compactKorean })

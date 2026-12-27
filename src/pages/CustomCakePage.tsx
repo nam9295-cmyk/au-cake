@@ -620,7 +620,9 @@ export function CustomCakePage({
                     <div>
                       <strong>{language === 'ko' ? '피규어 없음' : 'No Figurine'}</strong>
                       <span className="cake-detail-option-serves">
-                        {language === 'ko' ? '버터크림 및 파이핑 데코레이션으로만 제작' : 'Design crafted with piping & decor only'}
+                        {language === 'ko'
+                          ? isAuRedesign ? '크림 및 파이핑 데코레이션으로만 제작' : '버터크림 및 파이핑 데코레이션으로만 제작'
+                          : 'Design crafted with piping & decor only'}
                       </span>
                     </div>
                     <span>{language === 'ko' ? '기본' : 'Included'}</span>
