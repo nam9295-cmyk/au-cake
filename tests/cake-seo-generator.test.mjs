@@ -411,20 +411,20 @@ test('SEO-01/04 all emitted documents have valid robots; sitemap contains only i
  assert.doesNotMatch(urls.join("\n"),/\?|\/admin|\/cart|levain-cookies|bento-cake/)
 })
 
-test('static AU organization data agrees on the homepage, reviews and portfolio across the move', async () => {
-  for (const [at, streetAddress, addressLocality, postalCode, hasMap] of [
-    ['2026-12-31T12:59:59.999Z', '1 Bundil Blvd', 'Melrose Park', '2114', 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'],
-    ['2026-12-31T13:00:00.000Z', '14/108 Reserve Road', 'Artarmon', '2064', 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'],
-  ]) {
+test('static AU organization data publishes the Artarmon address on the homepage, reviews and portfolio', async () => {
+  const hasMap = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  for (const at of ['2026-12-31T12:59:59.999Z', '2026-12-31T13:00:00.000Z']) {
     const { dist } = await generate(at)
     for (const file of ['index.html', 'reviews.html', 'portfolio.html', 'portfolio/index.html']) {
-      const data = jsonLd(await readFile(join(dist, file), 'utf8'))
+      const html = await readFile(join(dist, file), 'utf8')
+      assert.doesNotMatch(html, /1 Bundil Blvd/i, file)
+      const data = jsonLd(html)
       const organizations = data.filter(node => node['@type'] === 'Organization')
       assert.equal(organizations.length, 1, file)
       const [org] = organizations
       assert.equal(org['@id'], site + '/#organization', file)
       assert.deepEqual(org.address, {
-        '@type': 'PostalAddress', streetAddress, addressLocality, addressRegion: 'NSW', postalCode, addressCountry: 'AU',
+        '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
       }, file)
       assert.equal(org.hasMap, hasMap, file)
     }

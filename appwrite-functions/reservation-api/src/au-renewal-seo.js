@@ -118,10 +118,10 @@ function pickupMetadata(pickup) {
   };
 }
 
-export function auOrganizationSchema(siteUrl, site, now = new Date()) {
-  // The December closure advertises the next pickup site. The organization
-  // itself changes address only at midnight in Sydney on the move date.
-  const pickup = auBookingLocation(pickupDayKey.format(now));
+export function auOrganizationSchema(siteUrl, site) {
+  // Always publish the Artarmon commercial studio address in public SEO schema;
+  // never expose the retired Melrose Park home address in Organization JSON-LD.
+  const pickup = auBookingLocation(ARTARMON_FROM);
   return {
     '@type': 'Organization', '@id': siteUrl + '/#organization', name: site.brand ?? 'verygood chocolate',
     url: siteUrl, logo: siteUrl + '/favicon.png',
@@ -152,7 +152,7 @@ function publicPickup(now) {
       .map(({ notice }) => notice.en),
   ];
   const reopening = activeAuClosureWindow(today)?.endDate === '2026-12-31';
-  const location = auBookingLocation(reopening ? ARTARMON_FROM : today);
+  const location = auBookingLocation(ARTARMON_FROM);
   const collection = `Pickup${reopening ? ' from 1 January 2027' : ''} at ${location.address}.`;
   return { ...pickup, ...location, collection, hours: [...notices, pickup.hours].join(' ') };
 }
