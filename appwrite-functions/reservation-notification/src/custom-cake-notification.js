@@ -1,4 +1,4 @@
-import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
+import { auBookingLocation } from '../shared/reservation-api/au-booking-location.js'
 import { customCakeFamilyDiscountCents, validateCustomCakeManualDiscountQuote } from '../shared/reservation-api/custom-cake-discount.js'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'

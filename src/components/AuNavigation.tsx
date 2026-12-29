@@ -51,7 +51,7 @@ export function AuNavigation({
       className="au-v02-bag"
       href="/cart"
       aria-label={t(
-        `Cart with ${cartItemCount} items`,
+        cartItemCount === 1 ? 'Cart with 1 item' : `Cart with ${cartItemCount} items`,
         `장바구니 ${cartItemCount}개`,
       )}
     >
@@ -85,7 +85,7 @@ export function AuNavigation({
         <span className="au-v02-studio">{studio} STUDIO</span>
         {instagram}
         <AuLanguageToggle />
-        {customer.enabled && (customer.state.status === 'authenticated' ? <a className="customer-account-nav" href="/account">ACCOUNT</a> : <button className="customer-account-nav" type="button" onClick={customer.openSignIn}>SIGN IN</button>)}
+        {customer.enabled && (customer.state.status === 'authenticated' ? <a className="customer-account-nav" href="/account">{t('ACCOUNT', '마이 계정')}</a> : <button className="customer-account-nav" type="button" onClick={customer.openSignIn}>{t('SIGN IN', '로그인')}</button>)}
         {bag}
         <button
           ref={opener}

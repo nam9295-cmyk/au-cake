@@ -1,6 +1,7 @@
 // Local only. Builds archives with the repository packagers, never uploads or
 // imports code from supplied sources. Run at the repository root:
 // node scripts/verify-appwrite-packages.mjs --ref HEAD
+// node scripts/verify-appwrite-packages.mjs --worktree  (before committing)
 // node scripts/verify-appwrite-packages.mjs --function reservation-api --source /tmp/source.tar.gz --json
 // --source also accepts an unpacked source directory. Differences exit 1.
 import { execFileSync } from 'node:child_process'
@@ -104,9 +105,10 @@ function sourcePath(id, name) {
   return 'appwrite-functions/' + id + '/' + name
 }
 
-export async function verifyPackage(id, ref = 'HEAD', source) {
+export async function verifyPackage(id, ref, source, { worktree = false } = {}) {
   if (!Object.hasOwn(builders, id)) throw new Error('Unknown function')
-  const commit = git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').toString().trim()
+  if (worktree && (ref || source)) throw new Error('Use --worktree only for local archives, without --ref or --source')
+  const commit = worktree ? null : git('rev-parse', '--verify', '--end-of-options', (ref ?? 'HEAD') + '^{commit}').toString().trim()
   const archive = await builders[id]({ phase: 'full' })
   try {
     const local = sourceManifest(archive.path)
@@ -116,7 +118,12 @@ export async function verifyPackage(id, ref = 'HEAD', source) {
     const prefix = 'appwrite-functions/' + id + '/'
     // Catch omissions from the runtime allowlist, including new Family modules.
     // au-renewal-seo.js is frontend-only and excluded by the API packager.
-    const tracked = new Set(git('ls-tree', '-r', '--name-only', commit, 'appwrite-functions').toString().trim().split('\n'))
+    const listing = worktree
+      ? git('ls-files', '--cached', '--others', '--exclude-standard', '--', 'appwrite-functions')
+      : git('ls-tree', '-r', '--name-only', commit, 'appwrite-functions')
+    const tracked = new Set(listing.toString().trim().split('\n'))
+    if (id === 'booking-reminder' || id === 'reservation-notification') paths.add('shared/reservation-api/au-booking-location.js')
+    if (id === 'booking-reminder') paths.add('src/node16-compat.js')
     for (const path of tracked) {
       if (path.startsWith(prefix + 'src/') && runtimeFile(path) && path !== 'appwrite-functions/reservation-api/src/au-renewal-seo.js') {
         paths.add(path.slice(prefix.length))
@@ -124,7 +131,7 @@ export async function verifyPackage(id, ref = 'HEAD', source) {
     }
     for (const path of paths) {
       const original = sourcePath(id, path)
-      if (tracked.has(original)) expected[path] = digest(git('cat-file', 'blob', commit + ':' + original))
+      if (tracked.has(original)) expected[path] = digest(worktree ? readFileSync(original) : git('cat-file', 'blob', commit + ':' + original))
     }
     return { id, commit, expected, actual, differences: differences(expected, actual) }
   } finally {
@@ -134,16 +141,16 @@ export async function verifyPackage(id, ref = 'HEAD', source) {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    function: { type: 'string' }, ref: { type: 'string' }, source: { type: 'string' }, json: { type: 'boolean' },
+    function: { type: 'string' }, ref: { type: 'string' }, source: { type: 'string' }, json: { type: 'boolean' }, worktree: { type: 'boolean' },
   } })
   if (values.source && !values.function) throw new Error('Use --function with --source')
   const reports = []
   for (const id of values.function ? [values.function] : Object.keys(builders)) {
-    const report = await verifyPackage(id, values.ref, values.source)
+    const report = await verifyPackage(id, values.ref, values.source, { worktree: values.worktree })
     reports.push(report)
     if (report.differences.length) process.exitCode = 1
     if (!values.json) {
-      console.log(id, Object.keys(report.actual).length, 'files against', report.commit, report.differences.length ? 'DIFF' : 'OK')
+      console.log(id, Object.keys(report.actual).length, 'files against', report.commit ?? 'working tree', report.differences.length ? 'DIFF' : 'OK')
       for (const diff of report.differences) console.log(' ', diff.reason, diff.path)
     }
   }

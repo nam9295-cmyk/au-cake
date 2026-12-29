@@ -1,3 +1,4 @@
+import './node16-compat.js'
 import { Client, Databases, Query } from 'node-appwrite'
 import { createEmailDeliveryRepository } from '../shared/email-delivery/email-delivery-repository.js'
 import { createResendTransport } from '../shared/email-delivery/resend-transport.js'

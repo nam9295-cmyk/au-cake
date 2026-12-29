@@ -150,7 +150,7 @@ test('AI-readable service information states what is paused or coming soon and l
 test('event introduction recommends current cakes without advertising retired products', async () => {
   const { dist } = await generate()
   const html = await readFile(join(dist, 'business/events/index.html'), 'utf8')
-  assert.match(html, /Pavé Chocolate Cake, Signature Gâteau Loaf and Brownie Basque Cheesecake/)
+  assert.match(html, /Signature Chocolate Gâteau, Signature Gâteau Loaf and Brownie Basque Cheesecake/)
   assert.doesNotMatch(html, /Lemon Cake|Strawberry Vanilla Cream Cake/)
 })
 

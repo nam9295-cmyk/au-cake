@@ -1,5 +1,24 @@
 
 
+.booking-recovery {
+  max-width: 640px;
+  margin: 0 auto;
+  word-break: keep-all;
+}
+
+.booking-recovery .complete-panel h1 {
+  margin-bottom: 16px;
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.15;
+}
+
+.booking-recovery .button-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
 .complete-panel {
   text-align: center;
 }

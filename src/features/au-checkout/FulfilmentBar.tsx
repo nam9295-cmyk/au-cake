@@ -141,9 +141,9 @@ export function FulfilmentBar(props: Props) {
           </span>
           <span>{ko ? '상세 안내' : 'Details'}</span>
         </summary>
-        <a href={location.mapUrl} target="_blank" rel="noopener noreferrer">
+        {location.mapUrl && <a href={location.mapUrl} target="_blank" rel="noopener noreferrer">
           {ko ? '지도 보기' : 'Open in Google Maps'} ↗
-        </a>
+        </a>}
         <p>{copy.hours}</p>
         <strong>{ko ? '직접 기사를 보내시나요?' : 'Sending your own driver?'}</strong>
         <p>{copy.driver}</p>

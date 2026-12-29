@@ -231,7 +231,7 @@ test("bulk bouquets can be added, merged, increased and edited in the saved bag"
   cart.mutate(cart.ticket(), { type: "renewal-replace", id: line.lineId, lines: [{ ...line, offerId: "smore-bouquet-10" }] });
   const edited = render("/cart", "en", storage);
   assert.ok(edited.includes("S’more Bouquet · 10 sticks"));
-  assert.ok(edited.includes("9 pack(s) / 90 pieces"));
+  assert.ok(edited.includes("9 packs · 90 pieces"));
   assert.ok(edited.includes("A$360.00"));
   assert.doesNotMatch(edited, /name="promo"/);
 });
@@ -342,7 +342,7 @@ test("Dot Cake bag names the selected pack and edits it without adding another l
   assert.equal(cart.getSnapshot().renewalLines.length, 1);
   const updated = render("/cart", "en", storage);
   assert.ok(updated.includes("Dot Cake · Box of 12"));
-  assert.ok(updated.includes("7 pack(s) / 84 pieces"));
+  assert.ok(updated.includes("7 packs · 84 pieces"));
   assert.ok(updated.includes("A$483.00"));
   assert.doesNotMatch(updated, /name="promo"/);
 });

@@ -270,3 +270,66 @@ test('a stale November server preserves the checkout by refusing the write at th
   await assert.rejects(createRenewalOrder({}), /UNSUPPORTED_CONTRACT/)
   assert.deepEqual(calls, ['renewal-health'])
 })
+
+test('only a verified lookup can override the suburb-only historical pickup notice', async t => {
+  const { getReservationByNumber } = await import('../src/lib/repository')
+  const { renewalReservationProjection } = await import('../appwrite-functions/reservation-api/src/au-renewal-reader.js')
+  const saved = buildRenewalOrderData({
+    contractVersion: RENEWAL_CONTRACT, customerName: 'Test Buyer', customerPhone: '0412345678',
+    customerEmail: 'buyer@example.com', pickupDate: '2026-10-24', pickupTime: '12:00', privacyConsent: true,
+    orderLines: [{ lineId: 'b', offerId: 'brownie-whole', size: '6in', quantity: 1 }],
+  }, { now: new Date('2026-10-20T00:00:00Z'), reservationNumber: 'TEST' })
+  const result = { ...renewalReservationProjection(saved), pickupAddress: 'Specific meeting point' }
+  t.mock.method(functions, 'createExecution', async () => ({
+    responseStatusCode: 200, responseBody: JSON.stringify({ ok: true, result }),
+  }))
+  const row = await getReservationByNumber('TEST', '0412345678')
+  assert.equal(row?.pickupAddress, result.pickupAddress)
+  const notice = (address?: string) => renderToStaticMarkup(
+    <AuPickupNotice language="en" today="2027-01-01" pickupDate={row?.pickupDate} pickupAddress={address} />,
+  )
+  assert.match(notice(row?.pickupAddress), /Specific meeting point/)
+  assert.match(notice(), /Melrose Park, NSW/)
+  assert.doesNotMatch(notice(), /Specific meeting point|Bundil|Pulse|bSVbF8/)
+})
+
+test('a paused picker rechecks once at server-adjusted Sydney midnight, then reopens', async t => {
+  const { mount } = await import('./family-client-mount.jsx')
+  const { useAuPickup } = await import('../src/features/au-checkout/useAuPickup')
+  const previous = { window: globalThis.window, document: globalThis.document }
+  const events = new EventTarget()
+  let tick: () => void
+  const clockSkew = 60 * 60 * 1000
+  let serverNow = Date.parse('2026-12-31T12:59:50Z')
+  t.mock.method(Date, 'now', () => serverNow - clockSkew)
+  Object.assign(globalThis, { document: events, window: Object.assign(events, {
+    setInterval(callback: () => void, delay: number) { assert.equal(delay, 30000); tick = callback },
+    clearInterval() {},
+  }) })
+  t.after(() => Object.assign(globalThis, previous))
+  const pending = []
+  t.mock.method(functions, 'createExecution', () => new Promise(resolve => pending.push(resolve)))
+  const answer = (enabled: boolean) => ({ responseStatusCode: 200, responseBody: JSON.stringify({ ok: true, result: {
+    contractVersion: RENEWAL_CONTRACT, pickupPolicyVersion: RENEWAL_PICKUP_POLICY_VERSION,
+    serverNow: new Date(serverNow).toISOString(), enabled, preordersEnabled: true, weekendApproved: true,
+  } }) })
+  const page = mount(() => useAuPickup('guest', [{ lineId: 'test', offerId: 'smore-6', quantity: 1 }],
+    { date: '2027-01-02', time: '09:00' }), {})
+  await page.flush()
+  pending[0](answer(false))
+  await page.flush()
+  assert.equal(page.render().pickup.kind, 'closed')
+  serverNow = Date.parse('2026-12-31T13:00:20Z')
+  tick()
+  assert.equal(page.render().pickup.kind, 'checking')
+  assert.equal(page.render().caps.enabled, false)
+  tick()
+  assert.equal(pending.length, 2)
+  pending[1](answer(true))
+  await page.flush()
+  assert.equal(page.render().today, '2027-01-01')
+  assert.equal(page.render().pickup.kind, 'open')
+  assert.equal(page.render().pickup.slot.kind, 'valid')
+  tick()
+  assert.equal(pending.length, 2)
+})

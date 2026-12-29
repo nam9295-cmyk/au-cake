@@ -154,8 +154,8 @@ test('checkout estimates discounts without exposing payment coordinates until a 
     assert.doesNotMatch(html,/Send request|Estimated total|Temporary closure|임시 휴무|<form/)
     const history = renderToStaticMarkup(<TransferReceipt language={language} settings={DEFAULT_SETTINGS}
       result={{receipt:{...receipt,pickupDate:'2026-12-20'},today:'2027-01-07',customerName:'Fixture Guest',cartSaved:true}} />)
-    assert.ok(history.includes('1 Bundil Blvd, Melrose Park NSW 2114'))
-    assert.match(history, /Pulse\+-\+Melrose\+Park/)
+    assert.ok(history.includes('Melrose Park, NSW'))
+    assert.doesNotMatch(history, /Bundil|Pulse|maps\.app|google\.com\/maps/i)
     assert.doesNotMatch(history, /Artarmon|Reserve Road/)
   }
 })
@@ -349,8 +349,9 @@ test('guest can enter contact without a gate, with one sign-in option only on Ch
 test('Sydney rollover and explicit pickup dates select the correct address, iframe and maps link', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:59:59Z') })
   const legacy = auPickupLocation()
-  assert.equal(legacy.address, '1 Bundil Blvd, Melrose Park NSW 2114')
-  assert.match(legacy.mapUrl, /Pulse.+Melrose/)
+  assert.equal(legacy.address, 'Melrose Park, NSW')
+  assert.equal(legacy.mapUrl, '')
+  assert.equal(legacy.mapEmbedUrl, '')
   t.mock.timers.setTime(Date.parse('2026-12-31T13:00:00Z'))
   const current = auPickupLocation()
   assert.equal(current.address, '14/108 Reserve Road, Artarmon NSW 2064')
@@ -362,7 +363,8 @@ test('Sydney rollover and explicit pickup dates select the correct address, ifra
     assert.ok(html.includes(current.address) && html.includes(current.mapUrl) && html.includes(current.mapEmbedUrl))
     assert.doesNotMatch(html, /Pulse|Melrose/)
     const history = renderToStaticMarkup(<PickupLocationCard language={language} pickupDate="2026-12-20" />).replaceAll('&amp;', '&')
-    assert.ok(history.includes(legacy.address) && history.includes(legacy.mapUrl) && history.includes(legacy.mapEmbedUrl))
+    assert.ok(history.includes(legacy.address))
+    assert.doesNotMatch(history, /Bundil|Pulse|<iframe|pickup-map-link/i)
     assert.doesNotMatch(history, /Artarmon|Reserve Road/)
   }
 })

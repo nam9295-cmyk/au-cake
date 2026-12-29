@@ -173,7 +173,7 @@
           "cards": [
             {
               "title": "Whole Sharing Cakes",
-              "body": "Pavé Chocolate Cake, Signature Gâteau Loaf and Brownie Basque Cheesecake.",
+              "body": "Signature Chocolate Gâteau, Signature Gâteau Loaf and Brownie Basque Cheesecake.",
               "image": "sharing",
               "href": "/cakes"
             },
@@ -202,7 +202,7 @@
             },
             {
               "title": "Chocolate Creations",
-              "body": "Almond Chocoball, Pavé Chocolate and Eiffel Tower Chocolate.",
+              "body": "Almond Chocolate, Pavé Chocolate and Eiffel Tower Chocolate.",
               "image": "almond",
               "href": "/chocolates"
             }
@@ -218,7 +218,7 @@
         },
         {
           "id": "packaging",
-          "kicker": "FAVORS & GIFTS",
+          "kicker": "FAVOURS & GIFTS",
           "title": "INDIVIDUAL PACKAGING & GIFTING",
           "body": "The photographs show current product presentation. Confirm packaging availability for your enquiry.",
           "layout": "cards",
@@ -295,7 +295,7 @@
           "layout": "cards",
           "cards": [
             {
-              "title": "Centerpiece Whole Cakes",
+              "title": "Centrepiece Whole Cakes",
               "body": "The caramelised top and round shape give this cheesecake a clear place in a cake display.",
               "image": "whole-cheesecake"
             },
@@ -319,12 +319,12 @@
           "layout": "list",
           "cards": [
             {
-              "title": "Brownie Cheesecake",
+              "title": "Brownie Basque Cheesecake",
               "body": "Caramelised cheesecake with a brownie base. See the product page for current options.",
               "href": "/cakes/brownie-cheesecake"
             },
             {
-              "title": "Signature Gâteau au Chocolat",
+              "title": "Signature Gâteau Loaf",
               "body": "A chocolate gâteau loaf for a sharing table.",
               "href": "/cakes/signature-gateau-au-chocolat"
             },
@@ -442,7 +442,7 @@
           "cards": [
             {
               "title": "Whole-Cake Presentation",
-              "body": "A clear carry box keeps the finished cake visible at handoff.",
+              "body": "A clear carry box keeps the finished cake visible at handover.",
               "image": "cake-box"
             },
             {

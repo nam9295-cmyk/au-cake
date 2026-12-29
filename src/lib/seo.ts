@@ -115,8 +115,8 @@ const privateSeo: Record<string, SeoConfig> = {
     noindex: true,
   },
   '/complete': {
-    title: `Cake Request Received | ${brand}`,
-    description: 'Your cake request has been received.',
+    title: `Cake Booking Summary | ${brand}`,
+    description: 'Review your cake booking or look up an existing request.',
     noindex: true,
   },
   '/lookup': {
@@ -130,8 +130,8 @@ const privateSeo: Record<string, SeoConfig> = {
     noindex: true,
   },
   '/class-complete': {
-    title: `Class Request Received | ${brand}`,
-    description: 'Your kids cake class request has been received.',
+    title: `Class Booking Summary | ${brand}`,
+    description: 'Review your kids cake class booking or look up an existing request.',
     noindex: true,
   },
   '/calendar': {

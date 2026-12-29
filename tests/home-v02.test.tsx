@@ -34,6 +34,7 @@ for (const language of ['en', 'ko'] as const) {
   test(`AU home and storefront footers show the business name and ABN once (${language})`, () => {
     for (const html of [home(language), render(<AuRedesignFooter />, language), render(<AuRedesignFooter pickupOnPage />, language)]) {
       const footer = html.match(/<footer class="(?:rd-footer au-v02-footer|au-redesign-footer)">[\s\S]*?<\/footer>/)?.[0] ?? ''
+      assert.ok(footer.includes('>VERYGOOD · SYDNEY</a>'))
       assert.ok(footer.includes('verygood chocolate · ABN 84 144 047 411'))
       assert.equal(html.match(/ABN/g)?.length, 1)
     }

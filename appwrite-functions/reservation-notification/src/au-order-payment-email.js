@@ -1,4 +1,4 @@
-import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
+import { auBookingLocation, historicalShortAddress } from '../shared/reservation-api/au-booking-location.js'
 import { AU_CUSTOMER_EMAIL_CONTACT as CONTACT } from '../shared/customer-email-contact.js'
 
 const INSTAGRAM = `https://www.instagram.com/${CONTACT.instagram}/`
@@ -45,7 +45,7 @@ function section({ reservation, amount, detailRows, confirmed, ko }) {
   const artarmon = site.suburb === 'Artarmon'
   const location = artarmon
     ? [site.address, ko ? '사전 예약 픽업' : 'Pre-arranged pickup']
-    : ['1 Bundil Blvd, Melrose Park', ko ? '인근 길가, 작은 놀이터 쪽' : 'Street pickup nearby, by the small playground']
+    : [historicalShortAddress, ko ? '인근 길가, 작은 놀이터 쪽' : 'Street pickup nearby, by the small playground']
   const rows = [
     [ko ? '예약 번호' : 'Booking number', cell(reservation.reservationNumber)],
     ...detailRows.map(([label, value]) => [cell(label), cell(value)]),

@@ -117,7 +117,7 @@ export function LookupPage({
             {copy.bookingNumber}
             <input
               value={reservationNumber}
-              placeholder={language === 'ko' ? '예: R-1234 또는 CUSTOM-EXAMPLE-1' : 'e.g. R-1234 or CUSTOM-EXAMPLE-1'}
+              placeholder={language === 'ko' ? '예: VG-C-AU-... 또는 CUSTOM-...' : 'e.g. VG-C-AU-... or CUSTOM-...'}
               onChange={(event) => setReservationNumber(event.target.value)}
             />
           </label>
@@ -171,7 +171,9 @@ export function LookupPage({
                 </dd>
               </div>
             </dl>
-            {'contractVersion' in reservation && <AuPickupNotice language={language} pickupDate={reservation.pickupDate} />}
+            {'contractVersion' in reservation
+              ? <AuPickupNotice language={language} pickupDate={reservation.pickupDate} pickupAddress={reservation.pickupAddress} />
+              : reservation.pickupAddress && <p>{reservation.pickupAddress}</p>}
           </section>
         )}
       </main>

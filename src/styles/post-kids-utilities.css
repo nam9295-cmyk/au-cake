@@ -21,10 +21,26 @@
   white-space: nowrap !important;
 }
 
+:root { --consent-height: 0px; }
+
+.app-shell:has(> .analytics-consent[data-market="AU"]) {
+  --consent-bottom: max(84px, calc(var(--action-height, 0px) + 8px));
+  --consent-space: calc(var(--consent-height) + var(--consent-bottom) + 12px);
+}
+
+/* Home reserves this space inside its dark footer. */
+.app-shell:not(.au-home-shell):has(> .analytics-consent[data-market="AU"]) {
+  padding-block-end: var(--consent-space);
+}
+
+:where(.app-shell:has(> .analytics-consent[data-market="AU"])) :where(main, footer) :is(button, a, input, select, textarea, summary) {
+  scroll-margin-block-end: var(--consent-space);
+}
+
 .analytics-consent {
   position: fixed;
   right: 16px;
-  bottom: 84px;
+  bottom: var(--consent-bottom, 84px);
   left: 16px;
   z-index: 2147482999;
   display: grid;
@@ -35,6 +51,7 @@
   border: 1px solid var(--forest);
   background: #ffffff;
   box-shadow: 0 18px 48px rgba(3, 85, 66, 0.2);
+  word-break: keep-all;
 }
 
 .analytics-consent strong {
@@ -64,9 +81,12 @@
 }
 
 @media (min-width: 768px) {
+  .app-shell:has(> .analytics-consent[data-market="AU"]) {
+    --consent-bottom: max(24px, calc(var(--action-height, 0px) + 8px));
+  }
   .analytics-consent {
     right: 24px;
-    bottom: 24px;
+    bottom: var(--consent-bottom, 24px);
     left: auto;
   }
 }

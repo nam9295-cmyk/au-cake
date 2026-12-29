@@ -280,15 +280,11 @@ function normalizeSettings(settings?: Partial<StoreSettings> | null): StoreSetti
     }
     if (
       merged.pickupNotice === 'For pick-up outside listed hours, leave a note and we will confirm what is possible.' ||
-      merged.pickupNotice === 'Street pick-up near 1 Bundil Blvd, Melrose Park. There is a small playground and seating nearby. Parking can be limited, so Jenny will bring the cake down to you.'
+      /Melrose Park/i.test(merged.pickupNotice)
     ) {
       merged.pickupNotice = DEFAULT_SETTINGS.pickupNotice
     }
-    if ([
-      'Sydney pick-up address TBC', 'Sydney pickup address TBC',
-      'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; Jenny will bring the cake down to you.',
-      'Street pick-up near 1 Bundil Blvd, Melrose Park. Small playground/seating nearby; our team will bring the cake down to you.',
-    ].includes(merged.storeAddress)) {
+    if (/Melrose Park/i.test(merged.storeAddress) || ['Sydney pick-up address TBC', 'Sydney pickup address TBC'].includes(merged.storeAddress)) {
       merged.storeAddress = DEFAULT_SETTINGS.storeAddress
     }
     if (merged.storePhone === '+61 phone number TBC' || merged.storePhone === '+61 mobile number TBC') {
@@ -717,7 +713,13 @@ export async function getReservationByNumber(reservationNumber: string, phone: s
       reservationNumber,
       phone,
     })
-    return reservation ? parseCardProjection(reservation, row => toPublicReservation(row as PublicReservation)) : null
+    if (!reservation) return null
+    // Only this verified lookup can supply booking-specific directions. Keep
+    // them separate from public defaults and the strict stored order reader.
+    const { pickupAddress, ...receipt } = reservation
+    const parsed = parseCardProjection(receipt, row => toPublicReservation(row as PublicReservation))
+    return MARKET === 'AU' && typeof pickupAddress === 'string' && pickupAddress.trim()
+      ? { ...parsed, pickupAddress: pickupAddress.trim() } : parsed
   }
 
   if (!isAppwriteConfigured) {

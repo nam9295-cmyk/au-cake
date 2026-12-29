@@ -1,4 +1,4 @@
-import { auBookingLocation } from '../shared/reservation-api/au-renewal-pickup-policy.js'
+import { auBookingLocation, historicalShortAddress } from '../shared/reservation-api/au-booking-location.js'
 import { isManualOrderDocument } from '../shared/reservation-api/manual-order.js'
 import { renewalLineSummary, isRenewalContract } from '../shared/reservation-api/au-renewal.js'
 import { customerEmailContactText, customerEmailContactHtml } from '../shared/customer-email-contact.js'
@@ -259,7 +259,7 @@ export function buildClassReminderPayload({ reservation, sessionKind, from, repl
   const session = sessionProjection(reservation, sessionKind)
   const site = auBookingLocation(session.date)
   const mapUrl = site.suburb === 'Artarmon' ? site.mapUrl : null
-  const address = mapUrl ? site.address : '1 Bundil Blvd, Melrose Park, Sydney'
+  const address = mapUrl ? site.address : historicalShortAddress + ', Sydney'
   const parentName = plainTextCell(reservation?.parentName)
   const childName = plainTextCell(reservation?.childName)
   const course = classCourseLabel(reservation)

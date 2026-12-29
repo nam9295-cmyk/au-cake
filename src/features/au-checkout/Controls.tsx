@@ -18,7 +18,7 @@ export function ActionBar({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const bar = ref.current!
-    const scope = bar.closest<HTMLElement>('.au-checkout')
+    const scope = bar.closest<HTMLElement>('.app-shell') ?? bar.closest<HTMLElement>('.au-checkout')
     const resize = new ResizeObserver(() => {
       const height = bar.offsetHeight + 'px'
       if (bar.parentElement) bar.parentElement.style.height = height

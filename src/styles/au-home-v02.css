@@ -433,7 +433,8 @@
 }
 .au-home-shell .au-home-v02 .au-v02-footer {
   display: block;
-  padding: 60px 48px;
+  height: auto;
+  padding: 60px 48px calc(60px + var(--consent-space, 0px));
   background: #153a2e;
   color: #b8d1c7;
   box-sizing: border-box;
@@ -734,7 +735,7 @@
     font-size: 14px;
   }
   .au-home-shell .au-home-v02 .au-v02-footer {
-    padding: 32px 16px;
+    padding: 32px 16px calc(32px + var(--consent-space, 0px));
   }
   .au-home-shell .au-home-v02 .au-v02-footer-links {
     align-items: flex-start;

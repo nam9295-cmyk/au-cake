@@ -1,4 +1,4 @@
-import { auBookingLocation, ARTARMON_MAP_URL } from '../shared/reservation-api/au-renewal-pickup-policy.js'
+import { auBookingLocation, ARTARMON_MAP_URL, historicalShortAddress, historicalSite } from '../shared/reservation-api/au-booking-location.js'
 import { isManualOrderDocument } from '../shared/reservation-api/manual-order.js'
 import { renewalLineSummary, isRenewalContract } from '../shared/reservation-api/au-renewal.js'
 import { customerEmailContactText, customerEmailContactHtml } from '../shared/customer-email-contact.js'
@@ -751,7 +751,7 @@ function customerCakeRows(reservation, config, confirmed = false) {
     ...(note ? [['Your request', note]] : []),
     ...(site
       ? [['Pick-up location', site.address], ['Map', site.mapUrl]]
-      : [['Pick-up location', confirmed ? 'https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw'
+      : [['Pick-up location', confirmed ? historicalSite.mapUrl
         : 'Melrose Park, Sydney. We’ll share the exact meeting details with your final confirmation.']]),
   ]
 }
@@ -798,7 +798,7 @@ function auOrderPaymentEmail(reservation, config, confirmed = false) {
 function classLocationRows(reservation, config, confirmed, hasAdvancedSession) {
   const first = auBookingLocation(reservation.classDate)
   const advanced = hasAdvancedSession && auBookingLocation(reservation.advancedClassDate)
-  const historical = confirmed ? '1 Bundil Blvd, Melrose Park, Sydney'
+  const historical = confirmed ? historicalShortAddress + ', Sydney'
     : 'Melrose Park, Sydney. We’ll share the exact address with your final confirmation.'
   if (config.currency !== 'AUD' || (first.suburb !== 'Artarmon' && (!advanced || advanced.suburb !== 'Artarmon'))) {
     return [['Location', historical]]

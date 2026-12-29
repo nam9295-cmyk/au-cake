@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { differences, sourceManifest, verifyPackage } from '../scripts/verify-appwrite-packages.mjs'
@@ -44,10 +44,22 @@ test('all four real local packagers include Git dependencies, Family and canonic
         assert.equal(expected[shared], gitHash('reservation-api/src/reservation-input-policy.js'))
         const policy = 'shared/reservation-api/au-renewal-pickup-policy.js'
         assert.equal(expected[policy], gitHash('reservation-api/src/au-renewal-pickup-policy.js'))
-        assert.equal(actual[policy], expected[policy])
+        for (const name of ['au-renewal-pickup-policy.js', 'au-booking-location.js']) {
+          assert.equal(actual['shared/reservation-api/' + name], sha(readFileSync('appwrite-functions/reservation-api/src/' + name)))
+        }
       }
     }
   }
+})
+
+test('pre-commit verification checks local runtime files and keeps Git verification separate', async () => {
+  for (const id of ['reservation-api', 'reservation-notification', 'booking-reminder', 'review-api']) {
+    const { commit, actual, differences } = await verifyPackage(id, undefined, undefined, { worktree: true })
+    assert.equal(commit, null)
+    assert.deepEqual(differences, [], id)
+    if (id === 'booking-reminder') assert.ok(actual['src/node16-compat.js'])
+  }
+  await assert.rejects(verifyPackage('booking-reminder', 'HEAD', undefined, { worktree: true }), /without --ref/)
 })
 
 test('external source directories and archives report changed, extra and missing files without running them', async t => {

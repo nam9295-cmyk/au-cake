@@ -38,7 +38,9 @@ export function options(line: RenewalLine, language: Language) {
     if (s.flavourCounts[f.id]) details.push(f[language] + ' × ' + s.flavourCounts[f.id])
   }
   if (line.physicalQuantity > line.quantity && !s.mode)
-    details.push(ko ? line.quantity + '팩 / ' + line.physicalQuantity + '개' : line.quantity + ' pack(s) / ' + line.physicalQuantity + ' pieces')
+    details.push(ko
+      ? `${line.quantity}팩 / ${line.physicalQuantity}개`
+      : `${line.quantity} ${line.quantity === 1 ? 'pack' : 'packs'} · ${line.physicalQuantity} ${line.physicalQuantity === 1 ? 'piece' : 'pieces'}`)
   if (s.individualPackaging) details.push((ko ? '개별 포장' : 'Individually wrapped') + ' · ' + amount(line.individualPackagingFeeCents))
   if (s.parentLineId) details.push(ko ? '연결된 추가 상품' : 'Linked extra')
   if (line.discountPercent) details.push(line.discountPercent + (ko ? '% 할인' : '% off'))

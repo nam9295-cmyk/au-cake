@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -101,7 +103,7 @@ test('booking-reminder dry run is offline, defaults to dry-run, redacts secrets,
     const entries = spawnSync('tar', ['-tzf', archive.path], { encoding: 'utf8' })
     assert.equal(entries.status, 0, entries.stderr)
     for (const entry of [
-      'src/main.js', 'src/reminder-business.js', 'src/reminder-templates.js',
+      'src/main.js', 'src/node16-compat.js', 'src/reminder-business.js', 'src/reminder-templates.js',
       'shared/email-delivery/email-delivery.js', 'shared/email-delivery/email-delivery-repository.js',
       'shared/email-delivery/resend-transport.js', 'shared/email-delivery/email-delivery-sender.js',
       'shared/email-template-safety.js', 'shared/sydney-calendar.js', 'shared/reservation-api/business.js',
@@ -110,6 +112,43 @@ test('booking-reminder dry run is offline, defaults to dry-run, redacts secrets,
   } finally {
     await archive.cleanup()
   }
+})
+
+test('packed reminder starts without ES2022 built-ins and paginates past 50 rows', async t => {
+  const archive = await createBookingReminderArchive({ repositoryRoot })
+  t.after(archive.cleanup)
+  const cwd = await mkdtemp(resolve(tmpdir(), 'reminder-node16-'))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  const unpack = spawnSync('tar', ['-xzf', archive.path, '-C', cwd], { encoding: 'utf8' })
+  assert.equal(unpack.status, 0, unpack.stderr)
+  const installed = resolve(repositoryRoot, 'appwrite-functions/booking-reminder/node_modules')
+  const modules = existsSync(resolve(installed, 'node-appwrite')) ? installed : resolve(repositoryRoot, 'node_modules')
+  await symlink(modules, resolve(cwd, 'node_modules'), 'dir')
+  // Run in a separate process so the rest of the suite keeps its native built-ins.
+  const run = spawnSync(process.env.NODE16_BINARY || process.execPath, ['--input-type=module', '-e', `
+    import { strict as assert } from 'node:assert'
+    delete Object.hasOwn
+    delete Array.prototype.at
+    await import('./src/main.js')
+    const { createBookingReminderRunner } = await import('./src/reminder-business.js')
+    const pages = []
+    const summary = await createBookingReminderRunner({
+      now: () => new Date('2027-01-01T23:00:00Z'), mode: 'dry-run',
+      repository: {
+        listCakeCandidates: async ({ cursor, limit }) => {
+          pages.push([cursor, limit])
+          return cursor ? [{ $id: 'row50' }] : Array.from({ length: 50 }, (_, i) => ({ $id: 'row' + i }))
+        },
+        listClassFirstCandidates: async () => [],
+        listClassAdvancedCandidates: async () => [],
+        getCakeReservation: async () => null,
+      },
+    }).run()
+    assert.deepEqual(pages, [[null, 50], ['row49', 50]])
+    assert.equal(summary.cakeCandidates, 51)
+    assert.equal(summary.skipped, 51)
+  `], { cwd, encoding: 'utf8', timeout: 15000 })
+  assert.equal(run.status, 0, run.stderr)
 })
 
 test('main entry point uses only the dynamic Function key for runtime database access', async () => {

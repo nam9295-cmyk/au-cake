@@ -165,8 +165,8 @@ const privatePages = {
     description: `Submit a cake booking request to ${brand} Sydney.`,
   },
   '/complete': {
-    title: `Cake Request Received | ${brand}`,
-    description: 'Your cake request has been received.',
+    title: `Cake Booking Summary | ${brand}`,
+    description: 'Review your cake booking or look up an existing request.',
   },
   '/lookup': {
     title: `Find Your Booking | ${brand}`,
@@ -177,8 +177,8 @@ const privatePages = {
     description: 'Submit a private kids cake class booking request.',
   },
   '/class-complete': {
-    title: `Class Request Received | ${brand}`,
-    description: 'Your kids cake class request has been received.',
+    title: `Class Booking Summary | ${brand}`,
+    description: 'Review your kids cake class booking or look up an existing request.',
   },
   '/calendar': {
     title: `Private Schedule | ${brand}`,

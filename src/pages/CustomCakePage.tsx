@@ -101,7 +101,7 @@ export function CustomCakePage({
   const pickupSite = pickupDate ? auPickupLocation(pickupDate) : storefrontPickupLocation()
   const pickupNote = language === 'ko'
     ? `사전 예약 픽업 · ${pickupSite.address}. 주문 확정 후 픽업 방법을 안내드립니다.`
-    : `Pre-arranged pick-up at ${pickupSite.address}. We’ll confirm the handoff details with your order.`
+    : `Pre-arranged pick-up at ${pickupSite.address}. We’ll confirm the handover details with your order.`
   const [pickupTime, setPickupTime] = useState('12:00')
   const [promoCode, setPromoCode] = useState('')
   const [designNote, setDesignNote] = useState('')
@@ -129,12 +129,14 @@ export function CustomCakePage({
 
   const startNewIntent = () => {
     if (submitting) return
-    if (!window.confirm('Start a separate request? If a previous submission timed out, check its status with the shop first to avoid a duplicate.')) return
+    if (!window.confirm(language === 'ko'
+      ? '새 요청을 시작할까요? 이전 요청이 시간 초과되었다면 중복 방지를 위해 먼저 매장에 상태를 확인해 주세요.'
+      : 'Start a separate request? If a previous submission timed out, check its status with the shop first to avoid a duplicate.')) return
     try {
       setIntent(createSubmissionIntent())
       setLocked(false)
       setErrorMessage('')
-    } catch { setErrorMessage('Secure request creation is unavailable in this browser.') }
+    } catch { setErrorMessage(language === 'ko' ? '현재 브라우저에서는 안전한 요청 생성을 사용할 수 없습니다.' : 'Secure request creation is unavailable in this browser.') }
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -602,7 +604,7 @@ export function CustomCakePage({
                   placeholder={
                     language === 'ko'
                       ? '원하시는 색상 톤, 디자인 스타일, 케이크 문구(레터링) 등을 자유롭게 작성해 주세요.'
-                      : 'Describe your preferred color palette, overall theme, piped lettering/message, etc.'
+                      : 'Describe your preferred colour palette, overall theme, piped lettering/message, etc.'
                   }
                   value={designNote}
                   onChange={(e) => setDesignNote(e.target.value)}
@@ -781,7 +783,7 @@ export function CustomCakePage({
                   {pickupNote} {language === 'ko'
                     ? '금요일 18:00–20:00, 토–일 08:00–20:00에 픽업 가능합니다. 특정 일정은 요청서에 남겨주세요.'
                     : 'Available Friday 18:00–20:00 and Saturday–Sunday 08:00–20:00. Include special timing requests in the form.'}
-                  <br /><a href={pickupSite.mapUrl} target="_blank" rel="noopener noreferrer">{language === 'ko' ? '지도 보기' : 'Open in Google Maps'} ↗</a>
+                  {pickupSite.mapUrl && <><br /><a href={pickupSite.mapUrl} target="_blank" rel="noopener noreferrer">{language === 'ko' ? '지도 보기' : 'Open in Google Maps'} ↗</a></>}
                 </> : language === 'ko'
                   ? '시드니 Melrose Park에서 사전 약속 픽업으로 진행됩니다. 정확한 전달 장소와 방법은 주문 확정 후 안내드립니다. 운영 시간은 금요일 18:00–20:00, 토–일 08:00–20:00이며 특정 일정 요청은 요청서에 남겨주세요.'
                   : 'Pre-arranged pick-up in Melrose Park, Sydney. Exact handoff details are provided after your request is confirmed. Available times are Friday 18:00–20:00 and Saturday–Sunday 08:00–20:00; note any special timing request in the form.'}

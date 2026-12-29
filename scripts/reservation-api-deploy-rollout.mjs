@@ -15,6 +15,7 @@ const API_MODULES = [
   'au-checkout-settlement.js',
   'au-checkout-stripe.js',
   'au-renewal-catalog.js',
+  'au-booking-location.js',
   'au-renewal-pickup-policy.js',
   'au-renewal-pickup.js',
   'au-renewal-reader.js',

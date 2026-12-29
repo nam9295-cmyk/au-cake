@@ -59,9 +59,17 @@ test('AU and KR production builds isolate static SEO and leave public files alon
       assert.equal(existsSync(join(dist, 'products/renewal-photos', photo + '.webp')), market === 'AU', photo)
     }
     if (market === 'AU') {
+      const files = readdirSync(dist, { recursive: true }).filter(file => /\.(html|js|json|xml|txt)$/i.test(file))
+      assert.ok(files.some(file => file.endsWith('.js')) && files.includes('llms.txt'))
+      const retired = /Bundil|Pulse(?:\s|\+|%20)*-(?:\s|\+|%20)*Melrose|bSVbF8M5BCdxJeDRA|11kq00n62q/i
+      assert.deepEqual(files.filter(file => retired.test(get(file))), [], 'private pickup directions in public AU build')
       assert.deepEqual(readdirSync(join(dist, 'products/mochi-detail')).sort(),
         ['flavours-480.webp', 'flavours-960.webp', 'giftbox-480.webp', 'giftbox-960.webp'])
       assert.match(get('chocolates/chocolate-mochi.html'), /Seven Chocolate Mochi flavours/)
+      for (const file of ['complete.html', 'class-complete.html']) {
+        assert.match(get(file), /Booking Summary/)
+        assert.doesNotMatch(get(file), /request (?:has been )?received/i)
+      }
       assert.match(get('index.html'), /"@type":"PostalAddress"/)
       assert.match(get('index.html'), /"hasMap":"https:\/\//)
       assert.match(llms, /https:\/\/www\.google\.com\/maps|https:\/\/maps\.app\.goo\.gl/)

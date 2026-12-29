@@ -45,8 +45,8 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   :is(a, button, summary, select) { cursor: pointer; font-weight: 650; }
   a { display: inline-flex; align-items: center; text-underline-offset: 4px; }
   button:disabled { opacity: .55; cursor: default; }
-  :is(button, a, input, select, textarea, summary) { scroll-margin-block: 88px calc(16px + var(--action-height, 0px)); }
-  dialog { --action-height: 0px; }
+  :is(button, a, input, select, textarea, summary) { scroll-margin-block: 88px max(var(--consent-space, 0px), calc(16px + var(--action-height, 0px))); }
+  dialog { --action-height: 0px; --consent-space: 0px; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   input[hidden] { display: none; }
   input:not([hidden]) { display: block; margin-top: 4px; width: 100%; border-color: #899e95; }
@@ -98,7 +98,8 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     margin-top: 12px;
     padding: 16px;
     background: white;
-    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-radius: 0;
     overflow-wrap: anywhere;
     p { margin: 6px 0; }
     > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
@@ -513,7 +514,7 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
   text-decoration: none;
   color: white;
 }
-.au-product-detail :is(button, a, summary, input) { scroll-margin-block: 88px; }
+.au-product-detail :is(button, a, summary, input) { scroll-margin-block: 88px max(88px, var(--consent-space, 0px)); }
 .au-picker :is(button, input, select) { scroll-margin-block: 8px; }
 
 body:has(main.au-checkout) #vg-chat-launcher,

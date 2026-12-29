@@ -390,11 +390,11 @@ export function classMessageLocation(reservation?: ClassReservation) {
   const site = reservation ? auPickupLocation(reservation.classDate) : storefrontPickupLocation()
   const advanced = reservation?.coursePlan === 'basic-advanced-package' && reservation.advancedClassDate && reservation.advancedClassTime
     ? auPickupLocation(reservation.advancedClassDate) : null
-  const directions = (location: typeof site) => location.address + '\n' + location.mapUrl
+  const directions = (location: typeof site) => location.mapUrl ? location.address + '\n' + location.mapUrl : 'Melrose Park, Sydney'
   if (advanced && advanced.suburb !== site.suburb) {
     return `First session · ${directions(site)}\nAdvanced session · ${directions(advanced)}`
   }
-  return site.suburb === 'Artarmon' ? directions(site) : '1 Bundil Blvd, Melrose Park, Sydney'
+  return directions(site)
 }
 
 export function buildClassPaymentMessage(reservation: ClassReservation) {

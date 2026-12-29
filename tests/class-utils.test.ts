@@ -237,7 +237,7 @@ test('payment and confirmation messages include session, child, parent, soft pay
   assert.match(payment, /Amount due: AUD 99\.00/)
   assert.match(payment, /favourite figure, doll, LEGO, or small toy/)
   assert.match(payment, /create their own special cake/)
-  assert.match(payment, /1 Bundil Blvd, Melrose Park, Sydney/)
+  assert.match(payment, /Melrose Park, Sydney/)
   assert.doesNotMatch(payment, /deposit/i)
 
   const cupcakePayment = buildClassPaymentMessage({ ...sampleReservation, classType: 'cupcake-chocolate-class' })
@@ -245,7 +245,7 @@ test('payment and confirmation messages include session, child, parent, soft pay
 
   const confirmation = buildClassConfirmationMessage(sampleReservation)
   assert.match(confirmation, /Mina and Leo's cake class booking is confirmed/)
-  assert.match(confirmation, /1 Bundil Blvd, Melrose Park, Sydney/)
+  assert.match(confirmation, /Melrose Park, Sydney/)
   assert.match(confirmation, /Long hair should be tied back/)
   assert.match(confirmation, /allergies or dietary concerns/)
   assert.match(confirmation, /favourite figure, doll, LEGO, or small toy/)
@@ -327,7 +327,8 @@ test('class communications resolve each booked date across the studio move', () 
     assert.doesNotMatch(moved, /Melrose Park/)
     const split = build({ ...sampleReservation, coursePlan: 'basic-advanced-package',
       classDate: '2026-12-20', advancedClassDate: '2027-01-08', advancedClassTime: '13:00' })
-    assert.match(split, /First session · 1 Bundil Blvd/)
+    assert.match(split, /First session · Melrose Park, Sydney/)
+    assert.doesNotMatch(split, /Bundil|Pulse|bSVbF8/i)
     assert.ok(split.includes('Advanced session · 14/108 Reserve Road, Artarmon NSW 2064'))
   }
 })

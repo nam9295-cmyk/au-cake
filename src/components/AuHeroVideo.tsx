@@ -21,11 +21,12 @@ function getServerVariant(): HeroVariant {
   return 'still'
 }
 
-function HeroMedia({ variant, enabled, manuallyPaused, onManualPause }: {
+function HeroMedia({ variant, enabled, manuallyPaused, onManualPause, language = 'en' }: {
   variant: HeroVariant
   enabled: boolean
   manuallyPaused: boolean
   onManualPause: (paused: boolean) => void
+  language?: 'en' | 'ko'
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const posterRef = useRef<HTMLImageElement>(null)
@@ -270,10 +271,14 @@ function HeroMedia({ variant, enabled, manuallyPaused, onManualPause }: {
             <button
               type="button"
               className="rd-hero-video-toggle"
-              aria-label={playLabel ? 'Play hero video' : 'Pause hero video'}
+              aria-label={language === 'ko'
+                ? (playLabel ? '히어로 영상 재생' : '히어로 영상 일시정지')
+                : (playLabel ? 'Play hero video' : 'Pause hero video')}
               onClick={togglePlayback}
             >
-              {playLabel ? 'Play video' : 'Pause video'}
+              {language === 'ko'
+                ? (playLabel ? '영상 재생' : '영상 일시정지')
+                : (playLabel ? 'Play video' : 'Pause video')}
             </button>
           )}
         </>
@@ -282,8 +287,8 @@ function HeroMedia({ variant, enabled, manuallyPaused, onManualPause }: {
   )
 }
 
-export function AuHeroVideo({ enabled = true }: { enabled?: boolean }) {
+export function AuHeroVideo({ enabled = true, language = 'en' }: { enabled?: boolean; language?: 'en' | 'ko' }) {
   const variant = useSyncExternalStore(subscribeToPreferences, getVariant, getServerVariant)
   const [manuallyPaused, setManuallyPaused] = useState(false)
-  return <HeroMedia key={variant} variant={variant} enabled={enabled} manuallyPaused={manuallyPaused} onManualPause={setManuallyPaused} />
+  return <HeroMedia key={variant} variant={variant} enabled={enabled} manuallyPaused={manuallyPaused} onManualPause={setManuallyPaused} language={language} />
 }

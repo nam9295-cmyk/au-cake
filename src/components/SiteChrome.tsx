@@ -26,14 +26,14 @@ export function AnnouncementTicker({ language }: { language: Language }) {
 export function PickupLocationCard({ language, pickupDate }: { language: Language, pickupDate?: string }) {
   const location = pickupDate ? auPickupLocation(pickupDate) : storefrontPickupLocation()
   const artarmon = location.suburb === 'Artarmon'
-  const name = artarmon ? location.suburb : 'Pulse - Melrose Park'
+  const name = location.suburb
   const trackingId = artarmon ? 'artarmon' : 'melrose_park'
   const copy = cakeCopy(language)
   return (
     <section className="content-section pickup-location-section" aria-labelledby="pickup-location-title">
       <div className="pickup-location-copy">
         <p className="summary-kicker">{copy.pickupLocationKicker}</p>
-        <h2 id="pickup-location-title">{copy.pickupLocationTitle}</h2>
+        <h2 id="pickup-location-title">{artarmon ? copy.pickupLocationTitle : location.area}</h2>
         <p>{copy.pickupLocationText}</p>
         <p className="pickup-location-hours">{copy.pickupHours[0]}</p>
         <p className="pickup-location-point">
@@ -43,7 +43,7 @@ export function PickupLocationCard({ language, pickupDate }: { language: Languag
         </p>
       </div>
       <div className="pickup-map-column">
-        <div className="pickup-map-frame" aria-label={`Google Map showing ${name}`}>
+        {location.mapEmbedUrl && <div className="pickup-map-frame" aria-label={`Google Map showing ${name}`}>
           <iframe
             title={`${name} Google Map`}
             src={location.mapEmbedUrl}
@@ -51,9 +51,9 @@ export function PickupLocationCard({ language, pickupDate }: { language: Languag
             referrerPolicy="no-referrer-when-downgrade"
             allowFullScreen
           />
-        </div>
+        </div>}
         <div className="pickup-location-actions">
-          <a
+          {location.mapUrl && <a
             className="secondary-button pickup-map-link"
             href={location.mapUrl}
             target="_blank"
@@ -61,7 +61,7 @@ export function PickupLocationCard({ language, pickupDate }: { language: Languag
             onClick={() => trackEvent('pickup_map_click', { location: trackingId })}
           >
             {copy.openMap}
-          </a>
+          </a>}
           <a
             className="secondary-button pickup-instagram-link"
             href="https://www.instagram.com/verygood_syd/"
@@ -95,6 +95,45 @@ export function PickupLocationCard({ language, pickupDate }: { language: Languag
 
 export function AnalyticsConsentBanner({ language }: { language: Language }) {
   const [choice, setChoice] = useState<boolean | null>(getAnalyticsConsent)
+  const banner = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const notice = banner.current
+    if (!notice || marketConfig.market !== 'AU') return
+    const root = document.documentElement
+    let frame = 0
+    // Tab can move to a control already inside the viewport without invoking
+    // native scrolling. Check its position after the browser has moved focus.
+    const revealFocus = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const target = document.activeElement
+        if (!(target instanceof HTMLElement) || target === document.body || notice.contains(target) ||
+          target.closest('dialog, .au-action, .au-pave-sticky-order')) return
+        const box = target.getBoundingClientRect()
+        const cover = notice.getBoundingClientRect()
+        if (box.right > cover.left && box.left < cover.right && box.bottom > cover.top - 12 && box.top < cover.bottom) {
+          window.scrollBy({ top: Math.ceil(box.bottom - cover.top + 12), behavior: 'instant' })
+        }
+      })
+    }
+    const measure = () => {
+      root.style.setProperty('--consent-height', notice.offsetHeight + 'px')
+      revealFocus()
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(notice)
+    measure()
+    window.addEventListener('resize', revealFocus)
+    document.addEventListener('focusin', revealFocus)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', revealFocus)
+      document.removeEventListener('focusin', revealFocus)
+      root.style.removeProperty('--consent-height')
+    }
+  }, [choice])
 
   if (choice !== null) return null
 
@@ -108,7 +147,7 @@ export function AnalyticsConsentBanner({ language }: { language: Language }) {
   }
 
   return (
-    <aside className="analytics-consent" aria-label={language === 'ko' ? '분석 쿠키 설정' : 'Analytics preferences'}>
+    <aside ref={banner} className="analytics-consent" data-market={marketConfig.market} aria-label={language === 'ko' ? '분석 쿠키 설정' : 'Analytics preferences'}>
       <div>
         <strong>{language === 'ko' ? '사이트 이용 분석' : 'Help us improve the website'}</strong>
         <p>
@@ -126,6 +165,23 @@ export function AnalyticsConsentBanner({ language }: { language: Language }) {
         </button>
       </div>
     </aside>
+  )
+}
+
+export function BookingRecovery({ language, demo = false }: { language: Language; demo?: boolean }) {
+  const ko = language === 'ko'
+  return (
+    <main className="narrow-page booking-recovery">
+      <section className="complete-panel">
+        <h1>{ko ? '예약 내역 확인' : 'Booking summary'}</h1>
+        {demo && <p role="status">{ko ? '데모 주문은 저장되거나 전송되지 않았습니다.' : 'DEMO · This order was not saved or sent.'}</p>}
+        <p>{ko ? '이 화면에서 확인할 수 있는 예약 내역이 없습니다.' : 'No booking summary is available on this screen.'}</p>
+        <div className="button-row">
+          <a className="primary-button" href="/lookup">{ko ? '주문 조회' : 'Check your booking'}</a>
+          <a className="secondary-button" href="/cakes">{ko ? '메뉴 보기' : 'Browse menu'}</a>
+        </div>
+      </section>
+    </main>
   )
 }
 

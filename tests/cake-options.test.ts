@@ -771,7 +771,7 @@ Chocolate: Dark chocolate
 Pick-up date: 2026-07-04
 Pick-up time: 10:00
 Total: AUD 75.00
-Pick-up location: https://maps.app.goo.gl/bSVbF8M5BCdxJeDRA?g_st=iw
+Pick-up location: Melrose Park, NSW
 
 Thank you for your order:)
 Have a verygood day!`)

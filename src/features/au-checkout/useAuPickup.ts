@@ -30,7 +30,9 @@ export function useAuPickup(owner: CartOwner | null, lines: readonly RenewalSele
   const [caps, setCaps] = useState(unavailable)
   const [state, setState] = useState<'checking' | 'checked' | 'failed'>(isAppwriteConfigured ? 'checking' : 'checked')
   const [, tick] = useState(0)
-  const [epoch] = useState(() => ({ sequence: 0 }))
+  const [epoch] = useState(() => ({
+    sequence: 0, day: sydneyDateValue(serverTime(0)), offset: 0, rollingOver: false,
+  }))
   const [refresh] = useState(() => async (background = false) => {
     if (!isAppwriteConfigured) return
     const sequence = ++epoch.sequence
@@ -38,15 +40,31 @@ export function useAuPickup(owner: CartOwner | null, lines: readonly RenewalSele
     try {
       const fresh = await renewalCapabilities()
       if (sequence !== epoch.sequence) return
+      epoch.offset = fresh.serverOffsetMs
+      epoch.day = sydneyDateValue(serverTime(epoch.offset))
       setCaps(fresh)
       setState('checked')
       return fresh
     } catch {
       if (sequence === epoch.sequence) setState('failed')
+    } finally {
+      if (sequence === epoch.sequence) epoch.rollingOver = false
     }
   })
   useEffect(() => {
-    const check = () => { tick(n => n + 1); void refresh(true) }
+    const update = (force: boolean) => {
+      tick(n => n + 1)
+      if (!isAppwriteConfigured || epoch.rollingOver) return
+      const day = sydneyDateValue(serverTime(epoch.offset))
+      if (day !== epoch.day) {
+        // Claim this day before the request. Even a failed check waits for
+        // retry/focus instead of polling every 30 seconds.
+        epoch.day = day
+        epoch.rollingOver = true
+        void refresh()
+      } else if (force) void refresh(true)
+    }
+    const check = () => update(true)
     const visible = () => { if (document.visibilityState === 'visible') check() }
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return
@@ -55,13 +73,14 @@ export function useAuPickup(owner: CartOwner | null, lines: readonly RenewalSele
     }
     let cancelled = false
     queueMicrotask(() => { if (!cancelled) void refresh(true) })
-    const timer = window.setInterval(() => tick(n => n + 1), 30_000)
+    const timer = window.setInterval(() => update(false), 30_000)
     window.addEventListener('focus', check)
     window.addEventListener('pageshow', restore)
     document.addEventListener('visibilitychange', visible)
     return () => {
       cancelled = true
       epoch.sequence++
+      epoch.rollingOver = false
       window.clearInterval(timer)
       window.removeEventListener('focus', check)
       window.removeEventListener('pageshow', restore)

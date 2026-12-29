@@ -139,7 +139,7 @@ function AuHomePage({
       <AuRedesignHeader cartItemCount={cartItemCount} home />
       <HomeCampaignNotice language={language} onVisibilityChange={setNoticeVisible} />
       <section className="rd-hero" aria-labelledby="au-home-title">
-        <AuHeroVideo enabled={!noticeVisible} />
+        <AuHeroVideo enabled={!noticeVisible} language={language} />
         <div className="au-v02-hero-copy">
           <p className="au-v02-eyebrow">VERYGOOD · SYDNEY</p>
           <h1 tabIndex={-1} id="au-home-title" className="rd-hero-copy">
@@ -148,7 +148,7 @@ function AuHomePage({
           <p className="au-v02-hero-description">
             {t(
               homeCopy.description,
-              '4인치 파베 초콜릿 케이크, 브라우니 바스크 치즈케이크, 초콜릿 선물을 주문 제작합니다. ' + studio.suburb + '에서 픽업하세요.',
+              '시그니처 초콜릿 갸또, 브라우니 바스크 치즈케이크, 초콜릿 선물을 주문 제작합니다. ' + (studio.suburb === 'Artarmon' ? '시드니 아타몬' : studio.suburb) + '에서 픽업하세요.',
             )}
           </p>
           <div className="au-v02-hero-actions">
@@ -364,7 +364,7 @@ function AuHomePage({
           <p>
             {t(
               'Handcrafted cakes and chocolate creations, made to order in our Sydney atelier. Chocolatier-grade couverture chocolate and thoughtful ingredients, with pre-arranged pickup in ' + studio.suburb + '.',
-              '시드니 아틀리에에서 케이크와 초콜릿을 정성껏 주문 제작합니다. 쇼콜라티에급 커버춰와 엄선한 재료를 사용하며, ' + studio.suburb + '에서 사전 약속 후 픽업합니다.',
+              '시드니 아틀리에에서 케이크와 초콜릿을 정성껏 주문 제작합니다. 쇼콜라티에급 커버춰와 엄선한 재료를 사용하며, ' + (studio.suburb === 'Artarmon' ? '시드니 아타몬' : studio.suburb) + '에서 사전 약속 후 픽업합니다.',
             )}
           </p>
           <a className="au-v02-button au-v02-button-outline" href={homeCopy.links.portfolio.href}>
@@ -375,7 +375,7 @@ function AuHomePage({
         <ServicePhoto asset="worktable" />
       </section>
       <footer className="rd-footer au-v02-footer">
-        <p><a href={studio.mapUrl} target="_blank" rel="noopener noreferrer">{studio.address} ↗</a></p>
+        <p>{studio.mapUrl ? <a href={studio.mapUrl} target="_blank" rel="noopener noreferrer">{studio.address} ↗</a> : studio.address}</p>
         <p>{t(renewalPickupCopy('en').hours,renewalPickupCopy('ko').hours)}</p>
         <div className="au-v02-footer-links">
           <div>
@@ -398,7 +398,7 @@ function AuHomePage({
           </nav>
         </div>
         <div className="au-v02-footer-bottom">
-          <a href="/">VERYGOOD CHOCOLATE ATELIER · SYDNEY</a>
+          <a href="/">VERYGOOD · SYDNEY</a>
           <a
             href="https://www.instagram.com/verygood_syd/"
             target="_blank"

@@ -25,9 +25,9 @@ export function AuRedesignFooter({ pickupOnPage = false }: {pickupOnPage?: boole
     .filter(({ endDate }) => today <= endDate)
     .map(({ notice }) => notice[language])
   return <footer className="au-redesign-footer">
-    <a className="au-redesign-wordmark" href="/">VERYGOOD / AU-CAKE</a>
+    <a className="au-redesign-wordmark" href="/">VERYGOOD · SYDNEY</a>
     <nav aria-label="Footer navigation">{AU_PUBLIC_NAV.map(link => <a key={link.href} href={link.href}>{t(link.en,link.ko)}</a>)}<a href="/lookup">{t('ORDER LOOKUP', '주문 조회')}</a><a href="/reviews">{t('REVIEWS', '후기')}</a><a href="/classes">{t('CLASSES', '클래스')}</a></nav>
-    {!pickupOnPage && <small><a href={studio.mapUrl} target="_blank" rel="noopener noreferrer">{studio.address} ↗</a></small>}
+    {!pickupOnPage && <small>{studio.mapUrl ? <a href={studio.mapUrl} target="_blank" rel="noopener noreferrer">{studio.address} ↗</a> : studio.address}</small>}
     <small className="au-footer-pickup">{[...notices, renewalPickupCopy(language).hours].join(' ')}</small>
     <AuBusinessLine />
     <small>© 2026 VERYGOOD. Sydney, Australia.</small>

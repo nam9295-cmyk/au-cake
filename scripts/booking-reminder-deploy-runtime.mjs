@@ -10,10 +10,12 @@ const FUNCTION_ARCHIVE_ENTRIES = [
   'package.json',
   'package-lock.json',
   'src/main.js',
+  'src/node16-compat.js',
   'src/reminder-business.js',
   'src/reminder-templates.js',
 ]
 const PARSER_SOURCE_PATHS = Object.freeze([
+  'appwrite-functions/reservation-api/src/au-booking-location.js',
   'appwrite-functions/reservation-api/src/au-renewal-pickup-policy.js',
   'appwrite-functions/reservation-api/src/au-renewal.js',
   'appwrite-functions/reservation-api/src/au-renewal-reader.js',

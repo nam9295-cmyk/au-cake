@@ -143,3 +143,17 @@ test('legacy account cards retain their amount and copy the configured account d
     else Reflect.deleteProperty(globalThis, 'navigator')
   }
 })
+
+test('direct or refreshed cake and class completion routes offer recovery only in EN and KO', async () => {
+  const { ClassCompletePage } = await import('../src/pages/ClassCompletePage')
+  for (const language of ['en', 'ko'] as const) {
+    const props = { language, reservation: null, navigate() {}, setLanguage() {}, cartItemCount: 0 }
+    for (const page of [<CompletePage {...props} settings={settings} />, <ClassCompletePage {...props} />]) {
+      const html = renderToStaticMarkup(page)
+      assert.doesNotMatch(html, /request (?:has been )?sent|예약 요청을 보냈|신청이 접수|VG-\d|bank-account-card|renewal-payment-notice|PayID|BSB|bank transfer|입금|계좌/i)
+      assert.match(html, language === 'ko' ? /이 화면에서.*예약 내역/ : /no booking summary/i)
+      assert.ok(html.includes('href="/lookup">' + (language === 'ko' ? '주문 조회' : 'Check your booking')))
+      assert.ok(html.includes('href="/cakes">' + (language === 'ko' ? '메뉴 보기' : 'Browse menu')))
+    }
+  }
+})

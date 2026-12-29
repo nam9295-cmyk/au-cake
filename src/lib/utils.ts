@@ -331,7 +331,7 @@ function formatAuCreamCakeDetails(reservation: Reservation) {
 
 function auSmsPickupLocation(date: string) {
   const site = auBookingLocation(date)
-  return site.suburb === 'Artarmon' ? site.address + '\n' + site.mapUrl : site.mapUrl
+  return [site.address, site.mapUrl].filter(Boolean).join('\n')
 }
 
 export function buildSmsMessage(reservation: Reservation, settings: StoreSettings = marketConfig.defaultSettings) {
