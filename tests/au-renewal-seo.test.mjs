@@ -275,6 +275,7 @@ test('the homepage links the Artarmon bakery and its regular pickup hours across
       ],
     })
     assert.doesNotMatch(JSON.stringify(page.structuredData), /Bundil|Melrose Park|telephone|aggregateRating|"geo"/i)
+    assert.ok(page.fallbackHtml.includes('<p>verygood chocolate · Sydney</p>'))
     assert.equal(page.fallbackHtml.includes('Pickup from 1 January 2027'), announcingReopening)
   }
 })

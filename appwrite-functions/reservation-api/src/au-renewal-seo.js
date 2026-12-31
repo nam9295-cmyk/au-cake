@@ -331,7 +331,7 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
       : list.length ? groupFacts(path.slice(1), false, now, pickup) : '';
     const menu = homeContent ? `<section id="au-collection" aria-label="The AU collection">${facts}</section>` : facts;
     page.fallbackHtml = `<main><nav>${nav}</nav>
-      <h1>${escape(homeContent?.headline ?? name)}</h1><p>${escape(desc)}</p>
+      <h1>${escape(homeContent?.headline ?? name)}</h1>${homeContent ? `<p>${escape(content?.site?.brand ?? 'verygood chocolate')} · Sydney</p>` : ''}<p>${escape(desc)}</p>
       ${homeContent ? renderHomeFeatures(homeContent) : ''}
       ${menu}${services}
       ${closed ? '' : `<p>${escape(pickup.collection)} <a href="${escape(pickup.mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>`}
