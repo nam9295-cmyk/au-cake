@@ -131,6 +131,32 @@ export function auOrganizationSchema(siteUrl, site) {
   };
 }
 
+function regularPickupHours() {
+  const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const groups = [];
+  // Use Sydney's regular week in Monday-first order, independent of holiday exceptions.
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    const hours = RENEWAL_PICKUP_SCHEDULE.weekdays[day];
+    if (!hours) continue;
+    const group = groups.find(spec => spec.opens === hours.open && spec.closes === hours.close);
+    if (group) group.dayOfWeek.push(names[day]);
+    else groups.push({ '@type': 'OpeningHoursSpecification', dayOfWeek: [names[day]], opens: hours.open, closes: hours.close });
+  }
+  return groups;
+}
+
+function auBakerySchema(organization, home) {
+  const { url, name, sameAs, areaServed, address, hasMap } = organization;
+  return {
+    '@type': 'Bakery', '@id': url + '/#bakery', name, url,
+    image: url + (home?.poster?.src ?? '/og-image.jpg'),
+    description: `Made-to-order chocolate cakes and treats crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at ${ARTARMON_ADDRESS}. Pre-order only; not a walk-in shop.`,
+    parentOrganization: { '@id': organization['@id'] },
+    sameAs, areaServed, address, hasMap,
+    openingHoursSpecification: regularPickupHours(),
+  };
+}
+
 function publicPickup(now) {
   const pickup = renewalPickupCopy('en');
   const today = pickupDayKey.format(now);
@@ -316,12 +342,13 @@ export function renewalSeoPages(siteUrl, content, home, at = new Date()) {
   const homepage = pages['/'];
   if (content) {
     homepage.title = content.home.title;
-    const organization = auOrganizationSchema(siteUrl, content.site, now);
+    const organization = auOrganizationSchema(siteUrl, content.site);
+    const bakery = auBakerySchema(organization, home);
     const website = {
       '@type': 'WebSite', '@id': siteUrl + '/#website', name: organization.name, url: siteUrl,
       inLanguage: 'en-AU', description: homepage.description, publisher: { '@id': organization['@id'] },
     };
-    homepage.structuredData = [organization, website, homepage.structuredData[0].mainEntity];
+    homepage.structuredData = [organization, bakery, website, homepage.structuredData[0].mainEntity];
     const faq = content.home.faq.map(f => `<h2>${escape(f.question)}</h2><p>${escape(localCopy(f.answer))}</p>`).join('');
     homepage.fallbackHtml = homepage.fallbackHtml.replace('</main>', faq + '</main>');
   }

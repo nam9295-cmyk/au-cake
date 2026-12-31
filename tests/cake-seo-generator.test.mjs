@@ -9,7 +9,7 @@ import auPublicPages from '../src/content/au-public-pages.json' with { type: 'js
 import homeCopy from '../src/content/au-home-v02.json' with { type: 'json' }
 import serviceRoutes from '../src/content/au-service-routes.json' with { type: 'json' }
 import { publishedJournalEntries } from '../scripts/journal-relations.mjs'
-import { renderRenewalLlms } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
+import { renderRenewalLlms, renewalSeoPages } from '../appwrite-functions/reservation-api/src/au-renewal-seo.js'
 
 const generatorPath = fileURLToPath(new URL('../scripts/generate-seo-pages.mjs', import.meta.url))
 const llmsPath = fileURLToPath(new URL('../public/llms.txt', import.meta.url))
@@ -118,7 +118,7 @@ test('home entity markup identifies the public organization without inventing ra
   assert.deepEqual(organization.areaServed, { '@type': 'City', name: 'Sydney' })
   assert.deepEqual(website.publisher, { '@id': `${site}/#organization` })
   assert.equal(website.description, homeCopy.description)
-  assert.ok(html.includes('<h1>CHOCOLATE, CAKES &amp; CELEBRATIONS.</h1>'))
+  assert.match(html, /<main data-au-static-home><nav>.*<\/nav>\s*<h1>CHOCOLATE, CAKES &amp; CELEBRATIONS\.<\/h1>/)
   assert.ok(html.includes(`property="og:image" content="${site}${homeCopy.poster.src}"`))
   const preloads = html.match(/<link\b[^>]*rel="preload"[^>]*as="image"[^>]*>/g) || []
   assert.equal(preloads.length, 2)
@@ -222,7 +222,10 @@ test('generated public HTML exposes verified organization without invisible home
   const faq = homeData.find((entry) => entry['@type'] === 'FAQPage')
   assert.deepEqual(organization?.sameAs, ['https://www.instagram.com/verygood_syd/'])
   assert.equal(faq, undefined)
-  assert.deepEqual(homeData.map(entry => entry['@type']), ['Organization', 'WebSite', 'ItemList'])
+  assert.deepEqual(homeData.map(entry => entry['@type']), ['Organization', 'Bakery', 'WebSite', 'ItemList'])
+  const expected = renewalSeoPages(site, auPublicPages, homeCopy)['/'].structuredData
+  assert.deepEqual(homeData, expected.map(node => ({ '@context': 'https://schema.org', ...node })))
+  assert.doesNotMatch(JSON.stringify(homeData), /telephone|Bundil|aggregateRating|"geo"/i)
 
   for (const path of ['/', '/cakes', ...cakeSlugs.map((slug) => `/cakes/${slug}`), '/classes', '/reviews']) {
     const file = path === '/' ? 'index.html' : `${path.slice(1)}.html`
@@ -293,7 +296,8 @@ test('all indexable artifacts keep canonical brand, schema, canonical URLs, and 
       const serialized = JSON.stringify(entity)
       assert.notEqual(entity['@type'], 'LocalBusiness', path)
       assert.doesNotMatch(serialized, /aggregateRating|"review"\s*:/, path)
-      if (entity['@type'] !== 'Organization') assert.doesNotMatch(serialized, /PostalAddress|streetAddress|hasMap/, path)
+      if (entity['@type'] === 'Bakery') assert.equal(path, '/')
+      else if (entity['@type'] !== 'Organization') assert.doesNotMatch(serialized, /PostalAddress|streetAddress|hasMap/, path)
     }
   }
 

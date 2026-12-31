@@ -64,7 +64,7 @@ test('homepage owns the approved Sydney chocolate cake metadata', () => {
   assert.equal(config.title, 'Chocolate Cakes Sydney | Pre-order for Pickup | verygood chocolate')
   assert.equal(config.description, homeCopy.description)
   assert.match(config.description, /Signature Chocolate Gâteau.*Brownie Basque.*pickup in Artarmon, Sydney/)
-  assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
+  assert.deepEqual(structuredTypes('/'), ['Organization', 'Bakery', 'WebSite', 'ItemList'])
   const organization = config.structuredData?.find((entry) => entry['@type'] === 'Organization')
   const faq = config.structuredData?.find((entry) => entry['@type'] === 'FAQPage')
   assert.deepEqual(organization?.sameAs, ['https://www.instagram.com/verygood_syd/'])
@@ -236,8 +236,21 @@ test('SEO-07 class archive aliases keep the same visible page and canonical',()=
 })
 
 
-test('AU hydrated homepage preserves organization, website and list without invisible FAQ schema', () => {
-  assert.deepEqual(structuredTypes('/'), ['Organization', 'WebSite', 'ItemList'])
+test('AU runtime links the pickup bakery to the organization on the homepage only', () => {
+  const data = getSeoConfig('/').structuredData ?? []
+  const bakery = data.find(entry => entry['@type'] === 'Bakery')
+  assert.ok(bakery)
+  assert.equal(bakery['@id'], SITE_URL + '/#bakery')
+  assert.deepEqual(bakery.parentOrganization, { '@id': SITE_URL + '/#organization' })
+  assert.equal(bakery.image, SITE_URL + homeCopy.poster.src)
+  assert.deepEqual(bakery.address, data[0].address)
+  assert.equal(bakery.hasMap, data[0].hasMap)
+  assert.deepEqual(bakery.openingHoursSpecification, [
+    { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Wednesday', 'Friday'], opens: '09:00', closes: '20:00' },
+    { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Saturday', 'Sunday'], opens: '09:00', closes: '13:00' },
+  ])
+  assert.doesNotMatch(JSON.stringify(data), /Bundil|telephone|aggregateRating|"geo"/i)
+  for (const path of ['/reviews', '/portfolio', '/cakes']) assert.ok(!structuredTypes(path).includes('Bakery'))
 })
 
 test('AU navigation always publishes the Artarmon Organization address and omits 1 Bundil Blvd', t => {

@@ -248,7 +248,7 @@ test('AU product HTML, maps and machine-readable menu publish only the Artarmon 
   }
 })
 
-test('the AU organization always publishes the Artarmon address and never exposes 1 Bundil Blvd', () => {
+test('the homepage links the Artarmon bakery and its regular pickup hours across reopening', () => {
   const map = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
   for (const [at, announcingReopening] of [
     ['2026-12-31T12:59:59.999Z', true],
@@ -261,7 +261,20 @@ test('the AU organization always publishes the Artarmon address and never expose
     })
     assert.equal(organization.hasMap, map)
     assert.ok(organization.description.includes('14/108 Reserve Road, Artarmon NSW 2064'))
-    assert.doesNotMatch(JSON.stringify(organization), /1 Bundil Blvd|Melrose Park/i)
+    const bakery = page.structuredData.find(entry => entry['@type'] === 'Bakery')
+    assert.deepEqual(bakery, {
+      '@type': 'Bakery', '@id': origin + '/#bakery', name: content.site.brand, url: origin,
+      image: origin + home.poster.src,
+      description: 'Made-to-order chocolate cakes and treats crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064. Pre-order only; not a walk-in shop.',
+      parentOrganization: { '@id': organization['@id'] },
+      sameAs: content.site.socialProfiles, areaServed: { '@type': 'City', name: 'Sydney' },
+      address: organization.address, hasMap: map,
+      openingHoursSpecification: [
+        { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Wednesday', 'Friday'], opens: '09:00', closes: '20:00' },
+        { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Saturday', 'Sunday'], opens: '09:00', closes: '13:00' },
+      ],
+    })
+    assert.doesNotMatch(JSON.stringify(page.structuredData), /Bundil|Melrose Park|telephone|aggregateRating|"geo"/i)
     assert.equal(page.fallbackHtml.includes('Pickup from 1 January 2027'), announcingReopening)
   }
 })

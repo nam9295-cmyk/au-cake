@@ -525,6 +525,10 @@
   }
 }
 @media (max-width: 767px) {
+  main[data-au-static-home] > h1 {
+    font-size: clamp(28px, 8.5vw, 48px);
+    overflow-wrap: break-word;
+  }
   .au-home-shell .au-home-v02 :is(#au-collection, #custom-cakes, #business, #story) {
     scroll-margin-top: 76px;
   }
