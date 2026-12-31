@@ -233,7 +233,7 @@ test('Dot Cake has year-round AUD deep links and Chocolate & Bites breadcrumbs',
 })
 
 test('AU product HTML, maps and machine-readable menu publish only the Artarmon commercial studio address', () => {
-  const artarmonAddress = '14/108 Reserve Road, Artarmon NSW 2064'
+  const artarmonAddress = '108 Reserve Road, Artarmon NSW 2064'
   for (const at of ['2026-12-20T12:00:00Z', '2026-12-27T12:00:00Z', '2026-12-31T13:00:00Z']) {
     const pages = seo.renewalSeoPages('https://example.test', content, home, at)
     const llms = seo.renderRenewalLlms('https://example.test', [], at)
@@ -249,7 +249,7 @@ test('AU product HTML, maps and machine-readable menu publish only the Artarmon 
 })
 
 test('the homepage links the Artarmon bakery and its regular pickup hours across reopening', () => {
-  const map = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  const map = 'https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064'
   for (const [at, announcingReopening] of [
     ['2026-12-31T12:59:59.999Z', true],
     ['2026-12-31T13:00:00.000Z', false],
@@ -257,15 +257,15 @@ test('the homepage links the Artarmon bakery and its regular pickup hours across
     const page = seo.renewalSeoPages(origin, content, home, at)['/']
     const organization = page.structuredData.find(entry => entry['@type'] === 'Organization')
     assert.deepEqual(organization.address, {
-      '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
+      '@type': 'PostalAddress', streetAddress: '108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
     })
     assert.equal(organization.hasMap, map)
-    assert.ok(organization.description.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+    assert.ok(organization.description.includes('108 Reserve Road, Artarmon NSW 2064'))
     const bakery = page.structuredData.find(entry => entry['@type'] === 'Bakery')
     assert.deepEqual(bakery, {
       '@type': 'Bakery', '@id': origin + '/#bakery', name: content.site.brand, url: origin,
       image: origin + home.poster.src,
-      description: 'Made-to-order chocolate cakes and treats crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064. Pre-order only; not a walk-in shop.',
+      description: 'Made-to-order chocolate cakes and treats crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064. Pre-order only; not a walk-in shop.',
       parentOrganization: { '@id': organization['@id'] },
       sameAs: content.site.socialProfiles, areaServed: { '@type': 'City', name: 'Sydney' },
       address: organization.address, hasMap: map,

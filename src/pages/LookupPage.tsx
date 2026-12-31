@@ -1,5 +1,5 @@
 import { CardStatus } from '../components/RenewalPaymentNotice'
-import { AuPickupNotice } from '../components/AuPickupNotice'
+import { AuPickupNotice, PickupLocation } from '../components/AuPickupNotice'
 import { useRef, useState } from 'react'
 import { OrderDetailRows } from '../components/ProductDetailRows'
 import { SiteHeader } from '../components/SiteChrome'
@@ -172,8 +172,8 @@ export function LookupPage({
               </div>
             </dl>
             {'contractVersion' in reservation
-              ? <AuPickupNotice language={language} pickupDate={reservation.pickupDate} pickupAddress={reservation.pickupAddress} />
-              : reservation.pickupAddress && <p>{reservation.pickupAddress}</p>}
+              ? <AuPickupNotice language={language} pickupDate={reservation.pickupDate} pickupAddress={reservation.pickupAddress} pickupMapUrl={reservation.pickupMapUrl} />
+              : reservation.pickupAddress && <PickupLocation language={language} pickupAddress={reservation.pickupAddress} pickupMapUrl={reservation.pickupMapUrl} />}
           </section>
         )}
       </main>

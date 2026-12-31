@@ -291,6 +291,19 @@ test('only a verified lookup can override the suburb-only historical pickup noti
   assert.match(notice(row?.pickupAddress), /Specific meeting point/)
   assert.match(notice(), /Melrose Park, NSW/)
   assert.doesNotMatch(notice(), /Specific meeting point|Bundil|Pulse|bSVbF8/)
+
+  const pickupAddress = '14/108 Reserve Road, Artarmon NSW 2064'
+  const pickupMapUrl = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  Object.assign(result, { pickupDate: '2027-01-01', status: '예약확정', paymentStatus: '입금확인', pickupAddress, pickupMapUrl })
+  const confirmed = await getReservationByNumber('TEST', '0412345678')
+  const html = renderToStaticMarkup(<AuPickupNotice language="en" {...confirmed} />)
+  assert.ok(html.includes(pickupAddress))
+  assert.ok(html.includes(pickupMapUrl.replace('&', '&amp;')))
+  const fallback = renderToStaticMarkup(<AuPickupNotice language="en" pickupDate="2027-01-01" />)
+  assert.match(fallback, /query=108\+Reserve/)
+  assert.doesNotMatch(fallback, /14(?:\/|%2F)108/)
+  Object.assign(result, { pickupMapUrl: 'https://invalid.example/maps' })
+  await assert.rejects(getReservationByNumber('TEST', '0412345678'), /INVALID_CUSTOMER_RESPONSE/)
 })
 
 test('a paused picker rechecks once at server-adjusted Sydney midnight, then reopens', async t => {

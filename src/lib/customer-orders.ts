@@ -1,3 +1,4 @@
+import {readPickupDirections} from './au-pickup-location'
 import {executeReservationApi} from './repository'
 import {normalizeRenewalLines, RENEWAL_OFFERS} from '../../appwrite-functions/reservation-api/src/au-renewal'
 import type {CustomerAccountHealth,CustomerOrderDetail,CustomerOrdersPage,CustomerOrderSummary,CustomerOrderView} from './customer-account-types'
@@ -81,10 +82,10 @@ function view(v:unknown):CustomerOrderView {
   return r as CustomerOrderView
 }
 export function parseCustomerOrderDetail(v:unknown):CustomerOrderDetail {
-  const r=object(v); keys(r,[...summaryKeys,'contact','requestNote','view'])
+  const r=object(v); keys(r,[...summaryKeys,'contact','requestNote','view','pickupAddress','pickupMapUrl'])
   const s=summary(Object.fromEntries(summaryKeys.map(k=>[k,r[k]])))
   const c=object(r.contact); keys(c,['name','phone','email'])
-  return {...s,contact:{name:text(c.name),phone:text(c.phone),email:text(c.email)},requestNote:text(r.requestNote),view:view(r.view)}
+  return {...s,...readPickupDirections(r),contact:{name:text(c.name),phone:text(c.phone),email:text(c.email)},requestNote:text(r.requestNote),view:view(r.view)}
 }
 export async function getCustomerAccountHealth(execute=executeReservationApi):Promise<CustomerAccountHealth> {
   return execute('customer-account-health',undefined,parseCustomerAccountHealth)

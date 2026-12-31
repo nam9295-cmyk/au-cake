@@ -4,7 +4,7 @@
     "brand": "verygood chocolate",
     "language": "en-AU",
     "pickupArea": "Artarmon, Sydney",
-    "organizationDescription": "Made-to-order cakes crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064.",
+    "organizationDescription": "Made-to-order cakes crafted with chocolatier-grade couverture chocolate for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064.",
     "socialProfiles": [
       "https://www.instagram.com/verygood_syd/"
     ],
@@ -32,7 +32,7 @@
       },
       {
         "question": "Do you offer Sydney delivery or walk-in sales?",
-        "answer": "Not currently. Cakes are made for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064."
+        "answer": "Not currently. Cakes are made for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064."
       }
     ]
   },
@@ -40,7 +40,7 @@
     "title": "Made-to-Order Cakes Sydney | verygood chocolate",
     "h1": "Choose Your Cake",
     "description": "Browse made-to-order cakes and treats and request confirmed pickup in Artarmon, Sydney.",
-    "intro": "Browse made-to-order cakes and treats for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064.",
+    "intro": "Browse made-to-order cakes and treats for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064.",
     "collectionName": "Made-to-Order Cakes Sydney"
   },
   "classes": {
@@ -66,11 +66,11 @@
   "standalonePages": {
     "/cakes/custom-cake": {
       "title": "Custom Cake Sydney | Bespoke Celebration Cakes | verygood chocolate",
-      "description": "Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064.",
+      "description": "Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064.",
       "h1": "Custom Cake Sydney",
       "intro": "Bespoke cakes made to order",
       "priceSummary": "From AUD $159",
-      "pickup": "Pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064"
+      "pickup": "Pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064"
     }
   },
   "cakePages": {

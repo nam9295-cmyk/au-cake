@@ -190,7 +190,8 @@ export type ReservationApiCapabilities = {
 export type CardState = 'pending' | 'paid' | 'expired' | 'partially_refunded' | 'refunded' | 'needs_reconciliation'
 export type CheckoutProjection = { checkoutMethod?: 'stripe'; checkoutState?: CardState }
 
-export type PublicReservation = CheckoutProjection & { pickupAddress?: string } & Pick<
+export type PickupDirections = { pickupAddress?: string; pickupMapUrl?: string }
+export type PublicReservation = CheckoutProjection & PickupDirections & Pick<
   Reservation,
   | 'chocolateExtra'
   | 'brownieCreamOption'

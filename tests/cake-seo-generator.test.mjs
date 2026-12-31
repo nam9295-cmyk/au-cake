@@ -165,7 +165,7 @@ test('Custom Cake has a standalone directory entry with app assets for direct lo
   assert.match(html, /<h1>Custom Cake Sydney<\/h1>/)
   assert.match(html, /Bespoke cakes made to order/)
   assert.match(html, /From AUD \$159/)
-  assert.match(html, /Pre-arranged pickup at 14\/108 Reserve Road, Artarmon NSW 2064/)
+  assert.match(html, /Pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064/)
   assert.match(html, /<div id="root">/)
   assert.match(html, /<script type="module" crossorigin src="\/assets\/app.js"><\/script>/)
   assert.match(html, /<link rel="stylesheet" crossorigin href="\/assets\/app.css" \/>/)
@@ -351,10 +351,10 @@ test('llms text exposes current public menu, confirmed prices and archived class
    assert.doesNotMatch(text.split('## Journal articles')[0], /christmas-gift-set|Christmas Gift Set|Holiday Extended Pickup Hours|13–20 December 2026/i)
    const directions = JSON.parse(text.split('```json')[1].split('```')[0])
    assert.deepEqual(directions.address, {
-     '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon',
+     '@type': 'PostalAddress', streetAddress: '108 Reserve Road', addressLocality: 'Artarmon',
      addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
    })
-   assert.equal(directions.hasMap, 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064')
+   assert.equal(directions.hasMap, 'https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064')
  }
  for (const link of Object.values(homeCopy.links)) assert.ok(llms.includes(new URL(link.href, site).href))
  assert.ok(llms.includes(site+'/journal/feed.xml'))
@@ -416,7 +416,7 @@ test('SEO-01/04 all emitted documents have valid robots; sitemap contains only i
 })
 
 test('static AU organization data publishes the Artarmon address on the homepage, reviews and portfolio', async () => {
-  const hasMap = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  const hasMap = 'https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064'
   for (const at of ['2026-12-31T12:59:59.999Z', '2026-12-31T13:00:00.000Z']) {
     const { dist } = await generate(at)
     for (const file of ['index.html', 'reviews.html', 'portfolio.html', 'portfolio/index.html']) {
@@ -428,7 +428,7 @@ test('static AU organization data publishes the Artarmon address on the homepage
       const [org] = organizations
       assert.equal(org['@id'], site + '/#organization', file)
       assert.deepEqual(org.address, {
-        '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
+        '@type': 'PostalAddress', streetAddress: '108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
       }, file)
       assert.equal(org.hasMap, hasMap, file)
     }

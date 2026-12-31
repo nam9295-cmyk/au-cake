@@ -1,4 +1,4 @@
-import type { PublicReservation } from './types'
+import type { PickupDirections, PublicReservation } from './types'
 import type { RenewalLine } from '../../appwrite-functions/reservation-api/src/au-renewal'
 
 export type CustomerProfile = {version:1; name:string; contactEmail:string; phone:string; language:'en'|'ko'}
@@ -15,7 +15,7 @@ export type CustomerOrderView =
   | {format:'renewal'; contractVersion:string; productId:string; quantity:number; orderLines:RenewalLine[];
     subtotalCents:number; discountCents:number; discountBasisCents:number; discountPercent:number;
     totalPriceCents:number; individualPackagingPieces:number; individualPackagingFeeCents:number; orderLineCount:number; orderItemCount:number}
-export type CustomerOrderDetail = CustomerOrderSummary & {
+export type CustomerOrderDetail = CustomerOrderSummary & PickupDirections & {
   contact:{name:string; phone:string; email:string}; requestNote:string; view:CustomerOrderView
 }
 export type CustomerOrdersPage = {orders:CustomerOrderSummary[]; nextCursor:string|null}

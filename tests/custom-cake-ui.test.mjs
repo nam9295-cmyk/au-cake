@@ -272,8 +272,8 @@ test('customer-facing promotion, response-time, and pickup copy stays conditiona
   assert.match(korean, /디자인과 제작 가능 여부를 확인한 후 요청 내용을 검토해 연락드리겠습니다/)
 
   for (const html of [english, korean]) {
-    assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
-    assert.match(html, /api=1&amp;query=14%2F108/)
+    assert.ok(html.includes('108 Reserve Road, Artarmon NSW 2064'))
+    assert.match(html, /api=1&amp;query=108/)
     assert.doesNotMatch(html, /Melrose Park|멜로즈 파크/)
   }
   assert.match(english, /Pre-arranged pick-up/)

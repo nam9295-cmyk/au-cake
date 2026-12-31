@@ -1,3 +1,4 @@
+import type { PickupDirections } from './types.js'
 import { getSydneyDateValue as sydneyDateValue } from './class-campaign.js'
 import {
   activeAuClosureWindow, ARTARMON_FROM, ARTARMON_MAP_EMBED_URL, auBookingLocation,
@@ -24,4 +25,17 @@ export function auPickupLocation(date = sydneyDateValue()) {
 export function storefrontPickupLocation(today = sydneyDateValue()) {
   const current = auPickupLocation(today)
   return current.closure?.endDate === '2026-12-31' ? auPickupLocation(ARTARMON_FROM) : current
+}
+
+// Accept only a Google Maps search for the same server-provided address.
+// Older verified lookups may supply an address without a link.
+export function readPickupDirections({ pickupAddress, pickupMapUrl }: Record<string, unknown>): PickupDirections {
+  if (pickupAddress === undefined && pickupMapUrl === undefined) return {}
+  if (typeof pickupAddress !== 'string' || !pickupAddress.trim() || pickupAddress.length > 256)
+    throw Error('INVALID_CUSTOMER_RESPONSE')
+  const address = pickupAddress.trim()
+  if (pickupMapUrl === undefined) return { pickupAddress: address }
+  const expected = 'https://www.google.com/maps/search/?' + new URLSearchParams({ api: '1', query: address })
+  if (pickupMapUrl !== expected) throw Error('INVALID_CUSTOMER_RESPONSE')
+  return { pickupAddress: address, pickupMapUrl: expected }
 }

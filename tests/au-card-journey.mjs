@@ -489,8 +489,8 @@ export async function captureFlow(p,peer,origin,width,lang,directory) {
         img.getBoundingClientRect().left < innerWidth && !img.closest('details:not([open])')).map(img => img.decode()))
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const main = document.querySelector('main')
-      const address = '14/108 Reserve Road, Artarmon NSW 2064'
-      if (!main.textContent.includes(address) || /Melrose Park|Bundil/.test(main.innerText)) throw Error(section + ' pickup address')
+      const address = '108 Reserve Road, Artarmon NSW 2064'
+      if (!main.textContent.includes(address) || /Melrose Park|Bundil|14\/108/.test(main.innerText)) throw Error(section + ' pickup address')
       const street = main.querySelector('.au-address')
       if (['menu','location','pave','bag','checkout','review','paid'].includes(section)) {
         const bounds = street?.getBoundingClientRect()
@@ -501,7 +501,7 @@ export async function captureFlow(p,peer,origin,width,lang,directory) {
       }
       if (section === 'location' || section === 'checkout' || section === 'transfer') {
         const map = main.querySelector('a[href^="https://www.google.com/maps/"]')
-        if (!map?.getClientRects().length || map.href !== 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064' ||
+        if (!map?.getClientRects().length || map.href !== 'https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064' ||
           map.target !== '_blank' || !map.relList.contains('noopener') || !map.relList.contains('noreferrer')) throw Error(section + ' map')
       }
       return [innerWidth,innerHeight,document.documentElement.scrollWidth,

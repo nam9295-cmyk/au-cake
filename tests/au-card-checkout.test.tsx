@@ -149,6 +149,23 @@ test('card method and owner detail hide all transfer copy in both languages, pre
   }
 })
 
+test('only owner details with verified directions link the pickup unit', async () => {
+  const pickupAddress = '14/108 Reserve Road, Artarmon NSW 2064'
+  const pickupMapUrl = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  result = { id: requestId, reservationNumber: quote.reservationNumber, totalPriceCents: 6000, checkoutMethod: 'stripe', checkoutState: 'paid', status: '예약확정',
+    paymentStatus: '입금확인', createdAt: '2026-12-20T00:00:00Z', pickupDate: '2027-01-02', pickupTime: '13:00',
+    pickupAddress, pickupMapUrl, contact: { name: 'Test', phone: '', email: '' }, requestNote: '',
+    view: { format: 'renewal', contractVersion: RENEWAL_CONTRACT, orderLines: [] } }
+  const detail = await getCustomerOrder(requestId)
+  for (const language of ['en', 'ko']) {
+    const html = renderToStaticMarkup(<CustomerOrderDetail detail={detail} language={language} onClose={() => {}} />)
+    assert.ok(html.includes(pickupAddress))
+    assert.ok(html.includes(pickupMapUrl.replace('&', '&amp;')))
+  }
+  result.pickupMapUrl = pickupMapUrl + '&other=test'
+  await assert.rejects(getCustomerOrder(requestId), /INVALID_CUSTOMER_RESPONSE/)
+})
+
 test('a pending attempt with an unknown creation outcome must not advertise an open session', async () => {
   result = { status: 'pending', checkoutState: 'checking' }
   assert.equal((await client.cardAction('checkout-status', reference)).status, 'checking')

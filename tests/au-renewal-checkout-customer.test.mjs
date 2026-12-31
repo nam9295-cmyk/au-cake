@@ -56,6 +56,42 @@ test('phone lookup and authorized member detail project only safe card state and
   assert.equal((await api(f, {}, 'member-b')('customer-order', { id: f.row().$id })).status, 404)
 })
 
+test('only verified AU pickup details expose unit directions after confirmation', async () => {
+  const f = await fixture()
+  const { reservationNumber, $id: id } = f.row()
+  const data = { reservationNumber, phone: f.input.customerPhone }
+  const details = async () => Promise.all([api(f)('lookup-cake', data), api(f)('customer-order', { id })])
+  const noDirections = response => assert.doesNotMatch(JSON.stringify(response), /pickupAddress|pickupMapUrl|14(?:\/|%2F)108/)
+  await f.start()
+  f.pay()
+  await f.webhook()
+  Object.assign(f.row(), { pickupDate: '2027-01-01', status: '예약확정' })
+  for (const response of await details()) {
+    assert.equal(response.status, 200)
+    assert.equal(response.result.pickupAddress, '14/108 Reserve Road, Artarmon NSW 2064')
+    assert.equal(response.result.pickupMapUrl, 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064')
+  }
+  const list = await api(f)('customer-orders', {})
+  assert.equal(list.result.orders.length, 1)
+  noDirections(list)
+  assert.equal((await api(f)('lookup-cake', { ...data, phone: '0411111111' })).result, null)
+  assert.equal((await api(f)('lookup-cake', { ...data, reservationNumber: 'WRONG-ORDER' })).result, null)
+  const denied = await api(f, {}, 'member-b')('customer-order', { id })
+  assert.equal(denied.status, 404)
+  noDirections(denied)
+  noDirections(await api(f, { MARKET: 'KR' })('lookup-cake', data))
+  for (const changes of [{ pickupDate: '2026-12-31' }, { status: '예약신청' }, { status: '취소' },
+    { paymentStatus: '입금대기' }, { checkoutState: 'refunded' }]) {
+    const original = { ...f.row() }
+    Object.assign(f.row(), changes)
+    for (const response of await details()) {
+      assert.equal(response.status, 200)
+      noDirections(response)
+    }
+    Object.assign(f.row(), original)
+  }
+})
+
 async function inbox() {
   const f = await fixture()
   await f.start()

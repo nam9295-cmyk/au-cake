@@ -49,6 +49,7 @@ import { resolveReservationAppwriteEndpoint } from './appwrite-endpoint.js'
 import { checkCustomerAccountReadiness, resolveCustomerAccountResources, customerAdminUserIds } from './customer-account-readiness.js'
 import { resolveCustomerIdentity, assertCustomerOrderReplayOwner } from './customer-identity.js'
 import { getCustomerOrder, listCustomerOrders, validateCustomerOrderRequest } from './customer-orders.js'
+import { confirmedPickupDirections } from './au-booking-location.js'
 import { listAdminMembers } from './admin-members.js'
 
 function reservationResourceConfig(env = process.env) {
@@ -738,20 +739,25 @@ function checkoutProjection(row) {
     (['paid', 'partially_refunded', 'refunded'].includes(state) && row.paymentStatus === '입금확인') ? state : 'needs_reconciliation' }
 }
 
-export async function lookupCake(databases, input) {
+export async function lookupCake(databases, input, runtimeConfig = config) {
   const reservationNumber = typeof input.reservationNumber === 'string' ? input.reservationNumber.trim() : ''
   const phone = typeof input.phone === 'string' ? input.phone.trim() : ''
   if (!/^[A-Za-z0-9-]{6,40}$/.test(reservationNumber)) throw new ReservationApiError('INVALID_LOOKUP')
   if (!/^04\d{8}$/.test(normalizeAustralianMobile(phone))) throw new ReservationApiError('INVALID_LOOKUP')
 
   const result = await databases.listDocuments({
-    databaseId: config.cakeDatabaseId,
-    collectionId: config.cakeReservationsId,
+    databaseId: runtimeConfig.cakeDatabaseId,
+    collectionId: runtimeConfig.cakeReservationsId,
     queries: [Query.equal('reservationNumber', reservationNumber), Query.limit(10)],
     total: false,
   })
-  const match = result.documents.find((document) => matchesLookupPhone(document.customerPhone, phone))
-  return match ? { ...publicCakeReservation(match), ...checkoutProjection(match) } : null
+  const match = result.documents.find((document) =>
+    document.reservationNumber === reservationNumber && matchesLookupPhone(document.customerPhone, phone))
+  if (!match) return null
+  return {
+    ...publicCakeReservation(match), ...checkoutProjection(match),
+    ...(runtimeConfig.market === 'AU' && confirmedPickupDirections(match)),
+  }
 }
 
 function calendarConfig(env) {
@@ -990,14 +996,14 @@ return async ({ req, res, log, error }) => {
       })
     }
     else if (action === 'create-class') result = await createClass(databases, body.data)
-    else if (action === 'lookup-cake') result = await lookupCake(databases, body.data || {})
+    else if (action === 'lookup-cake') result = await lookupCake(databases, body.data || {}, runtimeConfig)
     else if (action === 'calendar-login') result = calendarLogin(body.data || {})
     else if (action === 'calendar-production-detail') result = await getCalendarProductionDetail(databases, body.data || {}, env, now())
     else if (action === 'calendar-events') result = await listCalendarEvents(databases, body.data || {}, env, now())
     else throw new ReservationApiError('UNKNOWN_ACTION', 404)
 
     log(`reservation-api completed: ${safeReservationLogAction(action)}`)
-    if (action.startsWith('calendar-') || (action === 'create-cake' && body.data?.checkout)) return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
+    if (action === 'lookup-cake' || action.startsWith('calendar-') || (action === 'create-cake' && body.data?.checkout)) return res.json({ ok: true, result }, 200, { 'Cache-Control': 'no-store' })
     return res.json({ ok: true, result }, 200)
   } catch (caught) {
     if (isCheckoutAction(action) || isAdminCheckout(action)) return checkoutFailure(res, caught)

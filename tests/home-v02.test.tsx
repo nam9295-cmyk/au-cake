@@ -171,7 +171,7 @@ test('Home shows only the Artarmon notice during 19–31 December Sydney time, w
       assert.equal((html.match(/<dialog/g) || []).length, 1)
       assert.match(html, language === 'ko' ? /공지 닫기/ : /Dismiss announcement/)
       assert.match(html, language === 'ko' ? /오늘 하루 안 보기/ : /Don&#x27;t show again today/)
-      assert.ok(html.includes('14/108 Reserve Road, Artarmon NSW 2064'))
+      assert.ok(html.includes('108 Reserve Road, Artarmon NSW 2064'))
       assert.ok(html.includes(ARTARMON_MAP_URL.replaceAll('&', '&amp;')))
       assert.match(html, language === 'ko' ? /오시는 길/ : /directions/)
       assert.doesNotMatch(html, /once confirmed|확정되는 대로|christmas|크리스마스/i)

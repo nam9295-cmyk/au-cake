@@ -322,13 +322,13 @@ test('Cake pickup remains open regardless of Kids Class slot duration', () => {
 test('class communications resolve each booked date across the studio move', () => {
   for (const build of [buildClassPaymentMessage, buildClassConfirmationMessage]) {
     const moved = build({ ...sampleReservation, classDate: '2027-01-01' })
-    assert.ok(moved.includes('14/108 Reserve Road, Artarmon NSW 2064'))
-    assert.match(moved, /api=1&query=14%2F108/)
+    assert.ok(moved.includes('108 Reserve Road, Artarmon NSW 2064'))
+    assert.match(moved, /api=1&query=108/)
     assert.doesNotMatch(moved, /Melrose Park/)
     const split = build({ ...sampleReservation, coursePlan: 'basic-advanced-package',
       classDate: '2026-12-20', advancedClassDate: '2027-01-08', advancedClassTime: '13:00' })
     assert.match(split, /First session · Melrose Park, Sydney/)
     assert.doesNotMatch(split, /Bundil|Pulse|bSVbF8/i)
-    assert.ok(split.includes('Advanced session · 14/108 Reserve Road, Artarmon NSW 2064'))
+    assert.ok(split.includes('Advanced session · 108 Reserve Road, Artarmon NSW 2064'))
   }
 })

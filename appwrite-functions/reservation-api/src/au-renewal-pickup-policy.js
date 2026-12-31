@@ -60,12 +60,12 @@ const sydneyDateFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-// Browser-safe fallback. Exact historical directions belong only in au-booking-location.js.
+// Browser-safe fallback. Booking-specific directions belong only in au-booking-location.js.
 export const ARTARMON_FROM = "2027-01-01";
 function pickupSite(streetAddress, suburb, postalCode) {
   return { streetAddress, suburb, postalCode, address: `${streetAddress}, ${suburb} NSW ${postalCode}` };
 }
-const artarmon = pickupSite("14/108 Reserve Road", "Artarmon", "2064");
+const artarmon = pickupSite("108 Reserve Road", "Artarmon", "2064");
 export const ARTARMON_ADDRESS = artarmon.address;
 const artarmonQuery = encodeURIComponent(ARTARMON_ADDRESS).replaceAll("%20", "+");
 export const ARTARMON_MAP_URL = "https://www.google.com/maps/search/?api=1&query=" + artarmonQuery;

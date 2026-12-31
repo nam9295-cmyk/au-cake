@@ -1,3 +1,4 @@
+import { readPickupDirections } from './au-pickup-location'
 import { parseCalendarProductionDetail } from './calendar-production'
 import {publishCustomerAuthChange} from './customer-account-config'
 import { AppwriteException, ExecutionMethod, ID, OAuthProvider, Query, type Models } from 'appwrite'
@@ -716,10 +717,9 @@ export async function getReservationByNumber(reservationNumber: string, phone: s
     if (!reservation) return null
     // Only this verified lookup can supply booking-specific directions. Keep
     // them separate from public defaults and the strict stored order reader.
-    const { pickupAddress, ...receipt } = reservation
+    const { pickupAddress, pickupMapUrl, ...receipt } = reservation
     const parsed = parseCardProjection(receipt, row => toPublicReservation(row as PublicReservation))
-    return MARKET === 'AU' && typeof pickupAddress === 'string' && pickupAddress.trim()
-      ? { ...parsed, pickupAddress: pickupAddress.trim() } : parsed
+    return MARKET === 'AU' ? { ...parsed, ...readPickupDirections({ pickupAddress, pickupMapUrl }) } : parsed
   }
 
   if (!isAppwriteConfigured) {

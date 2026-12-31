@@ -27,7 +27,7 @@ test('service landing runtime metadata matches paused classes and enquiry-only w
 test('Custom Cake runtime SEO stays indexable without becoming a catalogue product', () => {
   const config = getSeoConfig('/cakes/custom-cake')
   assert.equal(config.title, 'Custom Cake Sydney | Bespoke Celebration Cakes | verygood chocolate')
-  assert.equal(config.description, 'Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup at 14/108 Reserve Road, Artarmon NSW 2064.')
+  assert.equal(config.description, 'Bespoke custom cakes made to order in Sydney. Choose your size, share your design references and request a personalised cake for pre-arranged pickup at 108 Reserve Road, Artarmon NSW 2064.')
   assert.equal(config.canonical, `${SITE_URL}/cakes/custom-cake`)
   assert.notEqual(config.noindex, true)
   assert.equal(config.structuredData?.some(item => item['@type'] === 'Product') ?? false, false)
@@ -254,14 +254,14 @@ test('AU runtime links the pickup bakery to the organization on the homepage onl
 })
 
 test('AU navigation always publishes the Artarmon Organization address and omits 1 Bundil Blvd', t => {
-  const map = 'https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064'
+  const map = 'https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064'
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-31T12:59:59.999Z') })
   for (let step = 0; step < 2; step += 1) {
     for (const path of ['/', '/reviews', '/portfolio/']) {
       const organization = getSeoConfig(path).structuredData?.find(entry => entry['@type'] === 'Organization')
       assert.equal(organization?.['@id'], SITE_URL + '/#organization')
       assert.deepEqual(organization?.address, {
-        '@type': 'PostalAddress', streetAddress: '14/108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
+        '@type': 'PostalAddress', streetAddress: '108 Reserve Road', addressLocality: 'Artarmon', addressRegion: 'NSW', postalCode: '2064', addressCountry: 'AU',
       }, path)
       assert.equal(organization?.hasMap, map, path)
     }

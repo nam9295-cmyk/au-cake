@@ -61,7 +61,7 @@ test('AU and KR production builds isolate static SEO and leave public files alon
     if (market === 'AU') {
       const files = readdirSync(dist, { recursive: true }).filter(file => /\.(html|js|json|xml|txt)$/i.test(file))
       assert.ok(files.some(file => file.endsWith('.js')) && files.includes('llms.txt'))
-      const retired = /Bundil|Pulse(?:\s|\+|%20)*-(?:\s|\+|%20)*Melrose|bSVbF8M5BCdxJeDRA|11kq00n62q/i
+      const retired = /14(?:\/|%2F|%252F)108|Bundil|Pulse(?:\s|\+|%20)*-(?:\s|\+|%20)*Melrose|bSVbF8M5BCdxJeDRA|11kq00n62q/i
       assert.deepEqual(files.filter(file => retired.test(get(file))), [], 'private pickup directions in public AU build')
       assert.deepEqual(readdirSync(join(dist, 'products/mochi-detail')).sort(),
         ['flavours-480.webp', 'flavours-960.webp', 'giftbox-480.webp', 'giftbox-960.webp'])
@@ -71,6 +71,8 @@ test('AU and KR production builds isolate static SEO and leave public files alon
         assert.doesNotMatch(get(file), /request (?:has been )?received/i)
       }
       assert.match(get('index.html'), /"@type":"PostalAddress"/)
+      assert.match(get('index.html'), /"streetAddress":"108 Reserve Road"/)
+      assert.match(llms, /108 Reserve Road, Artarmon NSW 2064/)
       assert.match(get('index.html'), /"hasMap":"https:\/\//)
       assert.match(llms, /https:\/\/www\.google\.com\/maps|https:\/\/maps\.app\.goo\.gl/)
       assert.match(llms, /Yakgwa Pavé Chocolate.*8\.50/)

@@ -1,7 +1,7 @@
 # verygood chocolate Sydney
 
 Official Instagram: https://www.instagram.com/verygood_syd/
-Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup from 1 January 2027 at 14/108 Reserve Road, Artarmon NSW 2064. Temporary closure (21–31 Dec 2026): Online ordering and pickup are paused while we prepare to reopen in Artarmon, Sydney from 1 Jan 2027. Sydney time: Wednesday & Friday 09:00–20:00 · Saturday & Sunday 09:00–13:00. No general pickup on Monday, Tuesday or Thursday. Requests are confirmed by our team after availability and payment checks.
+Made-to-order cakes and treats with chocolatier-grade couverture chocolate. Pickup at 108 Reserve Road, Artarmon NSW 2064. Sydney time: Wednesday & Friday 09:00–20:00 · Saturday & Sunday 09:00–13:00. No general pickup on Monday, Tuesday or Thursday. Requests are confirmed by our team after availability and payment checks.
 You may arrange an Uber, DiDi or another driver to collect your order. Please contact us in advance to agree on the handover time. Handover outside general pickup hours requires prior operator approval and cannot be selected online. You arrange and pay for the driver.
 
 ## Pickup location
@@ -11,13 +11,13 @@ You may arrange an Uber, DiDi or another driver to collect your order. Please co
   "@type": "Place",
   "address": {
     "@type": "PostalAddress",
-    "streetAddress": "14/108 Reserve Road",
+    "streetAddress": "108 Reserve Road",
     "addressLocality": "Artarmon",
     "addressRegion": "NSW",
     "postalCode": "2064",
     "addressCountry": "AU"
   },
-  "hasMap": "https://www.google.com/maps/search/?api=1&query=14%2F108+Reserve+Road%2C+Artarmon+NSW+2064"
+  "hasMap": "https://www.google.com/maps/search/?api=1&query=108+Reserve+Road%2C+Artarmon+NSW+2064"
 }
 ```
 
@@ -135,7 +135,7 @@ Signature Chocolate Gâteau comes in rounds, loaves and cupcakes. Brownie Basque
 - Verygood Invitations: Try the free digital invitation maker for your celebration, currently in beta. https://invite.verygood-chocolate.com/
 - Journal RSS: https://au.verygood-chocolate.com/journal/feed.xml
 
-Older Journal articles may mention our former studio. For pickup from 1 January 2027 use 14/108 Reserve Road, Artarmon NSW 2064.
+Older Journal articles may mention our former studio. For pickup from 1 January 2027 use 108 Reserve Road, Artarmon NSW 2064.
 
 ## Journal articles
 - Christmas Gift Sets in Sydney: pairing 60g Almond Chocolate & two festive Gâteau Cupcakes for teachers, clients & teams — December 2026 archive. This seasonal gift set is no longer available. https://au.verygood-chocolate.com/journal/christmas-gift-sets-sydney-almond-chocolate-and-gateau-cupcakes-guide

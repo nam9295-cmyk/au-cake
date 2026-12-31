@@ -1,3 +1,4 @@
+import { confirmedPickupDirections } from './au-booking-location.js'
 import { assertNotManualOrder } from './manual-order.js'
 import {Query} from 'node-appwrite'
 import {ReservationApiError} from './reservation-error.js'
@@ -64,5 +65,6 @@ export async function listCustomerOrders(databases,{userId,cursor,limit=25},reso
 }
 export async function getCustomerOrder(databases,{userId,id},resources) {
   validateCustomerOrderRequest('customer-order',{id})
-  return projectCustomerOrderDetail(await owned(databases,resources,id,userId))
+  const document = await owned(databases,resources,id,userId)
+  return { ...projectCustomerOrderDetail(document), ...confirmedPickupDirections(document) }
 }
