@@ -51,6 +51,8 @@ async function choose(p) {
   await snap(p)
   await p.click('button[aria-label="2027-01-15"]', { label:'Choosing fixture pickup date' })
   await snap(p)
+  await p.click('.au-picker .au-primary', { label:'Continuing to pickup times' })
+  await snap(p)
   await p.click('.au-times button >> nth=3', { label:'Selecting pickup time' })
   await snap(p)
   await p.click('.au-picker .au-primary', { label:'Applying pickup time' })
@@ -304,8 +306,10 @@ async function product(p, origin, width, lang, capture = async () => {}) {
   await click(p, '.au-selection button', 'Opening the menu calendar')
   await click(p, '.weekend-calendar-nav:last-child', 'Moving to next month')
   await click(p, '[aria-label="2027-02-12"]', 'Choosing a February pickup')
-  await click(p, '.au-times button >> nth=3', 'Selecting a morning slot')
   await capture('calendar')
+  await click(p, '.au-picker .au-primary', 'Continuing to pickup times')
+  await click(p, '.au-times button >> nth=3', 'Selecting a morning slot')
+  await capture('times')
   await click(p, '.au-picker .au-primary', 'Saving the pickup preference')
   await click(p, '.cake-families article[data-au-product="gateau"] > a', 'Opening the Pavé cake')
   await wait(p, () => location.pathname === '/cakes/pave-chocolate-cake' && !!document.querySelector('.au-compact span'))
@@ -425,6 +429,7 @@ export async function integration(p, peer, origin) {
 async function chooseDifferent(p) {
   await click(p,'.au-compact button[aria-haspopup=dialog]', 'Changing a blocked slot')
   await click(p,'[aria-label="2027-01-16"]', 'Choosing the next day')
+  await click(p,'.au-picker .au-primary','Continuing to pickup times')
   await click(p,'.au-times button >> nth=2','Selecting another morning slot')
   await click(p,'.au-picker .au-primary','Confirming the new slot')
 }
@@ -482,13 +487,19 @@ export async function captureFlow(p,peer,origin,width,lang,directory) {
     const metrics = await p.evaluate(async section => {
       if (section === 'payment') document.querySelector('.au-payment').scrollIntoView({block:'center',behavior:'instant'})
       else if (section === 'transfer-details') document.querySelector('.bank-account-card').scrollIntoView({block:'center',behavior:'instant'})
-      else if (section !== 'calendar') scrollTo({top:0,behavior:'instant'})
+      else if (section !== 'calendar' && section !== 'times') scrollTo({top:0,behavior:'instant'})
       await document.fonts.ready
       await Promise.all([...document.images].filter(img => img.getBoundingClientRect().top < innerHeight &&
         img.getBoundingClientRect().bottom > 0 && img.offsetWidth && img.getBoundingClientRect().right > 0 &&
         img.getBoundingClientRect().left < innerWidth && !img.closest('details:not([open])')).map(img => img.decode()))
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const main = document.querySelector('main')
+      if (section === 'calendar' || section === 'times') {
+        const body = main.querySelector('.au-picker-body')
+        if (!body || body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1 ||
+          !!body.querySelector('.au-calendar') !== (section === 'calendar') ||
+          !!body.querySelector('.au-times') !== (section === 'times')) throw Error(section + ' step layout')
+      }
       const address = '108 Reserve Road, Artarmon NSW 2064'
       if (!main.textContent.includes(address) || /Melrose Park|Bundil|14\/108/.test(main.innerText)) throw Error(section + ' pickup address')
       const street = main.querySelector('.au-address')

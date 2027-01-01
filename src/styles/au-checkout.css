@@ -204,8 +204,16 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     background: white;
 
     &[open] { display: flex; flex-direction: column; }
-    /* Keep the month controls still while the user browses without a date. */
-    &:has(.au-calendar) { height: min(88dvh, 740px); }
+    /* Keep the header, step controls and actions stationary between steps. */
+    &:has(.au-picker-steps) {
+      &:has(.au-modes) { --picker-extra: 60px; }
+      height: min(94dvh, 660px + var(--picker-extra, 0px));
+      max-height: none;
+      header, footer { flex: none; padding-block: 8px; }
+      footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+      .au-picker-body { display: flex; flex-direction: column; padding-block: 0 16px; }
+      .au-modes { margin-block: 12px 0; }
+    }
     &::backdrop { background: rgb(18 45 35 / 42%); }
     header, footer {
       display: flex;
@@ -220,27 +228,87 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     h3 { margin: 16px 0 10px; font-size: 16px; }
     p { font-size: 14px; }
     .au-picker-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 24px; }
+    .au-picker-steps {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--line);
+      button {
+        display: grid;
+        gap: 2px;
+        margin-bottom: -1px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 10px 0;
+        line-height: 1.2;
+        color: #6e7b76;
+        &:disabled { opacity: 1; }
+        &[aria-current=step] { border-color: var(--green); color: var(--ink); font-weight: 800; }
+        &:focus-visible { outline-offset: -3px; }
+      }
+      small { font-size: 11px; font-weight: 750; letter-spacing: .12em; color: inherit; }
+      [aria-current] small, small span { color: var(--green); }
+      small span { display: inline; font-size: inherit; }
+    }
+    .au-picker-estimate { padding-top: 10px; color: #52665b; font-weight: 450; }
+    .au-picker-date, .au-picker-times-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .au-picker-date {
+      margin-top: 12px;
+      padding-inline: 12px;
+      background: #f2f7f3;
+      color: var(--green);
+      button { background: transparent; font-size: 14px; }
+    }
+    .au-picker-times-heading {
+      padding-block: 12px;
+      h3 { margin: 0; }
+      small { font-size: 13px; }
+    }
     .au-calendar {
+      flex: 1;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
       gap: 6px;
+      padding-top: 6px;
       .weekend-calendar-header { display: grid; align-items: center; text-align: center; }
       .weekend-calendar-nav { line-height: 1; }
       .weekend-calendar-weekdays, .weekend-calendar-grid {
         display: grid;
         grid-template-columns: repeat(7, minmax(0, 1fr));
-        gap: 6px clamp(0px, (100vw - 340px) / 6, 6px);
+        gap: 6px clamp(3px, (100vw - 340px) / 6, 6px);
         text-align: center;
       }
-      .weekend-calendar-weekdays { font-weight: 700; }
-      .au-calendar-day { min-width: 0; }
+      .weekend-calendar-weekdays { margin: 0; font-weight: 700; }
+      .weekend-calendar-grid { grid-auto-rows: 1fr; }
+      .au-calendar-day { min-width: 0; aspect-ratio: auto; padding: 0; border-radius: 0; }
       .au-calendar-day:disabled { background: transparent; color: #89898a; font-weight: 400; }
-      .weekend-calendar-note { margin-top: 6px; font-size: 13px; }
+      .weekend-calendar-note { margin: 6px 0 0; font-size: 13px; font-weight: 450; }
     }
     .au-times {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px 10px;
-      button { padding: 8px 4px; font-size: 15px; scroll-margin-block: 18px; }
-      button[aria-pressed=true]::before { content: '✓ '; }
+      flex: 1;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-auto-rows: 1fr;
+      gap: 8px;
+      button {
+        min-height: 28px;
+        min-width: 0;
+        padding: 0;
+        line-height: 1.2;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      &:not(:has(button:nth-child(25))) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    /* A late cut-off can leave only a handful of slots. */
+    &:has(.au-times):not(:has(.au-times button:nth-child(13))) {
+      height: auto;
+      .au-times button { min-height: 48px; }
     }
     :is(.au-calendar-day, .au-times button)[aria-pressed=true] {
       border-color: var(--green);
@@ -261,10 +329,46 @@ main.au-checkout { margin: auto; width: min(1160px, 100% - 32px); padding: 24px 
     .au-picker {
       margin: auto 0 0;
       max-height: 90dvh;
-      &:has(.au-calendar) { height: 90dvh; }
-      .au-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      &:has(.au-picker-steps) {
+        height: min(96dvh, 776px + var(--picker-extra, 0px));
+        footer {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          p { grid-column: 1 / -1; margin: 0; text-align: center; }
+        }
+      }
+      .au-times {
+        gap: 6px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        button { font-size: 14px; }
+        &:not(:has(button:nth-child(25))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      }
       header, footer, .au-picker-body { padding-inline: 16px; }
-      .au-calendar { margin-inline: min(0px, (100vw - 340px) / 2); }
+    }
+  }
+  /* Compact the pickup panel on short screens, keeping the footer outside the scroll area. */
+  @media (max-height: 760px), (max-width: 760px) and (max-height: 830px) {
+    .au-picker:has(.au-picker-steps) {
+      height: min(99dvh, 720px);
+      header, footer { padding: 4px 12px; }
+      h2 { font-size: 19px; }
+      footer { gap: 4px 8px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+      .au-picker-body { padding: 0 12px 10px; }
+      .au-modes { margin-top: 6px; label { min-height: 36px; } }
+      .au-picker-steps button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 0; font-size: 14px; }
+      .au-picker-steps small { font-size: 10px; }
+      .au-picker-estimate, .weekend-calendar-note { margin: 0; padding-top: 4px; font-size: 12px; line-height: 1.3; }
+      .au-calendar { padding-top: 2px; gap: 3px; }
+      .weekend-calendar-nav, .au-picker-date button { min-height: 36px; }
+      .weekend-calendar-grid { row-gap: 4px; }
+      .au-calendar-day { min-height: 28px; }
+      .au-picker-date { margin-top: 6px; }
+      .au-picker-times-heading { padding-block: 6px; }
+      .au-times { gap: 4px; button { min-height: 24px; } }
+      .au-times:has(button:nth-child(25)) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        button { font-size: clamp(11px, 3.5vw, 14px); }
+      }
     }
   }
 }
